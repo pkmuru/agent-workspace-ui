@@ -1,10 +1,11 @@
 import { ActionIcon, Alert, AppShell, Avatar, Box, Burger, Button, Center, Group, Loader, Menu, NavLink, ScrollArea, Stack, Text, Tooltip, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconActivity, IconAlertCircle, IconDots, IconLogout, IconMoon, IconPlus, IconSparkles, IconSun, IconTrash } from "@tabler/icons-react";
+import { IconActivity, IconAlertCircle, IconDots, IconLogout, IconMoon, IconPlus, IconSun, IconTrash } from "@tabler/icons-react";
 import { useCallback, useMemo, useState } from "react";
 import { useAgentClient } from "@/agent/AgentClientContext";
 import { AgentAvatar } from "@/agents/AgentAvatar";
 import { AgentPicker } from "@/agents/AgentPicker";
+import { BrandMark } from "@/brand/BrandMark";
 import { type AgentInfo, useAssistants } from "@/agents/useAssistants";
 import { type ThreadSummary, useThreads } from "@/agents/useThreads";
 import { useAuth } from "@/auth/AuthContext";
@@ -41,7 +42,7 @@ export function App() {
   const [navOpen, nav] = useDisclosure(false);
   const [inspectorOpen, inspector] = useDisclosure(false);
   const [lastAgentId, setLastAgentId] = useState(readLastAgent);
-  const { user, signOut, mode } = useAuth();
+  const { user, signOut } = useAuth();
   const { setColorScheme } = useMantineColorScheme();
   const scheme = useComputedColorScheme("light");
 
@@ -112,11 +113,13 @@ export function App() {
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
             <Burger opened={navOpen} onClick={nav.toggle} hiddenFrom="sm" size="sm" aria-label="Toggle conversations" />
-            <IconSparkles size={20} color="var(--mantine-primary-color-filled)" />
-            <Text fw={700}>Agent Workspace</Text>
+            <BrandMark size={28} />
+            <Text fw={700} size="md">
+              Agent Workspace
+            </Text>
           </Group>
           <Group gap={6} wrap="nowrap">
-            {config.showEventInspector && (
+            {config.debugTools && (
               <Tooltip label="Agent Server event inspector">
                 <ActionIcon variant="subtle" color="gray" onClick={inspector.open} aria-label="Open event inspector">
                   <IconActivity size={18} />
@@ -144,11 +147,9 @@ export function App() {
                   </Text>
                   {user.username && <Text size="xs">{user.username}</Text>}
                 </Menu.Label>
-                {mode === "msal" && (
-                  <Menu.Item leftSection={<IconLogout size={16} />} onClick={signOut}>
-                    Sign out
-                  </Menu.Item>
-                )}
+                <Menu.Item leftSection={<IconLogout size={16} />} onClick={signOut}>
+                  Sign out
+                </Menu.Item>
               </Menu.Dropdown>
             </Menu>
           </Group>
@@ -202,7 +203,7 @@ export function App() {
       <AppShell.Main h="100dvh" style={{ display: "flex", flexDirection: "column" }}>
         <Box style={{ flex: 1, minHeight: 0 }}>{main}</Box>
       </AppShell.Main>
-      {config.showEventInspector && <EventInspector log={eventLog} opened={inspectorOpen} onClose={inspector.close} />}
+      {config.debugTools && <EventInspector log={eventLog} opened={inspectorOpen} onClose={inspector.close} />}
     </AppShell>
   );
 }

@@ -1,13 +1,10 @@
-import { Code, ScrollArea, Stack, Text } from "@mantine/core";
-
-function pretty(value: unknown, text?: string): string {
-  if (value !== undefined) return JSON.stringify(value, null, 2);
-  return text ?? "";
-}
+import { Stack, Text } from "@mantine/core";
+import { useMemo } from "react";
+import { CodePreview } from "./CodePreview";
 
 /** Raw view for tools without a renderer, or results that fail schema validation. */
 export function JsonFallback({ title, value, text }: { title?: string; value?: unknown; text?: string }) {
-  const content = pretty(value, text);
+  const content = useMemo(() => (value !== undefined ? JSON.stringify(value, null, 2) : (text ?? "")), [value, text]);
   if (!content) return null;
   return (
     <Stack gap={4}>
@@ -16,11 +13,7 @@ export function JsonFallback({ title, value, text }: { title?: string; value?: u
           {title}
         </Text>
       )}
-      <ScrollArea.Autosize mah={280}>
-        <Code block fz="xs" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-          {content}
-        </Code>
-      </ScrollArea.Autosize>
+      <CodePreview text={content} maxLines={40} maxChars={8000} mah={320} />
     </Stack>
   );
 }

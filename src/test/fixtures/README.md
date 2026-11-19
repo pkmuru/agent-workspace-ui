@@ -6,6 +6,6 @@ Re-record when the server's behaviour changes:
 
 ```bash
 cd server
-uv run langgraph dev --no-browser          # terminal 1
-uv run python scripts/record_web_fixtures.py   # terminal 2
+uv run --env-file .env langgraph dev --no-browser                     # terminal 1
+ACCESS_TOKEN=<token> uv run python scripts/record_web_fixtures.py   # terminal 2
 ```

@@ -1,7 +1,9 @@
-import { ActionIcon, Badge, Box, Code, CopyButton, Drawer, Group, ScrollArea, SegmentedControl, Stack, Switch, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Badge, Box, Drawer, Group, ScrollArea, SegmentedControl, Stack, Switch, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { useClipboard } from "@mantine/hooks";
 import { IconCheck, IconCopy, IconTrash } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { type EventLog, type LoggedEvent, type WireEvent, useEventLog } from "@/agent/eventLog";
+import { CodePreview } from "@/tools/components/CodePreview";
 
 type Filter = "all" | "lifecycle" | "messages" | "state" | "custom" | "http";
 
@@ -45,7 +47,10 @@ function summary({ event, data }: WireEvent): string {
   return "";
 }
 
-function EventRow({ entry, start }: { entry: LoggedEvent; start: number }) {
+/** Rows rendered at most; older ones are still in the log and in "Copy". */
+const MAX_ROWS = 500;
+
+const EventRow = memo(function EventRow({ entry, start }: { entry: LoggedEvent; start: number }) {
   const [open, setOpen] = useState(false);
   const cat = category(entry.event.event);
   return (
@@ -63,20 +68,26 @@ function EventRow({ entry, start }: { entry: LoggedEvent; start: number }) {
           </Text>
         </Group>
       </UnstyledButton>
-      {open && (
-        <Code block fz={11} my={4} style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-          {JSON.stringify(entry.event, null, 2)}
-        </Code>
-      )}
+      {open && <EventPayload event={entry.event} />}
+    </Box>
+  );
+});
+
+function EventPayload({ event }: { event: WireEvent }) {
+  const text = useMemo(() => JSON.stringify(event, null, 2), [event]);
+  return (
+    <Box my={4}>
+      <CodePreview text={text} maxLines={60} maxChars={20000} mah={480} />
     </Box>
   );
 }
 
-/** Raw Agent Server traffic (run stream events and requests), for debugging against the core team's server. */
-export function EventInspector({ log, opened, onClose }: { log: EventLog; opened: boolean; onClose: () => void }) {
+/** The list itself; mounted only while the drawer is open, so a closed inspector costs nothing. */
+function EventList({ log }: { log: EventLog }) {
   const entries = useEventLog(log);
   const [filter, setFilter] = useState<Filter>("all");
   const [hideDeltas, setHideDeltas] = useState(true);
+  const clipboard = useClipboard({ timeout: 1500 });
 
   const visible = useMemo(
     () =>
@@ -86,42 +97,49 @@ export function EventInspector({ log, opened, onClose }: { log: EventLog; opened
       }),
     [entries, filter, hideDeltas],
   );
+  const shown = visible.length > MAX_ROWS ? visible.slice(-MAX_ROWS) : visible;
   const start = entries[0]?.at ?? 0;
 
   return (
+    <Stack gap="sm">
+      <Group justify="space-between">
+        <SegmentedControl size="xs" value={filter} onChange={(v) => setFilter(v as Filter)}
+          data={["all", "lifecycle", "messages", "state", "custom", "http"]} />
+        <Group gap={4}>
+          <Tooltip label={clipboard.copied ? "Copied" : "Copy all events as JSON"}>
+            <ActionIcon variant="subtle" aria-label="Copy events"
+              // Serialised on click only: the log can hold megabytes.
+              onClick={() => clipboard.copy(JSON.stringify(log.getSnapshot().map((e) => e.event), null, 2))}>
+              {clipboard.copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label="Clear">
+            <ActionIcon variant="subtle" color="gray" onClick={() => log.clear()} aria-label="Clear events">
+              <IconTrash size={16} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+      </Group>
+      <Switch size="xs" label="Hide token stream (messages)" checked={hideDeltas} onChange={(e) => setHideDeltas(e.currentTarget.checked)} />
+      <Text size="xs" c="dimmed">
+        {visible.length} of {entries.length} events
+        {shown.length < visible.length && ` · showing the latest ${shown.length}`}
+      </Text>
+      <Stack gap={0}>
+        {shown.map((entry) => (
+          <EventRow key={entry.seq} entry={entry} start={start} />
+        ))}
+      </Stack>
+    </Stack>
+  );
+}
+
+/** Raw Agent Server traffic (run stream events and requests), for debugging against the core team's server. */
+export function EventInspector({ log, opened, onClose }: { log: EventLog; opened: boolean; onClose: () => void }) {
+  return (
     <Drawer opened={opened} onClose={onClose} position="right" size="lg" title="Agent Server events" padding="md"
       scrollAreaComponent={ScrollArea.Autosize}>
-      <Stack gap="sm">
-        <Group justify="space-between">
-          <SegmentedControl size="xs" value={filter} onChange={(v) => setFilter(v as Filter)}
-            data={["all", "lifecycle", "messages", "state", "custom", "http"]} />
-          <Group gap={4}>
-            <CopyButton value={JSON.stringify(entries.map((e) => e.event), null, 2)}>
-              {({ copied, copy }) => (
-                <Tooltip label={copied ? "Copied" : "Copy all events as JSON"}>
-                  <ActionIcon variant="subtle" onClick={copy} aria-label="Copy events">
-                    {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
-                  </ActionIcon>
-                </Tooltip>
-              )}
-            </CopyButton>
-            <Tooltip label="Clear">
-              <ActionIcon variant="subtle" color="gray" onClick={() => log.clear()} aria-label="Clear events">
-                <IconTrash size={16} />
-              </ActionIcon>
-            </Tooltip>
-          </Group>
-        </Group>
-        <Switch size="xs" label="Hide token stream (messages)" checked={hideDeltas} onChange={(e) => setHideDeltas(e.currentTarget.checked)} />
-        <Text size="xs" c="dimmed">
-          {visible.length} of {entries.length} events
-        </Text>
-        <Stack gap={0}>
-          {visible.map((entry) => (
-            <EventRow key={entry.seq} entry={entry} start={start} />
-          ))}
-        </Stack>
-      </Stack>
+      {opened && <EventList log={log} />}
     </Drawer>
   );
 }

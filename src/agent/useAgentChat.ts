@@ -1,8 +1,8 @@
 import type { Client, Message } from "@langchain/langgraph-sdk";
 import { useStream } from "@langchain/langgraph-sdk/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { normalizeInterrupts, resumeValue } from "./interrupts";
-import { buildTranscript, openToolCalls } from "./transcript";
+import { buildTranscript, createTranscriptCache, openToolCalls } from "./transcript";
 import type { ChatError, InterruptResponse, PendingInterrupt, TranscriptItem } from "./types";
 
 interface AgentState extends Record<string, unknown> {
@@ -58,12 +58,27 @@ export function toChatError(error: unknown): ChatError {
 const newId = () => crypto.randomUUID();
 const TITLE_LENGTH = 80;
 
+/**
+ * Re-render at most this often while a reply streams. The SDK's React hook does not
+ * throttle by default, so without this every token is a full render: with long
+ * answers that adds up to seconds of blocked main thread.
+ */
+export const STREAM_THROTTLE_MS = 50;
+
 type Submit = () => Promise<void>;
+
+function sameInterrupts(a: readonly PendingInterrupt[], b: readonly PendingInterrupt[]): boolean {
+  return a.length === b.length && a.every((x, i) => x.id === b[i].id && x.kind === b[i].kind && x.toolCallId === b[i].toolCallId);
+}
 
 /**
  * One conversation with one assistant over the LangGraph Agent Server API.
  * `useStream` does the protocol work (streaming, thread state, interrupts);
  * this hook shapes it for the UI and owns the answer/resume rules.
+ *
+ * Rendering contract: the actions it returns never change identity, and unchanged
+ * transcript items, tool calls and interrupts keep theirs, so memoised components
+ * only re-render for what actually changed (normally the reply being streamed).
  */
 export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseAgentChatOptions): AgentChat {
   const stream = useStream<AgentState>({
@@ -73,22 +88,33 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
     onThreadId,
     // Current state only (no checkpoint history): enough to render and resume.
     fetchStateHistory: false,
+    throttle: STREAM_THROTTLE_MS,
   });
 
   const [interruptAnswers, setInterruptAnswers] = useState<Record<string, InterruptResponse>>({});
   const lastSubmit = useRef<Submit | undefined>(undefined);
+  const transcriptCache = useRef(createTranscriptCache());
+  const lastInterrupts = useRef<PendingInterrupt[]>([]);
 
   const messages = stream.messages;
   const running = stream.isLoading;
 
-  const interrupts = useMemo(
-    () => normalizeInterrupts(stream.interrupts ?? [], openToolCalls(messages)),
-    [stream.interrupts, messages],
-  );
+  const interrupts = useMemo(() => {
+    const next = normalizeInterrupts(stream.interrupts ?? [], openToolCalls(messages));
+    if (sameInterrupts(lastInterrupts.current, next)) return lastInterrupts.current;
+    lastInterrupts.current = next;
+    return next;
+  }, [stream.interrupts, messages]);
 
   // A new pause (or none) starts a fresh set of answers.
   const interruptKey = interrupts.map((i) => i.id).join("|");
   useEffect(() => setInterruptAnswers({}), [interruptKey]);
+
+  // The latest values, for the stable actions below (updated after each commit).
+  const latest = useRef({ stream, running, interrupts, interruptAnswers, threadId });
+  useLayoutEffect(() => {
+    latest.current = { stream, running, interrupts, interruptAnswers, threadId };
+  });
 
   const run = useCallback(async (submit: Submit) => {
     lastSubmit.current = submit;
@@ -97,6 +123,7 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
 
   const send = useCallback(
     async (text: string) => {
+      const { stream, running, interrupts, threadId } = latest.current;
       const content = text.trim();
       if (!content || running || interrupts.length > 0) return;
       // A stable id lets the server's copy replace the optimistic one (and makes retry idempotent).
@@ -113,36 +140,42 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
         ),
       );
     },
-    [running, interrupts.length, threadId, run, stream],
+    [run],
   );
 
   const answerInterrupt = useCallback(
     async (id: string, response: InterruptResponse) => {
+      const { stream, running, interrupts, interruptAnswers } = latest.current;
       if (running) return;
       const answers = { ...interruptAnswers, [id]: response };
+      // Visible to a second answer given before the next render.
+      latest.current = { ...latest.current, interruptAnswers: answers };
       setInterruptAnswers(answers);
       if (!interrupts.every((i) => answers[i.id])) return;
       const resume = resumeValue(interrupts, answers);
       await run(() => stream.submit(null, { command: { resume } }));
     },
-    [running, interruptAnswers, interrupts, run, stream],
+    [run],
   );
 
   const respondToTool = useCallback(
     async (toolCallId: string, result: unknown) => {
-      const interrupt = interrupts.find((i) => i.kind === "input" && i.toolCallId === toolCallId);
+      const interrupt = latest.current.interrupts.find((i) => i.kind === "input" && i.toolCallId === toolCallId);
       if (interrupt) await answerInterrupt(interrupt.id, { status: "resolved", payload: result });
     },
-    [interrupts, answerInterrupt],
+    [answerInterrupt],
   );
 
   const retry = useCallback(async () => {
     if (lastSubmit.current) await lastSubmit.current();
   }, []);
 
-  const stop = useCallback(() => void stream.stop(), [stream]);
+  const stop = useCallback(() => void latest.current.stream.stop(), []);
 
-  const transcript = useMemo(() => buildTranscript(messages, { running, interrupts }), [messages, running, interrupts]);
+  const transcript = useMemo(
+    () => buildTranscript(messages, { running, interrupts }, transcriptCache.current),
+    [messages, running, interrupts],
+  );
 
   const error = stream.error && !isAbort(stream.error) ? toChatError(stream.error) : undefined;
 

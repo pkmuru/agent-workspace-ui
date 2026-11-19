@@ -25,12 +25,9 @@ export async function createMsal(): Promise<PublicClientApplication> {
       clientId: config.msal.clientId,
       authority: `https://login.microsoftonline.com/${config.msal.tenantId}`,
       redirectUri: config.msal.redirectUri,
-      postLogoutRedirectUri: config.msal.postLogoutRedirectUri,
+      postLogoutRedirectUri: window.location.origin,
     },
-    cache: {
-      cacheLocation:
-        config.msal.cacheLocation === "localStorage" ? BrowserCacheLocation.LocalStorage : BrowserCacheLocation.SessionStorage,
-    },
+    cache: { cacheLocation: BrowserCacheLocation.SessionStorage },
     system: {
       loggerOptions: {
         logLevel: LogLevel.Warning,

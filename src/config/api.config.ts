@@ -22,8 +22,8 @@ export interface ApiConfig {
   };
   /** Conversations listed in the sidebar. */
   threadListLimit: number;
-  /** Header button that opens the raw stream inspector. */
-  showEventInspector: boolean;
+  /** The event inspector in the header: raw run stream events and requests. */
+  debugTools: boolean;
 }
 
 export const apiConfig: ApiConfig = {
@@ -34,5 +34,5 @@ export const apiConfig: ApiConfig = {
     exclude: [],
   },
   threadListLimit: 30,
-  showEventInspector: true,
+  debugTools: true,
 };

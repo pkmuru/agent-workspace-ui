@@ -6,10 +6,9 @@ export interface AuthUser {
 }
 
 export interface AuthContextValue {
-  mode: "msal" | "none";
   user: AuthUser;
-  /** Bearer token for the agent API; undefined when auth is disabled. */
-  getAccessToken: () => Promise<string | undefined>;
+  /** Bearer token for the agent API (acquired silently, renewed as needed). */
+  getAccessToken: () => Promise<string>;
   signOut: () => void;
 }
 

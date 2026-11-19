@@ -24,6 +24,8 @@ export interface ToolCallView {
   /** Text the agent framework put before the JSON result (e.g. the HITL "reviewer edited" notice). */
   resultNote?: string;
   error?: string;
+  /** The user rejected the call at the approval step (an error result, shown as "Declined"). */
+  declined: boolean;
 }
 
 export type TranscriptItem =

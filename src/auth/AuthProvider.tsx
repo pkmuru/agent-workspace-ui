@@ -1,20 +1,13 @@
 import { InteractionRequiredAuthError, InteractionStatus, type PublicClientApplication } from "@azure/msal-browser";
 import { MsalProvider, useIsAuthenticated, useMsal } from "@azure/msal-react";
-import { Button, Center, Loader, Paper, Stack, Text, ThemeIcon, Title } from "@mantine/core";
-import { IconBrandWindows, IconSparkles } from "@tabler/icons-react";
+import { Button, Center, Loader, Paper, Stack, Text, Title } from "@mantine/core";
+import { IconBrandWindows } from "@tabler/icons-react";
+import { BrandMark } from "@/brand/BrandMark";
 import { type ReactNode, useCallback, useMemo } from "react";
 import { AuthContext, type AuthContextValue } from "./AuthContext";
 import { loginScopes } from "./msal";
 
-const NO_AUTH: AuthContextValue = {
-  mode: "none",
-  user: { name: "Local developer", username: "auth disabled" },
-  getAccessToken: async () => undefined,
-  signOut: () => {},
-};
-
-export function AuthProvider({ msal, children }: { msal?: PublicClientApplication; children: ReactNode }) {
-  if (!msal) return <AuthContext.Provider value={NO_AUTH}>{children}</AuthContext.Provider>;
+export function AuthProvider({ msal, children }: { msal: PublicClientApplication; children: ReactNode }) {
   return (
     <MsalProvider instance={msal}>
       <MsalGate>{children}</MsalGate>
@@ -44,7 +37,6 @@ function MsalGate({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      mode: "msal",
       user: { name: account?.name ?? account?.username ?? "Signed in", username: account?.username },
       getAccessToken,
       signOut: () => void instance.logoutRedirect({ account }),
@@ -65,9 +57,7 @@ function MsalGate({ children }: { children: ReactNode }) {
       <Center h="100vh" p="md">
         <Paper withBorder radius="lg" p="xl" maw={420} w="100%">
           <Stack align="center" gap="md">
-            <ThemeIcon size={56} radius="xl" variant="light">
-              <IconSparkles size={30} />
-            </ThemeIcon>
+            <BrandMark size={56} />
             <Title order={3}>Agent Workspace</Title>
             <Text c="dimmed" ta="center" size="sm">
               Sign in with your work account to talk to the assistant.

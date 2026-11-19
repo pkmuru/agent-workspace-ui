@@ -1,13 +1,12 @@
 import "@mantine/core/styles.css";
 import { Alert, Center, List, MantineProvider } from "@mantine/core";
-import type { PublicClientApplication } from "@azure/msal-browser";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { AgentClientProvider } from "./agent/AgentClientContext";
 import { App } from "./App";
 import { AuthProvider } from "./auth/AuthProvider";
 import { createMsal } from "./auth/msal";
-import { config, configErrors } from "./config";
+import { configErrors } from "./config";
 import { theme } from "./theme";
 
 const root = createRoot(document.getElementById("root")!);
@@ -32,8 +31,7 @@ async function start() {
     return;
   }
 
-  let msal: PublicClientApplication | undefined;
-  if (config.authMode === "msal") msal = await createMsal();
+  const msal = await createMsal();
 
   root.render(
     <StrictMode>

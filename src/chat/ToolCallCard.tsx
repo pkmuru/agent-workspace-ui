@@ -1,10 +1,12 @@
 import { ActionIcon, Alert, Badge, Group, Loader, Paper, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconAlertTriangle, IconCode, IconTool } from "@tabler/icons-react";
+import { type ReactNode, memo, useId } from "react";
 import type { InterruptResponse, PendingInterrupt, ToolCallStatus, ToolCallView } from "@/agent/types";
 import { GenericApproval } from "@/tools/components/GenericApproval";
-import { JsonFallback } from "@/tools/components/JsonFallback";
 import { toolRegistry } from "@/tools/registry";
+import type { ToolUi } from "@/tools/types";
+import { ToolCallDetails } from "./ToolCallDetails";
 
 export interface ToolCallCardProps {
   call: ToolCallView;
@@ -15,7 +17,7 @@ export interface ToolCallCardProps {
   running: boolean;
 }
 
-const isDeclined = (call: ToolCallView) => /reject|declin|did not approve/i.test(call.resultText ?? "");
+const ERROR_PREVIEW_CHARS = 500;
 
 function StatusBadge({ call }: { call: ToolCallView }) {
   const map: Record<ToolCallStatus, { color: string; label: string } | null> = {
@@ -23,7 +25,7 @@ function StatusBadge({ call }: { call: ToolCallView }) {
     awaiting_input: { color: "violet", label: "Your input needed" },
     awaiting_approval: { color: "orange", label: "Approval needed" },
     complete: null,
-    error: { color: isDeclined(call) ? "gray" : "red", label: isDeclined(call) ? "Declined" : "Failed" },
+    error: { color: call.declined ? "gray" : "red", label: call.declined ? "Declined" : "Failed" },
     incomplete: { color: "gray", label: "Stopped" },
   };
   const entry = map[call.status];
@@ -35,9 +37,17 @@ function StatusBadge({ call }: { call: ToolCallView }) {
   );
 }
 
-function Body({ call, interrupt, answer, onAnswer, onRespond, running }: ToolCallCardProps) {
-  const ui = toolRegistry[call.name];
-
+/**
+ * What the card shows for the user, always (never behind the details toggle):
+ * - something to answer (an approval, a tool asking for input);
+ * - a tool's own result view (inbox, articles ...): the agent's reply relies on it;
+ * - a failure: a short message.
+ * Raw data (arguments, JSON results of tools without a view) is in the details.
+ */
+function UserContent({ call, interrupt, answer, onAnswer, onRespond, running, ui, label }: ToolCallCardProps & {
+  ui: ToolUi | undefined;
+  label: string;
+}): ReactNode {
   if (call.status === "awaiting_approval" && interrupt) {
     const props = { call, interrupt, answer, onAnswer: (r: InterruptResponse) => onAnswer(interrupt.id, r), disabled: running };
     return ui?.renderApproval ? ui.renderApproval(props) : <GenericApproval {...props} />;
@@ -52,34 +62,44 @@ function Body({ call, interrupt, answer, onAnswer, onRespond, running }: ToolCal
     return <GenericApproval interrupt={interrupt} answer={answer} onAnswer={(r) => onAnswer(interrupt.id, r)} disabled={running} />;
   }
 
-  switch (call.status) {
-    case "complete":
-      return ui?.renderResult?.({ call }) ?? <JsonFallback value={call.result} text={call.resultText} />;
-    case "error":
-      return (
-        <Alert variant="light" color={isDeclined(call) ? "gray" : "red"} icon={<IconAlertTriangle size={16} />} p="xs">
-          <Text size="sm">{call.resultText || call.error}</Text>
-        </Alert>
-      );
-    case "running":
-      return null;
-    default:
-      return (
-        <Text size="sm" c="dimmed">
-          No result. The run ended before this step finished.
+  if (call.status === "complete" && ui?.renderResult) {
+    return (
+      ui.renderResult({ call }) ?? (
+        <Text size="xs" c="dimmed">
+          This result doesn't have the shape the {label} view expects. Open the details to see it.
         </Text>
-      );
+      )
+    );
   }
+
+  if (call.status === "error") {
+    const text = call.resultText || call.error || "The tool failed.";
+    return (
+      <Alert variant="light" color={call.declined ? "gray" : "red"} icon={<IconAlertTriangle size={16} />} p="xs">
+        <Text size="sm" style={{ wordBreak: "break-word" }}>
+          {text.length > ERROR_PREVIEW_CHARS ? `${text.slice(0, ERROR_PREVIEW_CHARS)}…` : text}
+        </Text>
+      </Alert>
+    );
+  }
+
+  return null;
 }
 
-/** One tool call in the conversation, rendered through the tool registry. */
-export function ToolCallCard(props: ToolCallCardProps) {
-  const { call, running } = props;
+/**
+ * One tool call in the conversation, rendered through the tool registry. What is
+ * meant for the user is always shown; the raw call (arguments, result, interrupt)
+ * opens with "Show tool call details" and starts closed.
+ * Memoised: while a reply streams, cards whose call did not change are skipped.
+ */
+export const ToolCallCard = memo(function ToolCallCard(props: ToolCallCardProps) {
+  const { call, interrupt } = props;
   const ui = toolRegistry[call.name];
   const Icon = ui?.icon ?? IconTool;
-  const [showDetails, details] = useDisclosure(false);
-  const label = typeof ui?.label === "function" ? ui.label(call) : ui?.label;
-  const title = call.status === "running" ? (ui?.runningLabel ?? `Running ${call.name}`) : (label ?? call.name);
+  const [showDetails, { toggle }] = useDisclosure(false);
+  const detailsId = useId();
+  const label = (typeof ui?.label === "function" ? ui.label(call) : ui?.label) ?? call.name;
+  const title = call.status === "running" ? (ui?.runningLabel ?? `Running ${call.name}`) : label;
   const highlight = call.status === "awaiting_input" || call.status === "awaiting_approval";
 
   return (
@@ -104,23 +124,16 @@ export function ToolCallCard(props: ToolCallCardProps) {
               </Tooltip>
             )}
           </Group>
-          <Tooltip label={showDetails ? "Hide details" : "Show tool call details"}>
-            <ActionIcon variant="subtle" color="gray" size="sm" onClick={details.toggle} aria-label="Toggle tool call details">
+          <Tooltip label={showDetails ? "Hide tool call details" : "Show tool call details"}>
+            <ActionIcon variant={showDetails ? "light" : "subtle"} color="gray" size="sm" onClick={toggle}
+              aria-label="Tool call details" aria-expanded={showDetails} aria-controls={detailsId}>
               <IconCode size={14} />
             </ActionIcon>
           </Tooltip>
         </Group>
-        <Body {...props} running={running} />
-        {showDetails && (
-          <Stack gap="xs">
-            <Text size="xs" c="dimmed">
-              {call.name} · {call.id}
-            </Text>
-            <JsonFallback title="Arguments" value={call.args} text={call.argsText} />
-            {call.resultText !== undefined && <JsonFallback title="Result" value={call.result} text={call.resultText} />}
-          </Stack>
-        )}
+        <UserContent {...props} ui={ui} label={label} />
+        {showDetails && <ToolCallDetails id={detailsId} call={call} interrupt={interrupt} />}
       </Stack>
     </Paper>
   );
-}
+});

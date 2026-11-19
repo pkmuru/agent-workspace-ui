@@ -1,6 +1,6 @@
 import { Box, Button, Center, Group, Loader, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
 import { IconArrowsExchange } from "@tabler/icons-react";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useAgentClient } from "@/agent/AgentClientContext";
 import { useAgentChat } from "@/agent/useAgentChat";
 import { AgentAvatar } from "@/agents/AgentAvatar";
@@ -31,6 +31,15 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
   const actions = useMemo(
     () => ({ send: chat.send, running: chat.running, getAccessToken }),
     [chat.send, chat.running, getAccessToken],
+  );
+
+  const { send } = chat;
+  const onSend = useCallback(
+    (text: string) => {
+      pinnedToBottom.current = true;
+      void send(text);
+    },
+    [send],
   );
 
   // Follow new content only while the user is at the bottom.
@@ -92,16 +101,13 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
             )}
           </Box>
         </ScrollArea>
-        <Box px={{ base: "sm", sm: "lg" }} pb="md" pt={4}>
+        <Box px={{ base: "sm", sm: "lg" }} pb={{ base: "sm", sm: "lg" }} pt="xs">
           <Box maw={860} mx="auto">
             <Composer
               running={chat.running}
               blocked={chat.blockedByInterrupt}
               placeholder={`Message ${agent.name}…`}
-              onSend={(text) => {
-                pinnedToBottom.current = true;
-                void chat.send(text);
-              }}
+              onSend={onSend}
               onStop={chat.stop}
             />
           </Box>

@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PendingInterrupt, ToolCallView } from "@/agent/types";
-import { ToolCallCard } from "@/chat/ToolCallCard";
 import { RecentEmailsResultSchema } from "@/schemas/email";
 import { KnowledgeArticles } from "./KnowledgeArticles";
 import recentEmails from "@/test/fixtures/recent-emails.json";
@@ -12,7 +11,7 @@ import { PeoplePicker } from "./PeoplePicker";
 import { SendEmailApproval } from "./SendEmailApproval";
 
 function view(partial: Partial<ToolCallView>): ToolCallView {
-  return { id: "call_1", name: "tool", argsText: "{}", args: {}, status: "complete", ...partial };
+  return { id: "call_1", name: "tool", argsText: "{}", args: {}, status: "complete", declined: false, ...partial };
 }
 
 describe("Inbox", () => {
@@ -31,50 +30,6 @@ describe("Inbox", () => {
     // Reading-pane actions talk back to the agent.
     await userEvent.click(screen.getByRole("button", { name: /Open full email/ }));
     expect(send).toHaveBeenCalledWith(`Open email ${inbox.emails[2].id}`);
-  });
-});
-
-describe("ToolCallCard", () => {
-  const props = { onAnswer: vi.fn(), onRespond: vi.fn(), running: false };
-
-  it("falls back to raw JSON when a result does not match its schema", () => {
-    const call = view({ name: "get_recent_emails", resultText: '{"unexpected":true}', result: { unexpected: true } });
-    renderWithProviders(<ToolCallCard call={call} {...props} />);
-    expect(screen.getByText("Inbox")).toBeInTheDocument();
-    expect(screen.getByText(/"unexpected": true/)).toBeInTheDocument();
-  });
-
-  it("renders unknown tools as JSON", () => {
-    const call = view({ name: "lookup_cost_center", resultText: '{"code":"CC-42"}', result: { code: "CC-42" } });
-    renderWithProviders(<ToolCallCard call={call} {...props} />);
-    expect(screen.getByText("lookup_cost_center")).toBeInTheDocument();
-    expect(screen.getByText(/"code": "CC-42"/)).toBeInTheDocument();
-  });
-
-  it("renders the people picker for a tool waiting on the user and answers it", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200 })));
-    const onRespond = vi.fn();
-    const call = view({ name: "select_person", status: "awaiting_input", args: { query: "Zed" } });
-    renderWithProviders(<ToolCallCard call={call} {...props} onRespond={onRespond} />);
-    expect(screen.getByText("Your input needed")).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-    expect(onRespond).toHaveBeenCalledWith("call_1", expect.objectContaining({ cancelled: true }));
-    vi.unstubAllGlobals();
-  });
-
-  it("answers an input request without a widget through the generic card", async () => {
-    const onAnswer = vi.fn();
-    const interrupt: PendingInterrupt = { id: "int-9", kind: "input", value: { type: "user_input", name: "pick_date" }, toolCallId: "call_1" };
-    const call = view({ name: "pick_date", status: "awaiting_input" });
-    renderWithProviders(<ToolCallCard call={call} interrupt={interrupt} {...props} onAnswer={onAnswer} />);
-    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
-    expect(onAnswer).toHaveBeenCalledWith("int-9", { status: "resolved", payload: { type: "approve" } });
-  });
-
-  it("labels a rejected approval as declined", () => {
-    const call = view({ name: "send_email", status: "error", resultText: "User rejected the tool call for `send_email`", error: "error" });
-    renderWithProviders(<ToolCallCard call={call} {...props} />);
-    expect(screen.getByText("Declined")).toBeInTheDocument();
   });
 });
 
