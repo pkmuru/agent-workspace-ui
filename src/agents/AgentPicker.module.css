@@ -1,0 +1,31 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+  padding: var(--mantine-spacing-md);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.card:hover,
+.card:focus-visible {
+  border-color: var(--mantine-primary-color-light-color);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+.description {
+  flex: 1;
+}
+
+.start {
+  color: var(--mantine-primary-color-filled);
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Signing in…</title>
+  </head>
+  <body>
+    <p>Processing authentication…</p>
+    <!--
+      MSAL v5 redirect bridge. Register this page's URL (e.g. http://localhost:5173/redirect.html)
+      as the SPA redirect URI in the Entra app registration. It must not be wrapped by MsalProvider
+      and must not be served with a Cross-Origin-Opener-Policy header.
+    -->
+    <script type="module">
+      import { broadcastResponseToMainFrame } from "@azure/msal-browser/redirect-bridge";
+
+      broadcastResponseToMainFrame().catch((error) => {
+        console.error("MSAL redirect bridge failed", error);
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+.transcript {
+  max-width: 860px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.userBubble {
+  max-width: min(80%, 620px);
+  background: var(--mantine-primary-color-light);
+}
+
+.assistantColumn {
+  flex: 1;
+  min-width: 0;
+}
