@@ -1,7 +1,7 @@
-/** The app mark (same file as the favicon: web/public/favicon.svg). */
-const src = `${import.meta.env.BASE_URL}favicon.svg`;
+import logo from "@/assets/logo.svg";
 
+/** The app logo (web/src/assets/logo.svg). Fixed height, natural width, so a wide logo fits too. */
 export function BrandMark({ size = 28 }: { size?: number }) {
   // Decorative: always shown next to the app name.
-  return <img src={src} width={size} height={size} alt="" style={{ display: "block", flexShrink: 0 }} />;
+  return <img src={logo} height={size} alt="" style={{ display: "block", flexShrink: 0, width: "auto" }} />;
 }

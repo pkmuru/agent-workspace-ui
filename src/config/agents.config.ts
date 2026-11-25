@@ -1,5 +1,5 @@
 import type { MantineColor } from "@mantine/core";
-import { type Icon, IconInbox, IconKey, IconLifebuoy, IconMailForward, IconMailbox, IconRobot, IconUserSearch, IconWifi } from "@tabler/icons-react";
+import { type Icon, IconInbox, IconKey, IconMailForward, IconUserSearch, IconWifi } from "@tabler/icons-react";
 
 /**
  * How agents look in the chooser and the empty chat. The list of agents comes
@@ -7,7 +7,11 @@ import { type Icon, IconInbox, IconKey, IconLifebuoy, IconMailForward, IconMailb
  * Keys are graph ids or assistant ids (an assistant id wins over its graph id).
  */
 export interface AgentPresentation {
-  icon: Icon;
+  /**
+   * The agent's own logo: an imported SVG, e.g. `import helpdeskLogo from "@/assets/helpdesk.svg"`.
+   * Default: web/src/assets/agent.svg.
+   */
+  logo?: string;
   color: MantineColor;
   /** Starter prompts on an empty chat. */
   suggestions: { text: string; hint?: string; icon?: Icon }[];
@@ -15,7 +19,6 @@ export interface AgentPresentation {
 
 export const agentPresentation: Record<string, AgentPresentation> = {
   workspace: {
-    icon: IconMailbox,
     color: "red",
     suggestions: [
       { text: "Show my recent emails", hint: "Inbox with reading pane", icon: IconInbox },
@@ -24,7 +27,6 @@ export const agentPresentation: Record<string, AgentPresentation> = {
     ],
   },
   helpdesk: {
-    icon: IconLifebuoy,
     color: "teal",
     suggestions: [
       { text: "How do I connect to the VPN?", hint: "Knowledge base search", icon: IconWifi },
@@ -36,7 +38,6 @@ export const agentPresentation: Record<string, AgentPresentation> = {
 
 /** Used for agents not listed above. */
 export const defaultAgentPresentation: AgentPresentation = {
-  icon: IconRobot,
   color: "gray",
   suggestions: [],
 };

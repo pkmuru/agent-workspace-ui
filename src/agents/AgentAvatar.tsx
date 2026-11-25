@@ -1,11 +1,11 @@
-import { ThemeIcon } from "@mantine/core";
+import agentLogo from "@/assets/agent.svg";
 import type { AgentInfo } from "./useAssistants";
 
-export function AgentAvatar({ agent, size = 40 }: { agent: Pick<AgentInfo, "icon" | "color">; size?: number }) {
-  const Icon = agent.icon;
+/** The agent's logo: its own from agents.config.ts, else web/src/assets/agent.svg. */
+export function AgentAvatar({ agent, size = 40 }: { agent: Pick<AgentInfo, "logo">; size?: number }) {
+  // Decorative: the agent's name is always shown next to it.
   return (
-    <ThemeIcon size={size} radius="md" variant="light" color={agent.color} style={{ flexShrink: 0 }}>
-      <Icon size={Math.round(size * 0.55)} />
-    </ThemeIcon>
+    <img src={agent.logo ?? agentLogo} width={size} height={size} alt=""
+      style={{ display: "block", flexShrink: 0, objectFit: "contain" }} />
   );
 }

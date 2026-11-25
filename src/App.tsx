@@ -3,7 +3,6 @@ import { useDisclosure } from "@mantine/hooks";
 import { IconActivity, IconAlertCircle, IconDots, IconLogout, IconMoon, IconPlus, IconSun, IconTrash } from "@tabler/icons-react";
 import { useCallback, useMemo, useState } from "react";
 import { useAgentClient } from "@/agent/AgentClientContext";
-import { AgentAvatar } from "@/agents/AgentAvatar";
 import { AgentPicker } from "@/agents/AgentPicker";
 import { BrandMark } from "@/brand/BrandMark";
 import { type AgentInfo, useAssistants } from "@/agents/useAssistants";
@@ -11,7 +10,6 @@ import { type ThreadSummary, useThreads } from "@/agents/useThreads";
 import { useAuth } from "@/auth/AuthContext";
 import { ChatView } from "@/chat/ChatView";
 import { config } from "@/config";
-import { defaultAgentPresentation } from "@/config/agents.config";
 import { EventInspector } from "@/dev/EventInspector";
 import { initials } from "@/lib/format";
 import { useRoute } from "./useRoute";
@@ -234,7 +232,6 @@ function ThreadLink({ thread, agent, active, onOpen, onDelete }: {
           )}
         </Group>
       }
-      leftSection={<AgentAvatar agent={agent ?? defaultAgentPresentation} size={26} />}
       styles={{ label: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }}
       rightSection={
         <Menu position="bottom-end" withinPortal>

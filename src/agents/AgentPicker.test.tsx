@@ -3,6 +3,7 @@ import { MantineProvider } from "@mantine/core";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import agentLogo from "@/assets/agent.svg";
 import { AgentPicker } from "./AgentPicker";
 import { type AgentInfo, toAgentInfo } from "./useAssistants";
 
@@ -54,6 +55,12 @@ describe("AgentPicker", () => {
     expect(screen.getByText("Last used")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Start a chat with IT helpdesk" }));
     expect(onSelect).toHaveBeenCalledWith(helpdesk);
+  });
+
+  it("shows the default agent logo on each card", () => {
+    renderPicker();
+    const card = screen.getByRole("button", { name: "Start a chat with IT helpdesk" });
+    expect(card.querySelector("img")).toHaveAttribute("src", agentLogo);
   });
 
   it("filters when there are many agents", async () => {
