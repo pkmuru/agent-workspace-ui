@@ -37,7 +37,8 @@ const variantColorResolver: VariantColorsResolver = (input) => {
   return colors;
 };
 
-const fontStack = "'UBS Frutiger', Frutiger, 'Frutiger Next', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif";
+const fontStack = "Frutiger, 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif";
+const monoStack = "'Noto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 
 export const theme = createTheme({
   colors: { red: ubsRed, gray: ubsGray, ink },
@@ -49,6 +50,7 @@ export const theme = createTheme({
   black: "#1c1c1c",
   defaultRadius: "sm",
   fontFamily: fontStack,
+  fontFamilyMonospace: monoStack,
   headings: { fontFamily: fontStack, fontWeight: "700" },
   components: {
     Anchor: Anchor.extend({

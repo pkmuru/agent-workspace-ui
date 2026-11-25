@@ -1,40 +1,66 @@
 /*
- * "UBS Frutiger" web font and app-wide brand variables.
+ * Fonts and app-wide brand variables.
  *
- * The files in web/src/assets/fonts/ are stand-ins (Hind, SIL Open Font License) saved under
- * the UBS Frutiger file names. Replace them with the licensed UBS Frutiger files of the
- * same names; nothing else needs to change. See web/src/assets/fonts/README.md.
+ * Frutiger for UBS Web: Medium is the "bold" weight (700) and Bold is 800, so bold text and
+ * headings use Medium. Noto Mono is for code only.
+ *
+ * The files in web/src/assets/fonts/ are stand-ins until the licensed files are copied in
+ * under the same names; nothing else needs to change. See web/src/assets/fonts/README.md.
  */
 @font-face {
-  font-family: "UBS Frutiger";
+  font-family: "Frutiger";
+  src: url("../assets/fonts/FrutigerforUBSWeb-Light.woff2") format("woff2");
   font-style: normal;
   font-weight: 300;
   font-display: swap;
-  src: url("../assets/fonts/UBSFrutiger-Light.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "UBS Frutiger";
+  font-family: "Frutiger";
+  src: url("../assets/fonts/FrutigerforUBSWeb-Light-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 300;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Frutiger";
+  src: url("../assets/fonts/FrutigerforUBSWeb-Roman.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("../assets/fonts/UBSFrutiger-Regular.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "UBS Frutiger";
-  font-style: normal;
-  font-weight: 500;
+  font-family: "Frutiger";
+  src: url("../assets/fonts/FrutigerforUBSWeb-Roman-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
   font-display: swap;
-  src: url("../assets/fonts/UBSFrutiger-Medium.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "UBS Frutiger";
+  font-family: "Frutiger";
+  src: url("../assets/fonts/FrutigerforUBSWeb-Medium.woff2") format("woff2");
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("../assets/fonts/UBSFrutiger-Bold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Frutiger";
+  src: url("../assets/fonts/FrutigerforUBSWeb-Bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Mono";
+  src: url("../assets/fonts/NotoMono-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
 }
 
 /* Mantine puts data-mantine-color-scheme on <html>. */
