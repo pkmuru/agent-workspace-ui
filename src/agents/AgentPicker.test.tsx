@@ -39,7 +39,7 @@ function renderPicker(props: Partial<Parameters<typeof AgentPicker>[0]> = {}) {
 
 describe("toAgentInfo", () => {
   it("adds presentation by graph id and falls back for unknown agents", () => {
-    expect(workspace).toMatchObject({ id: "a-ws", name: "Workspace assistant", color: "blue", isDefault: true });
+    expect(workspace).toMatchObject({ id: "a-ws", name: "Workspace assistant", color: "red", isDefault: true });
     expect(workspace.suggestions.length).toBeGreaterThan(0);
     // The server's placeholder name "LangGraph" is replaced by the graph id.
     expect(custom).toMatchObject({ name: "finance_graph", color: "gray", isDefault: false, suggestions: [] });

@@ -1,0 +1,51 @@
+/*
+ * "UBS Frutiger" web font and app-wide brand variables.
+ *
+ * The files in web/public/fonts/ are stand-ins (Hind, SIL Open Font License) saved under
+ * the UBS Frutiger file names. Replace them with the licensed UBS Frutiger files of the
+ * same names; nothing else needs to change. See web/public/fonts/README.md.
+ */
+@font-face {
+  font-family: "UBS Frutiger";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("/fonts/UBSFrutiger-Light.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "UBS Frutiger";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/UBSFrutiger-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "UBS Frutiger";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/UBSFrutiger-Medium.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "UBS Frutiger";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/UBSFrutiger-Bold.woff2") format("woff2");
+}
+
+/* Mantine puts data-mantine-color-scheme on <html>. */
+:root {
+  /* Links in assistant answers: UBS red. */
+  --app-link-color: var(--mantine-color-red-7);
+  /* Behind the conversation; cards and the message box sit on it in white. */
+  --app-canvas: #f7f7f6;
+}
+
+:root[data-mantine-color-scheme="dark"] {
+  --app-link-color: var(--mantine-color-red-3);
+  --app-canvas: var(--mantine-color-dark-7);
+}

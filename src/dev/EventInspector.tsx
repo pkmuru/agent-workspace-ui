@@ -20,7 +20,7 @@ function category(event: string): Exclude<Filter, "all"> {
 
 const COLORS: Record<Exclude<Filter, "all">, string> = {
   lifecycle: "gray",
-  messages: "blue",
+  messages: "grape",
   state: "teal",
   custom: "orange",
   http: "violet",

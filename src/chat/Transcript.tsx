@@ -1,139 +1,122 @@
-import { Alert, Box, Button, Group, Loader, Paper, Stack, Text, ThemeIcon } from "@mantine/core";
+import { Alert, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconAlertCircle, IconRefresh } from "@tabler/icons-react";
 import { memo } from "react";
 import type { AgentChat } from "@/agent/useAgentChat";
-import type { InterruptResponse, PendingInterrupt, TranscriptItem } from "@/agent/types";
-import type { AgentInfo } from "@/agents/useAssistants";
+import type { ActivityStep, AssistantItem, InterruptResponse, PendingInterrupt, Turn } from "@/agent/types";
 import { GenericApproval } from "@/tools/components/GenericApproval";
+import { ActivityGroup } from "./ActivityGroup";
 import { Markdown } from "./Markdown";
-import { ToolCallCard } from "./ToolCallCard";
+import { ToolOutput } from "./ToolOutput";
 import classes from "./Transcript.module.css";
 
-type AgentLook = Pick<AgentInfo, "icon" | "color" | "name">;
+const NO_STEPS: ActivityStep[] = [];
 
-function AssistantAvatar({ agent, hidden }: { agent: AgentLook; hidden?: boolean }) {
-  const Icon = agent.icon;
-  return (
-    <ThemeIcon size={30} radius="xl" variant="light" color={agent.color} aria-label={agent.name}
-      style={{ visibility: hidden ? "hidden" : undefined, flexShrink: 0 }}>
-      <Icon size={16} />
-    </ThemeIcon>
-  );
-}
-
-interface RowProps {
-  item: TranscriptItem;
-  /** Follows another assistant item: no second avatar. */
-  continued: boolean;
-  agent: AgentLook;
+interface InteractionProps {
   interrupts: PendingInterrupt[];
   interruptAnswers: Record<string, InterruptResponse>;
-  running: boolean;
+  /** A run is active (inputs are read-only meanwhile). */
+  chatRunning: boolean;
   answerInterrupt: AgentChat["answerInterrupt"];
   respondToTool: AgentChat["respondToTool"];
 }
 
-/**
- * One message. Memoised, and every prop keeps its identity while it is unchanged
- * (see useAgentChat), so a streamed token re-renders only the message it belongs to.
- */
-const TranscriptRow = memo(function TranscriptRow({
-  item, continued, agent, interrupts, interruptAnswers, running, answerInterrupt, respondToTool,
-}: RowProps) {
-  if (item.kind === "user") {
-    return (
-      <Group justify="flex-end">
-        <Paper className={classes.userBubble} px="md" py="xs" radius="lg">
-          <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
-            {item.text}
-          </Text>
-        </Paper>
-      </Group>
-    );
-  }
+/** One assistant message: its text, then what its tool calls show the user. */
+const AssistantContent = memo(function AssistantContent({
+  item, interrupts, interruptAnswers, chatRunning, answerInterrupt, respondToTool,
+}: InteractionProps & { item: AssistantItem }) {
   return (
-    <Group align="flex-start" wrap="nowrap" gap="sm">
-      <AssistantAvatar agent={agent} hidden={continued} />
-      <Stack gap="sm" className={classes.assistantColumn}>
-        {item.text && <Markdown text={item.text} />}
-        {item.toolCalls.map((call) => {
-          const interrupt = interrupts.find((i) => i.toolCallId === call.id);
-          return (
-            <ToolCallCard
-              key={call.id}
-              call={call}
-              interrupt={interrupt}
-              answer={interrupt ? interruptAnswers[interrupt.id] : undefined}
-              onAnswer={answerInterrupt}
-              onRespond={respondToTool}
-              running={running}
-            />
-          );
-        })}
-      </Stack>
-    </Group>
+    <>
+      {item.text && <Markdown text={item.text} />}
+      {item.toolCalls.map((call) => {
+        const interrupt = interrupts.find((i) => i.toolCallId === call.id);
+        return (
+          <ToolOutput
+            key={call.id}
+            call={call}
+            interrupt={interrupt}
+            answer={interrupt ? interruptAnswers[interrupt.id] : undefined}
+            onAnswer={answerInterrupt}
+            onRespond={respondToTool}
+            running={chatRunning}
+          />
+        );
+      })}
+    </>
   );
 });
 
-export function Transcript({ chat, agent }: { chat: AgentChat; agent: AgentLook }) {
-  const { transcript, running, interrupts, interruptAnswers, error } = chat;
+/**
+ * One turn: the user's message, the collapsed "Reasoning and tool calls" group, then
+ * the answer. Memoised, and unchanged turns keep their identity (see groupTurns), so a
+ * streamed token re-renders only the turn it belongs to.
+ */
+const TurnView = memo(function TurnView({ turn, running, durationSeconds, ...interaction }: InteractionProps & {
+  turn: Turn;
+  /** The agent is working on this turn now. */
+  running: boolean;
+  durationSeconds?: number;
+}) {
+  return (
+    <Stack gap="md">
+      {turn.user && (
+        <Group justify="flex-end">
+          <Paper className={classes.userBubble} px="md" py="xs">
+            <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
+              {turn.user.text}
+            </Text>
+          </Paper>
+        </Group>
+      )}
+      <ActivityGroup steps={turn.steps} running={running} durationSeconds={durationSeconds} interrupts={interaction.interrupts} />
+      {turn.assistant.map((item) => (
+        <AssistantContent key={item.id} item={item} {...interaction} />
+      ))}
+    </Stack>
+  );
+});
+
+export function Transcript({ chat, durations }: { chat: AgentChat; durations: Record<string, number> }) {
+  const { transcript, turns, running, interrupts, interruptAnswers, error } = chat;
   const toolCallIds = new Set(transcript.flatMap((i) => (i.kind === "assistant" ? i.toolCalls.map((t) => t.id) : [])));
   // Interrupts not tied to a visible tool call (e.g. interrupt() in a graph node) render on their own.
   const looseInterrupts = interrupts.filter((i) => !i.toolCallId || !toolCallIds.has(i.toolCallId));
-
-  const last = transcript[transcript.length - 1];
-  const streamingText = last?.kind === "assistant" && last.text.length > 0 && last.toolCalls.length === 0;
-  const toolRunning = last?.kind === "assistant" && last.toolCalls.some((t) => t.status === "running");
-  const showThinking = running && !streamingText && !toolRunning;
+  const interaction: InteractionProps = {
+    interrupts,
+    interruptAnswers,
+    chatRunning: running,
+    answerInterrupt: chat.answerInterrupt,
+    respondToTool: chat.respondToTool,
+  };
 
   return (
-    <Stack gap="lg" className={classes.transcript}>
-      {transcript.map((item, index) => (
-        <TranscriptRow
-          key={item.id}
-          item={item}
-          continued={item.kind === "assistant" && transcript[index - 1]?.kind === "assistant"}
-          agent={agent}
-          interrupts={interrupts}
-          interruptAnswers={interruptAnswers}
-          running={running}
-          answerInterrupt={chat.answerInterrupt}
-          respondToTool={chat.respondToTool}
-        />
+    <Stack gap="xl" className={classes.transcript}>
+      {turns.map((turn, index) => (
+        <TurnView key={turn.id} turn={turn} running={running && index === turns.length - 1}
+          durationSeconds={durations[turn.id]} {...interaction} />
       ))}
+
+      {running && turns.length === 0 && <ActivityGroup steps={NO_STEPS} running interrupts={interrupts} />}
 
       {looseInterrupts.map((interrupt) => (
-        <Group key={interrupt.id} align="flex-start" wrap="nowrap" gap="sm">
-          <AssistantAvatar agent={agent} />
-          <Paper withBorder radius="md" p="sm" className={classes.assistantColumn}>
-            <GenericApproval
-              interrupt={interrupt}
-              answer={interruptAnswers[interrupt.id]}
-              onAnswer={(r) => void chat.answerInterrupt(interrupt.id, r)}
-              disabled={running}
-            />
-          </Paper>
-        </Group>
+        <Paper key={interrupt.id} withBorder radius="sm" p="sm">
+          <GenericApproval
+            interrupt={interrupt}
+            answer={interruptAnswers[interrupt.id]}
+            onAnswer={(r) => void chat.answerInterrupt(interrupt.id, r)}
+            disabled={running}
+          />
+        </Paper>
       ))}
 
-      {showThinking && (
-        <Group gap="sm" aria-live="polite">
-          <AssistantAvatar agent={agent} hidden={last?.kind === "assistant"} />
-          <Loader type="dots" size="sm" />
-        </Group>
-      )}
-
       {error && !running && (
-        <Box pl={42}>
-          <Alert color="red" variant="light" icon={<IconAlertCircle size={18} />} title="Something went wrong">
-            <Stack gap="xs" align="flex-start">
-              <Text size="sm">{error.message}</Text>
-              <Button size="xs" variant="light" color="red" leftSection={<IconRefresh size={14} />} onClick={() => void chat.retry()}>
-                Retry
-              </Button>
-            </Stack>
-          </Alert>
-        </Box>
+        <Alert color="red" variant="light" icon={<IconAlertCircle size={18} />} title="Something went wrong">
+          <Stack gap="xs" align="flex-start">
+            <Text size="sm">{error.message}</Text>
+            <Button size="xs" variant="light" color="red" leftSection={<IconRefresh size={14} />} onClick={() => void chat.retry()}>
+              Retry
+            </Button>
+          </Stack>
+        </Alert>
       )}
     </Stack>
   );

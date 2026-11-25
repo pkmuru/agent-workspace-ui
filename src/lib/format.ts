@@ -1,4 +1,15 @@
-const AVATAR_COLORS = ["blue", "teal", "grape", "orange", "cyan", "pink", "indigo", "lime", "violet", "red"];
+/** Avatar colours that sit with the UBS palette (red is the theme's UBS red). */
+const AVATAR_COLORS = ["red", "gray", "orange", "grape", "teal", "yellow", "dark", "lime"];
+
+/** Tool name for people: `search_drs` -> "Search Drs", `getEmail` -> "Get Email". */
+export function humanizeToolName(name: string): string {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .split(/[\s_\-.]+/)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(" ");
+}
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);

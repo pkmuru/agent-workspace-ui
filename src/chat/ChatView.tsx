@@ -1,7 +1,9 @@
 import { Box, Button, Center, Group, Loader, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
 import { IconArrowsExchange } from "@tabler/icons-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAgentClient } from "@/agent/AgentClientContext";
+import { lastTurnId } from "@/agent/transcript";
+import type { TranscriptItem } from "@/agent/types";
 import { useAgentChat } from "@/agent/useAgentChat";
 import { AgentAvatar } from "@/agents/AgentAvatar";
 import type { AgentInfo } from "@/agents/useAssistants";
@@ -54,6 +56,7 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
     wasRunning.current = chat.running;
   }, [chat.running, onSettled]);
 
+  const durations = useTurnDurations(chat.running, chat.transcript);
   const empty = chat.transcript.length === 0 && !chat.running;
 
   return (
@@ -97,7 +100,7 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
             ) : empty && !chat.error ? (
               <EmptyState agent={agent} onPick={(text) => void chat.send(text)} disabled={chat.running} />
             ) : (
-              <Transcript chat={chat} agent={agent} />
+              <Transcript chat={chat} durations={durations} />
             )}
           </Box>
         </ScrollArea>
@@ -106,7 +109,6 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
             <Composer
               running={chat.running}
               blocked={chat.blockedByInterrupt}
-              placeholder={`Message ${agent.name}…`}
               onSend={onSend}
               onStop={chat.stop}
             />
@@ -115,4 +117,33 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
       </Stack>
     </ChatActionsContext.Provider>
   );
+}
+
+/**
+ * How long the agent worked on each turn, in seconds, keyed by turn id (see groupTurns).
+ * Only runs watched in this view are timed; a run resumed after an approval adds to its
+ * turn's total.
+ */
+function useTurnDurations(running: boolean, transcript: TranscriptItem[]): Record<string, number> {
+  const [durations, setDurations] = useState<Record<string, number>>({});
+  const startedAt = useRef<number | null>(null);
+  const latestTranscript = useRef(transcript);
+  useLayoutEffect(() => {
+    latestTranscript.current = transcript;
+  });
+
+  useEffect(() => {
+    if (running) {
+      startedAt.current = Date.now();
+      return;
+    }
+    if (startedAt.current === null) return;
+    const seconds = (Date.now() - startedAt.current) / 1000;
+    startedAt.current = null;
+    // The turn is read when the run ends: the new user message is in the transcript by then.
+    const turnId = lastTurnId(latestTranscript.current);
+    if (turnId) setDurations((prev) => ({ ...prev, [turnId]: (prev[turnId] ?? 0) + seconds }));
+  }, [running]);
+
+  return durations;
 }

@@ -6,10 +6,6 @@
 
 .userBubble {
   max-width: min(80%, 620px);
-  background: var(--mantine-primary-color-light);
-}
-
-.assistantColumn {
-  flex: 1;
-  min-width: 0;
+  border-radius: 8px;
+  background: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
 }

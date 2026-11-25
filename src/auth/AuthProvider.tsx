@@ -1,9 +1,8 @@
-import { InteractionRequiredAuthError, InteractionStatus, type PublicClientApplication } from "@azure/msal-browser";
+import { type EventMessage, EventType, InteractionRequiredAuthError, InteractionStatus, InteractionType, type PublicClientApplication } from "@azure/msal-browser";
 import { MsalProvider, useIsAuthenticated, useMsal } from "@azure/msal-react";
-import { Button, Center, Loader, Paper, Stack, Text, Title } from "@mantine/core";
-import { IconBrandWindows } from "@tabler/icons-react";
-import { BrandMark } from "@/brand/BrandMark";
-import { type ReactNode, useCallback, useMemo } from "react";
+import { Alert, Button, Center, Loader, Stack, Text } from "@mantine/core";
+import { IconAlertCircle, IconRefresh } from "@tabler/icons-react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthContext, type AuthContextValue } from "./AuthContext";
 import { loginScopes } from "./msal";
 
@@ -15,10 +14,45 @@ export function AuthProvider({ msal, children }: { msal: PublicClientApplication
   );
 }
 
+function messageOf(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return "Sign-in did not complete.";
+}
+
+/**
+ * Signs the user in without a click: an unauthenticated visit goes straight to Entra ID.
+ * A failed or cancelled sign-in stops there and offers "Try again", so it never loops.
+ */
 function MsalGate({ children }: { children: ReactNode }) {
   const { instance, accounts, inProgress } = useMsal();
   const isAuthenticated = useIsAuthenticated();
   const account = instance.getActiveAccount() ?? accounts[0];
+  const [loginError, setLoginError] = useState<string | null>(null);
+  // StrictMode runs effects twice; only one interaction may be started.
+  const redirecting = useRef(false);
+
+  // Errors from the redirect response arrive only as an event (MsalProvider swallows them;
+  // MSAL v5 reports a failed sign-in as a failed redirect token request).
+  // This effect runs before MsalProvider's, so it is subscribed before the response is handled.
+  useEffect(() => {
+    const id = instance.addEventCallback((event: EventMessage) => {
+      if (event.eventType === EventType.ACQUIRE_TOKEN_FAILURE && event.interactionType === InteractionType.Redirect) {
+        setLoginError(messageOf(event.error));
+      }
+    });
+    return () => {
+      if (id) instance.removeEventCallback(id);
+    };
+  }, [instance]);
+
+  useEffect(() => {
+    if (isAuthenticated || loginError || inProgress !== InteractionStatus.None || redirecting.current) return;
+    redirecting.current = true;
+    instance.loginRedirect({ scopes: loginScopes() }).catch((error: unknown) => {
+      redirecting.current = false;
+      setLoginError(messageOf(error));
+    });
+  }, [instance, inProgress, isAuthenticated, loginError]);
 
   const getAccessToken = useCallback(async () => {
     const active = instance.getActiveAccount() ?? instance.getAllAccounts()[0];
@@ -44,36 +78,34 @@ function MsalGate({ children }: { children: ReactNode }) {
     [account, getAccessToken, instance],
   );
 
-  if (inProgress !== InteractionStatus.None && !isAuthenticated) {
-    return (
-      <Center h="100vh">
-        <Loader />
-      </Center>
-    );
-  }
+  if (isAuthenticated) return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 
-  if (!isAuthenticated) {
+  if (loginError) {
     return (
       <Center h="100vh" p="md">
-        <Paper withBorder radius="lg" p="xl" maw={420} w="100%">
-          <Stack align="center" gap="md">
-            <BrandMark size={56} />
-            <Title order={3}>Agent Workspace</Title>
-            <Text c="dimmed" ta="center" size="sm">
-              Sign in with your work account to talk to the assistant.
+        <Alert color="red" variant="light" icon={<IconAlertCircle size={18} />} title="Sign-in didn't complete" maw={480}>
+          <Stack gap="xs" align="flex-start">
+            <Text size="sm" style={{ wordBreak: "break-word" }}>
+              {loginError}
             </Text>
-            <Button
-              leftSection={<IconBrandWindows size={18} />}
-              onClick={() => void instance.loginRedirect({ scopes: loginScopes() })}
-              fullWidth
-            >
-              Sign in with Microsoft
+            <Button size="xs" variant="light" color="red" leftSection={<IconRefresh size={14} />}
+              onClick={() => setLoginError(null)}>
+              Try again
             </Button>
           </Stack>
-        </Paper>
+        </Alert>
       </Center>
     );
   }
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <Center h="100vh">
+      <Stack align="center" gap="sm">
+        <Loader />
+        <Text size="sm" c="dimmed">
+          Signing you in…
+        </Text>
+      </Stack>
+    </Center>
+  );
 }

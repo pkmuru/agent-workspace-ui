@@ -16,7 +16,7 @@ export interface AgentPresentation {
 export const agentPresentation: Record<string, AgentPresentation> = {
   workspace: {
     icon: IconMailbox,
-    color: "blue",
+    color: "red",
     suggestions: [
       { text: "Show my recent emails", hint: "Inbox with reading pane", icon: IconInbox },
       { text: "Email the Q3 summary to Anna", hint: "People picker, then approval", icon: IconMailForward },

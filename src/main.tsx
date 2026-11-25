@@ -1,4 +1,5 @@
 import "@mantine/core/styles.css";
+import "./brand/brand.css";
 import { Alert, Center, List, MantineProvider } from "@mantine/core";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

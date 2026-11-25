@@ -28,9 +28,37 @@ export interface ToolCallView {
   declined: boolean;
 }
 
-export type TranscriptItem =
-  | { kind: "user"; id: string; text: string }
-  | { kind: "assistant"; id: string; text: string; toolCalls: ToolCallView[] };
+export interface UserItem {
+  kind: "user";
+  id: string;
+  text: string;
+}
+
+export interface AssistantItem {
+  kind: "assistant";
+  id: string;
+  text: string;
+  /** Model reasoning sent with the message ("" when the model sends none). */
+  reasoning: string;
+  toolCalls: ToolCallView[];
+}
+
+export type TranscriptItem = UserItem | AssistantItem;
+
+/** One entry of a turn's "Reasoning and tool calls" group. */
+export type ActivityStep =
+  | { kind: "reasoning"; id: string; text: string }
+  | { kind: "tool"; id: string; call: ToolCallView };
+
+/** A user message and the assistant messages that answer it. */
+export interface Turn {
+  /** The user message id, or the first assistant message id when no user message starts the turn. */
+  id: string;
+  user?: UserItem;
+  assistant: AssistantItem[];
+  /** Reasoning and tool calls of all assistant messages, in order. */
+  steps: ActivityStep[];
+}
 
 /**
  * A LangGraph `interrupt()` the user has to answer, classified by its payload:

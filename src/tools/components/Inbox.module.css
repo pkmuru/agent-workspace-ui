@@ -43,11 +43,11 @@
   }
 
   &[data-unread] {
-    border-left-color: var(--mantine-color-blue-6);
+    border-left-color: var(--mantine-color-red-6);
   }
 
   &[data-active] {
-    background: light-dark(var(--mantine-color-blue-0), var(--mantine-color-dark-4));
+    background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-4));
   }
 }
 

@@ -135,7 +135,7 @@ export function App() {
             <Menu position="bottom-end" withArrow>
               <Menu.Target>
                 <ActionIcon variant="transparent" radius="xl" size="lg" aria-label="Account">
-                  <Avatar size={30} radius="xl" color="blue">
+                  <Avatar size={30} radius="xl" color="red">
                     {initials(user.name)}
                   </Avatar>
                 </ActionIcon>
@@ -200,7 +200,7 @@ export function App() {
         </Stack>
       </AppShell.Navbar>
 
-      <AppShell.Main h="100dvh" style={{ display: "flex", flexDirection: "column" }}>
+      <AppShell.Main h="100dvh" style={{ display: "flex", flexDirection: "column", background: "var(--app-canvas)" }}>
         <Box style={{ flex: 1, minHeight: 0 }}>{main}</Box>
       </AppShell.Main>
       {config.debugTools && <EventInspector log={eventLog} opened={inspectorOpen} onClose={inspector.close} />}

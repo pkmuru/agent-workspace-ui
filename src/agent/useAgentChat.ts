@@ -2,8 +2,8 @@ import type { Client, Message } from "@langchain/langgraph-sdk";
 import { useStream } from "@langchain/langgraph-sdk/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { normalizeInterrupts, resumeValue } from "./interrupts";
-import { buildTranscript, createTranscriptCache, openToolCalls } from "./transcript";
-import type { ChatError, InterruptResponse, PendingInterrupt, TranscriptItem } from "./types";
+import { buildTranscript, createTranscriptCache, groupTurns, openToolCalls } from "./transcript";
+import type { ChatError, InterruptResponse, PendingInterrupt, TranscriptItem, Turn } from "./types";
 
 interface AgentState extends Record<string, unknown> {
   messages: Message[];
@@ -20,6 +20,8 @@ export interface UseAgentChatOptions {
 
 export interface AgentChat {
   transcript: TranscriptItem[];
+  /** The transcript grouped into turns (a user message and its answer). */
+  turns: Turn[];
   messages: Message[];
   running: boolean;
   /** Loading an existing conversation from the server. */
@@ -94,6 +96,7 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
   const [interruptAnswers, setInterruptAnswers] = useState<Record<string, InterruptResponse>>({});
   const lastSubmit = useRef<Submit | undefined>(undefined);
   const transcriptCache = useRef(createTranscriptCache());
+  const lastTurns = useRef<Turn[]>([]);
   const lastInterrupts = useRef<PendingInterrupt[]>([]);
 
   const messages = stream.messages;
@@ -177,10 +180,16 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
     [messages, running, interrupts],
   );
 
+  const turns = useMemo(() => {
+    lastTurns.current = groupTurns(transcript, lastTurns.current);
+    return lastTurns.current;
+  }, [transcript]);
+
   const error = stream.error && !isAbort(stream.error) ? toChatError(stream.error) : undefined;
 
   return {
     transcript,
+    turns,
     messages,
     running,
     loadingThread: stream.isThreadLoading,

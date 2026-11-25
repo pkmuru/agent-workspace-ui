@@ -78,12 +78,12 @@ function MailRow({ mail, active, onSelect }: { mail: EmailSummary; active: boole
             <Group gap={4} wrap="nowrap">
               {mail.importance === "high" && <IconExclamationMark size={14} color="var(--mantine-color-red-6)" />}
               {mail.hasAttachments && <IconPaperclip size={14} color="var(--mantine-color-dimmed)" />}
-              <Text size="xs" c={mail.isRead ? "dimmed" : "blue"} fw={mail.isRead ? 400 : 600} style={{ whiteSpace: "nowrap" }}>
+              <Text size="xs" c={mail.isRead ? "dimmed" : "red.7"} fw={mail.isRead ? 400 : 600} style={{ whiteSpace: "nowrap" }}>
                 {mailTime(mail.receivedAt)}
               </Text>
             </Group>
           </Group>
-          <Text size="sm" c={mail.isRead ? undefined : "blue"} fw={mail.isRead ? 400 : 600} truncate>
+          <Text size="sm" c={mail.isRead ? undefined : "red.7"} fw={mail.isRead ? 400 : 600} truncate>
             {mail.subject}
           </Text>
           <Text size="xs" c="dimmed" lineClamp={1}>

@@ -1,6 +1,6 @@
 import type { Message } from "@langchain/langgraph-sdk";
 import { describe, expect, it, vi } from "vitest";
-import { buildTranscript, createTranscriptCache, isDeclinedResult, openToolCalls, parseToolResult } from "./transcript";
+import { buildTranscript, createTranscriptCache, groupTurns, isDeclinedResult, lastTurnId, openToolCalls, parseToolResult, reasoningOf, textOf } from "./transcript";
 import type { PendingInterrupt } from "./types";
 
 const call = (id: string, name: string, args: Record<string, unknown> = {}) => ({ id, name, args, type: "tool_call" as const });
@@ -127,5 +127,79 @@ describe("parseToolResult", () => {
 
   it("returns undefined for plain text", () => {
     expect(parseToolResult("User rejected the tool call")).toEqual({ value: undefined });
+  });
+});
+
+describe("reasoning", () => {
+  it("reads each provider's reasoning parts and keeps them out of the text", () => {
+    const content = [
+      { type: "reasoning", reasoning: "Standard block." },
+      { type: "thinking", thinking: "Anthropic block." },
+      { type: "reasoning", summary: [{ type: "summary_text", text: "OpenAI" }, { type: "summary_text", text: "summary." }] },
+      { type: "text", text: "Answer" },
+    ];
+    expect(reasoningOf(content)).toBe("Standard block.\n\nAnthropic block.\n\nOpenAI\n\nsummary.");
+    expect(textOf(content)).toBe("Answer");
+  });
+
+  it("falls back to additional_kwargs.reasoning_content and is empty without reasoning", () => {
+    expect(reasoningOf("Answer", { reasoning_content: "Provider field." })).toBe("Provider field.");
+    expect(reasoningOf("Answer")).toBe("");
+    expect(reasoningOf([{ type: "text", text: "Answer" }])).toBe("");
+  });
+
+  it("keeps an assistant message that has only reasoning", () => {
+    const msgs: Message[] = [
+      { id: "h", type: "human", content: "think" },
+      // The SDK's message type does not model reasoning parts; providers send them anyway.
+      { id: "a", type: "ai", content: [{ type: "reasoning", reasoning: "Hmm." }] } as unknown as Message,
+    ];
+    const items = buildTranscript(msgs, { running: true, interrupts: [] });
+    expect(items[1]).toMatchObject({ kind: "assistant", text: "", reasoning: "Hmm." });
+  });
+});
+
+describe("groupTurns", () => {
+  const msgs: Message[] = [
+    { id: "h1", type: "human", content: "mail?" },
+    { id: "a1", type: "ai", content: [{ type: "reasoning", reasoning: "Check inbox." }], tool_calls: [call("c1", "get_recent_emails")] } as unknown as Message,
+    { id: "t1", type: "tool", tool_call_id: "c1", content: '{"emails":[]}', status: "success" },
+    { id: "a2", type: "ai", content: "", tool_calls: [call("c2", "get_email"), call("c3", "get_email")] },
+    { id: "a3", type: "ai", content: "Nothing new." },
+    { id: "h2", type: "human", content: "thanks" },
+    { id: "a4", type: "ai", content: "You're welcome." },
+  ];
+  const ctx = { running: false, interrupts: [] };
+
+  it("starts a turn at each user message, with the steps in order", () => {
+    const turns = groupTurns(buildTranscript(msgs, ctx));
+    expect(turns.map((t) => [t.id, t.user?.text, t.assistant.map((a) => a.id)])).toEqual([
+      ["h1", "mail?", ["a1", "a2", "a3"]],
+      ["h2", "thanks", ["a4"]],
+    ]);
+    expect(turns[0].steps.map((s) => (s.kind === "tool" ? s.call.id : s.text))).toEqual(["Check inbox.", "c1", "c2", "c3"]);
+    expect(turns[1].steps).toEqual([]);
+  });
+
+  it("puts assistant messages before the first user message in their own turn", () => {
+    const turns = groupTurns(buildTranscript([{ id: "a0", type: "ai", content: "Hello!" }, ...msgs.slice(0, 1)], ctx));
+    expect(turns.map((t) => [t.id, t.user?.id])).toEqual([["a0", undefined], ["h1", "h1"]]);
+  });
+
+  it("reuses unchanged turns and step lists while a reply streams", () => {
+    const cache = createTranscriptCache();
+    const streaming = { running: true, interrupts: [] };
+    const first = groupTurns(buildTranscript([...msgs, { id: "a5", type: "ai", content: "Any" }], streaming, cache));
+    const second = groupTurns(buildTranscript([...msgs, { id: "a5", type: "ai", content: "Anything else" }], streaming, cache), first);
+    expect(second[0]).toBe(first[0]);
+    expect(second[1]).not.toBe(first[1]);
+    expect(second[1].steps).toBe(first[1].steps);
+  });
+
+  it("names the turn a run belongs to", () => {
+    const items = buildTranscript(msgs, ctx);
+    expect(lastTurnId(items)).toBe("h2");
+    expect(lastTurnId(items.slice(0, 2))).toBe("h1");
+    expect(lastTurnId([])).toBeUndefined();
   });
 });

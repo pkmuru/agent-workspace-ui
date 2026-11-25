@@ -1,18 +1,49 @@
 import type { Message } from "@langchain/langgraph-sdk";
 import type { OpenToolCall } from "./interrupts";
-import type { PendingInterrupt, ToolCallStatus, ToolCallView, TranscriptItem } from "./types";
+import type { ActivityStep, AssistantItem, PendingInterrupt, ToolCallStatus, ToolCallView, TranscriptItem, Turn, UserItem } from "./types";
 
 type ToolMessage = Extract<Message, { type: "tool" }>;
 type AIMessage = Extract<Message, { type: "ai" }>;
+
+const REASONING_PARTS = new Set(["reasoning", "thinking"]);
+
+const isReasoningPart = (part: unknown): part is Record<string, unknown> =>
+  !!part && typeof part === "object" && REASONING_PARTS.has(String((part as { type?: unknown }).type));
 
 export function textOf(content: unknown): string {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
     return content
-      .map((part) => (part && typeof part === "object" && "text" in part && part.type !== "reasoning" ? String(part.text) : ""))
+      .map((part) => (part && typeof part === "object" && "text" in part && !isReasoningPart(part) ? String(part.text) : ""))
       .join("");
   }
   return "";
+}
+
+const str = (value: unknown) => (typeof value === "string" ? value : "");
+
+/** Text of one reasoning part, whichever provider shape it has. */
+function reasoningPartText(part: Record<string, unknown>): string {
+  // LangChain standard blocks: {type: "reasoning", reasoning}; Anthropic: {type: "thinking", thinking}.
+  const direct = str(part.reasoning) || str(part.thinking) || str(part.text);
+  if (direct) return direct;
+  // OpenAI Responses API: {type: "reasoning", summary: [{type: "summary_text", text}]}.
+  if (Array.isArray(part.summary)) {
+    return part.summary.map((s) => (s && typeof s === "object" ? str((s as { text?: unknown }).text) : "")).join("\n\n");
+  }
+  return "";
+}
+
+/**
+ * The model's reasoning in an assistant message: reasoning/thinking content parts, or
+ * `additional_kwargs.reasoning_content` (used by some OpenAI-compatible providers).
+ * Empty when the model sends none.
+ */
+export function reasoningOf(content: unknown, additionalKwargs?: Record<string, unknown>): string {
+  const fromParts = Array.isArray(content)
+    ? content.filter(isReasoningPart).map(reasoningPartText).filter(Boolean).join("\n\n")
+    : "";
+  return fromParts || str(additionalKwargs?.reasoning_content);
 }
 
 export function parseJson(text: string | undefined): unknown {
@@ -106,7 +137,11 @@ function sameCall(a: ToolCallView, b: ToolCallView): boolean {
 function sameItem(a: TranscriptItem, b: TranscriptItem): boolean {
   if (a.kind !== b.kind || a.text !== b.text) return false;
   if (a.kind === "user" || b.kind === "user") return true;
-  return a.toolCalls.length === b.toolCalls.length && a.toolCalls.every((call, i) => call === b.toolCalls[i]);
+  return (
+    a.reasoning === b.reasoning &&
+    a.toolCalls.length === b.toolCalls.length &&
+    a.toolCalls.every((call, i) => call === b.toolCalls[i])
+  );
 }
 
 /** Turns LangGraph messages into render items: tool results are folded into their calls. */
@@ -172,7 +207,8 @@ export function buildTranscript(
       return kept;
     });
     const text = textOf(m.content);
-    if (text || toolCalls.length) items.push(reuse({ kind: "assistant", id, text, toolCalls }));
+    const reasoning = reasoningOf(m.content, m.additional_kwargs);
+    if (text || reasoning || toolCalls.length) items.push(reuse({ kind: "assistant", id, text, reasoning, toolCalls }));
   });
 
   // Keep only what this build used, so the cache does not grow with old messages.
@@ -180,4 +216,53 @@ export function buildTranscript(
   cache.calls = next.calls;
   cache.items = next.items;
   return items;
+}
+
+function stepsOf(assistant: readonly AssistantItem[]): ActivityStep[] {
+  return assistant.flatMap((item): ActivityStep[] => [
+    ...(item.reasoning ? [{ kind: "reasoning" as const, id: `${item.id}-reasoning`, text: item.reasoning }] : []),
+    ...item.toolCalls.map((call) => ({ kind: "tool" as const, id: call.id, call })),
+  ]);
+}
+
+function sameStep(a: ActivityStep, b: ActivityStep): boolean {
+  if (a.kind === "tool" && b.kind === "tool") return a.call === b.call;
+  if (a.kind === "reasoning" && b.kind === "reasoning") return a.id === b.id && a.text === b.text;
+  return false;
+}
+
+/**
+ * Splits the transcript into turns: a user message and the assistant messages up to
+ * the next user message. Turns (and their step lists) from `previous` are reused when
+ * nothing in them changed, so while a reply streams only the last turn is new.
+ */
+export function groupTurns(items: readonly TranscriptItem[], previous: readonly Turn[] = []): Turn[] {
+  const drafts: { id: string; user?: UserItem; assistant: AssistantItem[] }[] = [];
+  for (const item of items) {
+    if (item.kind === "user") drafts.push({ id: item.id, user: item, assistant: [] });
+    else if (drafts.length === 0) drafts.push({ id: item.id, assistant: [item] });
+    else drafts[drafts.length - 1].assistant.push(item);
+  }
+
+  const before = new Map(previous.map((t) => [t.id, t]));
+  return drafts.map((draft): Turn => {
+    const prev = before.get(draft.id);
+    if (
+      prev &&
+      prev.user === draft.user &&
+      prev.assistant.length === draft.assistant.length &&
+      prev.assistant.every((a, i) => a === draft.assistant[i])
+    ) {
+      return prev;
+    }
+    const steps = stepsOf(draft.assistant);
+    const keptSteps = prev && prev.steps.length === steps.length && prev.steps.every((s, i) => sameStep(s, steps[i])) ? prev.steps : steps;
+    return { ...draft, steps: keptSteps };
+  });
+}
+
+/** Id of the turn a new run belongs to (see `groupTurns`). */
+export function lastTurnId(items: readonly TranscriptItem[]): string | undefined {
+  for (let i = items.length - 1; i >= 0; i--) if (items[i].kind === "user") return items[i].id;
+  return items[0]?.id;
 }
