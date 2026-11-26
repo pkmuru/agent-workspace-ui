@@ -11,7 +11,8 @@ export function renderWithProviders(ui: ReactElement, actions: Partial<ChatActio
     ...actions,
   };
   return render(
-    <MantineProvider>
+    // env="test": no transitions or portals, as Mantine recommends for tests (menus open at once).
+    <MantineProvider env="test">
       <ChatActionsContext.Provider value={value}>{ui}</ChatActionsContext.Provider>
     </MantineProvider>,
   );

@@ -1,5 +1,5 @@
-import { Box, Button, Center, Group, Loader, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
-import { IconArrowsExchange } from "@tabler/icons-react";
+import { Box, Button, Center, Group, Loader, ScrollArea, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { IconArrowsExchange, IconFolder } from "@tabler/icons-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAgentClient } from "@/agent/AgentClientContext";
 import { lastTurnId } from "@/agent/transcript";
@@ -21,9 +21,12 @@ interface ChatViewProps {
   onSwitchAgent: () => void;
   /** Called after a run settles so the conversation list can refresh. */
   onSettled: () => void;
+  /** The project the chat is in (shown as a link to the project page). */
+  project?: { id: string; name: string };
+  onOpenProject?: () => void;
 }
 
-export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled }: ChatViewProps) {
+export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled, project, onOpenProject }: ChatViewProps) {
   const { getAccessToken } = useAuth();
   const { client } = useAgentClient();
   const chat = useAgentChat({ client, assistantId: agent.id, threadId, onThreadId });
@@ -65,6 +68,20 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
         <Group px={{ base: "sm", sm: "lg" }} py={8} gap="sm" wrap="nowrap" justify="space-between"
           style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}>
           <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+            {project && (
+              <Group gap={6} wrap="nowrap" style={{ minWidth: 0, flexShrink: 1, maxWidth: "40%" }}>
+                <UnstyledButton onClick={onOpenProject} aria-label={`Open project ${project.name}`}
+                  style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                  <IconFolder size={16} style={{ flexShrink: 0 }} />
+                  <Text size="sm" c="dimmed" truncate>
+                    {project.name}
+                  </Text>
+                </UnstyledButton>
+                <Text size="sm" c="dimmed" aria-hidden>
+                  /
+                </Text>
+              </Group>
+            )}
             <AgentAvatar agent={agent} size={30} />
             <Box style={{ minWidth: 0 }}>
               <Text size="sm" fw={600} truncate data-testid="chat-agent-name">
