@@ -63,7 +63,7 @@ export interface Turn {
 /**
  * A LangGraph `interrupt()` the user has to answer, classified by its payload:
  * - approval: HumanInTheLoopMiddleware ({type: "tool_approval"} or batched {action_requests})
- * - input:    a tool asking the user ({type: "user_input", name, args}, see server/app/tools.py)
+ * - input:    a tool asking the user ({type: "user_input", name, args}, see agent-workspace-agents: app/tools.py)
  * - other:    anything else; answered through the generic card
  */
 export interface PendingInterrupt {

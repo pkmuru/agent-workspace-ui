@@ -4,7 +4,8 @@ import { Alert, Button, Center, Loader, Stack, Text } from "@mantine/core";
 import { IconAlertCircle, IconRefresh } from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthContext, type AuthContextValue } from "./AuthContext";
-import { loginScopes } from "./msal";
+import { config } from "@/config";
+import { loginRequest } from "./msal";
 
 export function AuthProvider({ msal, children }: { msal: PublicClientApplication; children: ReactNode }) {
   return (
@@ -48,34 +49,42 @@ function MsalGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (isAuthenticated || loginError || inProgress !== InteractionStatus.None || redirecting.current) return;
     redirecting.current = true;
-    instance.loginRedirect({ scopes: loginScopes() }).catch((error: unknown) => {
+    instance.loginRedirect(loginRequest()).catch((error: unknown) => {
       redirecting.current = false;
       setLoginError(messageOf(error));
     });
   }, [instance, inProgress, isAuthenticated, loginError]);
 
-  const getAccessToken = useCallback(async () => {
-    const active = instance.getActiveAccount() ?? instance.getAllAccounts()[0];
-    if (!active) throw new Error("Not signed in");
-    try {
-      const result = await instance.acquireTokenSilent({ scopes: loginScopes(), account: active });
-      return result.accessToken;
-    } catch (error) {
-      if (error instanceof InteractionRequiredAuthError) {
-        // Consent or MFA needed: hand over to Entra ID. The page navigates away.
-        await instance.acquireTokenRedirect({ scopes: loginScopes(), account: active });
+  const getToken = useCallback(
+    async (scopes: string[], redirectIfNeeded: boolean) => {
+      const active = instance.getActiveAccount() ?? instance.getAllAccounts()[0];
+      if (!active) throw new Error("Not signed in");
+      try {
+        const result = await instance.acquireTokenSilent({ scopes, account: active });
+        return result.accessToken;
+      } catch (error) {
+        if (redirectIfNeeded && error instanceof InteractionRequiredAuthError) {
+          // Consent or MFA needed: hand over to Entra ID. The page navigates away.
+          await instance.acquireTokenRedirect({ scopes, account: active });
+        }
+        throw error;
       }
-      throw error;
-    }
-  }, [instance]);
+    },
+    [instance],
+  );
+  const getAgentToken = useCallback(() => getToken(config.msal.agentScopes, true), [getToken]);
+  // No redirect for our own API: a problem there must not take the user out of a working chat.
+  // Projects and people search show the error instead.
+  const getApiToken = useCallback(() => getToken(config.msal.apiScopes, false), [getToken]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user: { name: account?.name ?? account?.username ?? "Signed in", username: account?.username },
-      getAccessToken,
+      getAgentToken,
+      getApiToken,
       signOut: () => void instance.logoutRedirect({ account }),
     }),
-    [account, getAccessToken, instance],
+    [account, getAgentToken, getApiToken, instance],
   );
 
   if (isAuthenticated) return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

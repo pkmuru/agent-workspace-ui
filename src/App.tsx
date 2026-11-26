@@ -49,9 +49,9 @@ type Dialog =
 export function App() {
   const { client, eventLog } = useAgentClient();
   const [route, go] = useRoute();
-  const { user, signOut, getAccessToken } = useAuth();
+  const { user, signOut, getApiToken } = useAuth();
   const assistants = useAssistants(client);
-  const projects = useProjects(getAccessToken);
+  const projects = useProjects(getApiToken);
   const projectThreadIds = useMemo(() => projects.projects.flatMap((p) => p.threadIds), [projects.projects]);
   const threads = useThreads(client, projectThreadIds);
   const groups = useMemo(

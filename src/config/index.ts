@@ -3,18 +3,24 @@ import { authConfig } from "./auth.config";
 
 const trimSlash = (url: string) => url.replace(/\/+$/, "");
 const agentServerUrl = trimSlash(apiConfig.agentServerUrl);
+const scopes = (list: string[]) => list.map((s) => s.trim()).filter(Boolean);
+const agentScopes = scopes(authConfig.agentScopes);
+const apiScopes = scopes(authConfig.apiScopes);
 
 /** Resolved settings from auth.config.ts and api.config.ts, with defaults applied. */
 export const config = {
   agentServerUrl,
-  apiBaseUrl: apiConfig.apiBaseUrl ? trimSlash(apiConfig.apiBaseUrl) : agentServerUrl,
+  apiBaseUrl: trimSlash(apiConfig.apiBaseUrl),
   assistants: apiConfig.assistants,
   threadListLimit: apiConfig.threadListLimit,
   debugTools: apiConfig.debugTools,
   msal: {
     clientId: authConfig.clientId.trim(),
     tenantId: authConfig.tenantId.trim(),
-    apiScopes: authConfig.apiScopes.map((s) => s.trim()).filter(Boolean),
+    /** For the Agent Server. */
+    agentScopes,
+    /** For our own API; the agent's when it has none of its own. */
+    apiScopes: apiScopes.length > 0 ? apiScopes : agentScopes,
     redirectUri: authConfig.redirectUri || `${window.location.origin}/redirect.html`,
   },
 } as const;
@@ -23,8 +29,9 @@ export const config = {
 export function configErrors(): string[] {
   const errors: string[] = [];
   if (!/^https?:\/\//.test(config.agentServerUrl)) errors.push("api.config.ts: agentServerUrl must be an http(s) URL.");
+  if (!/^https?:\/\//.test(config.apiBaseUrl)) errors.push("api.config.ts: apiBaseUrl must be an http(s) URL.");
   if (!config.msal.clientId) errors.push("auth.config.ts: clientId is empty.");
   if (!config.msal.tenantId) errors.push("auth.config.ts: tenantId is empty.");
-  if (config.msal.apiScopes.length === 0) errors.push("auth.config.ts: apiScopes is empty.");
+  if (config.msal.agentScopes.length === 0) errors.push("auth.config.ts: agentScopes is empty.");
   return errors;
 }

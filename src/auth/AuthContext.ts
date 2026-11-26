@@ -7,8 +7,10 @@ export interface AuthUser {
 
 export interface AuthContextValue {
   user: AuthUser;
-  /** Bearer token for the agent API (acquired silently, renewed as needed). */
-  getAccessToken: () => Promise<string>;
+  /** Bearer token for the Agent Server (acquired silently, renewed as needed). */
+  getAgentToken: () => Promise<string>;
+  /** Bearer token for our own API (people search, projects). A token is valid for one API only. */
+  getApiToken: () => Promise<string>;
   signOut: () => void;
 }
 

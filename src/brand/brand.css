@@ -4,8 +4,8 @@
  * Frutiger for UBS Web: Medium is the "bold" weight (700) and Bold is 800, so bold text and
  * headings use Medium. Noto Mono is for code only.
  *
- * The files in web/src/assets/fonts/ are stand-ins until the licensed files are copied in
- * under the same names; nothing else needs to change. See web/src/assets/fonts/README.md.
+ * The files in src/assets/fonts/ are stand-ins until the licensed files are copied in
+ * under the same names; nothing else needs to change. See src/assets/fonts/README.md.
  */
 @font-face {
   font-family: "Frutiger";

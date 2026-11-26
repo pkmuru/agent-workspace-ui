@@ -43,7 +43,7 @@ const newestFirst = (a: ThreadSummary, b: ThreadSummary) => b.updatedAt.localeCo
 
 /**
  * The user's conversations, newest first (POST /threads/search). The server decides
- * which threads a user may see (see server/app/auth.py for owner filtering).
+ * which threads a user may see (owner filtering; see agent-workspace-agents: app/auth.py).
  *
  * `projectThreadIds` are the chats filed in projects: they are fetched by id, since they
  * may be older than the newest page, and that page is made longer by as many so that

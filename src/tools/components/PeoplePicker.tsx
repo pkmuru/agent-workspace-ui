@@ -18,7 +18,7 @@ export function PeoplePicker({ call, respond, disabled }: InputToolRenderProps) 
 function PeoplePickerForm({ call, respond, disabled }: InputToolRenderProps) {
   const args = SelectPersonArgsSchema.safeParse(call.args ?? {});
   const { query: initialQuery, purpose, multiple } = args.success ? args.data : { query: "", purpose: undefined, multiple: false };
-  const { getAccessToken } = useChatActions();
+  const { getApiToken } = useChatActions();
 
   const [query, setQuery] = useState(initialQuery);
   const [debounced] = useDebouncedValue(query, 250);
@@ -31,7 +31,7 @@ function PeoplePickerForm({ call, respond, disabled }: InputToolRenderProps) {
     const controller = new AbortController();
     setLoading(true);
     setError(undefined);
-    searchPeople(debounced, getAccessToken, controller.signal)
+    searchPeople(debounced, getApiToken, controller.signal)
       .then((people) => {
         setResults(people);
         // A single exact-ish match is pre-selected; the user still confirms.
@@ -44,7 +44,7 @@ function PeoplePickerForm({ call, respond, disabled }: InputToolRenderProps) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [debounced, getAccessToken, multiple]);
+  }, [debounced, getApiToken, multiple]);
 
   const isSelected = (p: Person) => selected.some((s) => s.id === p.id);
   const toggle = (p: Person) =>

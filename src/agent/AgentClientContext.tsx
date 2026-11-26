@@ -19,11 +19,11 @@ export function AgentClientProvider({
   children: ReactNode;
   fetch?: AgentClientOptions["fetch"];
 }) {
-  const { getAccessToken } = useAuth();
+  const { getAgentToken } = useAuth();
   // The token getter changes identity with auth state; read it through a ref so
   // the client (and every stream bound to it) is not recreated.
-  const tokenRef = useRef(getAccessToken);
-  tokenRef.current = getAccessToken;
+  const tokenRef = useRef(getAgentToken);
+  tokenRef.current = getAgentToken;
 
   const value = useMemo(() => {
     const eventLog = new EventLog();

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** search_knowledge_base result (server/app/tools.py). */
+/** search_knowledge_base result (agent-workspace-agents: app/tools.py). */
 export const KnowledgeArticleSchema = z.object({
   id: z.string(),
   title: z.string(),

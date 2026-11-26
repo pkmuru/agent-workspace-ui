@@ -25,7 +25,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 const byName = (a: Project, b: Project) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 
 /**
- * The user's projects from our API (server/app/projects.py). Moving a chat and deleting a
+ * The user's projects from our API (agent-workspace-api). Moving a chat and deleting a
  * project show at once; if the server refuses, the list is reloaded and `actionError` says why.
  */
 export function useProjects(getAccessToken: () => Promise<string | undefined>): ProjectsState {

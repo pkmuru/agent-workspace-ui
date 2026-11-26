@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** A user's group of chats (server/app/projects.py). Chats are referenced by thread id. */
+/** A user's group of chats (agent-workspace-api: app/schemas.py). Chats are referenced by thread id. */
 export const ProjectSchema = z.object({
   id: z.string(),
   name: z.string(),

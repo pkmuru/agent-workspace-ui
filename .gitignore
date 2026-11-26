@@ -4,3 +4,5 @@ dist/
 .env.*.local
 *.log
 coverage/
+# vitest's last-run report
+.vitest/

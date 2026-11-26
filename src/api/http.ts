@@ -21,7 +21,7 @@ async function errorMessage(response: Response): Promise<string> {
   return `${response.status} ${response.statusText}`;
 }
 
-/** Calls our own API (not the agent) with the same bearer token. 204 resolves to undefined. */
+/** Calls our own API (agent-workspace-api) with its bearer token. 204 resolves to undefined. */
 export async function apiFetch<T>(
   path: string,
   getAccessToken: () => Promise<string | undefined>,

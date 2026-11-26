@@ -8,10 +8,10 @@ export interface ApiConfig {
    */
   agentServerUrl: string;
   /**
-   * Base URL of our own APIs used by widgets (people search: GET /api/people).
-   * Leave empty when they are mounted in the agent server (langgraph.json http.app).
+   * Base URL of our own API (agent-workspace-api): people search and projects,
+   * GET /api/people, /api/projects.
    */
-  apiBaseUrl?: string;
+  apiBaseUrl: string;
   /**
    * Which assistants the agent chooser offers, by assistant id or graph id.
    * Empty lists show every assistant the server returns.
@@ -28,7 +28,7 @@ export interface ApiConfig {
 
 export const apiConfig: ApiConfig = {
   agentServerUrl: "http://localhost:2024",
-  apiBaseUrl: "",
+  apiBaseUrl: "http://localhost:8000",
   assistants: {
     include: [],
     exclude: [],

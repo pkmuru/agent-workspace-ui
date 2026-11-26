@@ -1,13 +1,19 @@
 /**
  * Microsoft Entra ID sign-in (MSAL). Edit this file; the app does not read environment variables.
- * Until clientId, tenantId and apiScopes are filled in, the app shows a configuration error.
+ * Until clientId, tenantId and agentScopes are filled in, the app shows a configuration error.
  */
 export const authConfig = {
   /** Application (client) id of the SPA app registration. */
   clientId: "",
   /** Directory (tenant) id. */
   tenantId: "",
-  /** Delegated scopes of the agent API, e.g. "api://<api-client-id>/access_as_user". */
+  /** Delegated scopes of the Agent Server's API, e.g. "api://<agent-api-client-id>/access_as_user". */
+  agentScopes: [] as string[],
+  /**
+   * Delegated scopes of our own API (agent-workspace-api), e.g. "api://<our-api-client-id>/access_as_user".
+   * An access token is issued for one API only, so each service gets its own token.
+   * Leave empty only if our API accepts the Agent Server's token (same audience).
+   */
   apiScopes: [] as string[],
   /**
    * Must be registered on the app registration (platform "Single-page application").

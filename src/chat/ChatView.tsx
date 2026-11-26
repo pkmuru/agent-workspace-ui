@@ -27,15 +27,15 @@ interface ChatViewProps {
 }
 
 export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled, project, onOpenProject }: ChatViewProps) {
-  const { getAccessToken } = useAuth();
+  const { getApiToken } = useAuth();
   const { client } = useAgentClient();
   const chat = useAgentChat({ client, assistantId: agent.id, threadId, onThreadId });
   const viewport = useRef<HTMLDivElement>(null);
   const pinnedToBottom = useRef(true);
 
   const actions = useMemo(
-    () => ({ send: chat.send, running: chat.running, getAccessToken }),
-    [chat.send, chat.running, getAccessToken],
+    () => ({ send: chat.send, running: chat.running, getApiToken }),
+    [chat.send, chat.running, getApiToken],
   );
 
   const { send } = chat;

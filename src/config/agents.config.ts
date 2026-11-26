@@ -9,7 +9,7 @@ import { type Icon, IconInbox, IconKey, IconMailForward, IconUserSearch, IconWif
 export interface AgentPresentation {
   /**
    * The agent's own logo: an imported SVG, e.g. `import helpdeskLogo from "@/assets/helpdesk.svg"`.
-   * Default: web/src/assets/agent.svg.
+   * Default: src/assets/agent.svg.
    */
   logo?: string;
   color: MantineColor;

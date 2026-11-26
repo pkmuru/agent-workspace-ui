@@ -9,7 +9,14 @@ import {
 } from "@azure/msal-browser";
 import { config } from "@/config";
 
-export const loginScopes = () => config.msal.apiScopes;
+/**
+ * Sign-in asks for the Agent Server's token and, in the same step, consent for our own API,
+ * so that API's token can be fetched silently afterwards.
+ */
+export function loginRequest() {
+  const { agentScopes, apiScopes } = config.msal;
+  return { scopes: agentScopes, extraScopesToConsent: apiScopes.filter((scope) => !agentScopes.includes(scope)) };
+}
 
 function accountFromEvent(event: EventMessage): AccountInfo | undefined {
   const payload = event.payload as AccountInfo | AuthenticationResult | null;

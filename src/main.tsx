@@ -24,7 +24,7 @@ async function start() {
                 <List.Item key={e}>{e}</List.Item>
               ))}
             </List>
-            Edit web/src/config/auth.config.ts and api.config.ts.
+            Edit src/config/auth.config.ts and api.config.ts.
           </Alert>
         </Center>
       </MantineProvider>,
