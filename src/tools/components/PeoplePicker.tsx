@@ -1,6 +1,7 @@
 import { Alert, Box, Button, Checkbox, Group, Loader, Radio, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconSearch, IconUserCheck, IconUserX } from "@tabler/icons-react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { searchPeople } from "@/api/people";
 import { useChatActions } from "@/chat/ChatActions";
@@ -8,6 +9,8 @@ import { type Person, SelectPersonArgsSchema, SelectPersonResultSchema } from "@
 import type { InputToolRenderProps } from "../types";
 import { PersonAvatar } from "./PersonAvatar";
 import classes from "./PeoplePicker.module.css";
+
+const NONE: Person[] = [];
 
 /** UI for the `select_person` tool: search our directory API and return the pick. */
 export function PeoplePicker({ call, respond, disabled }: InputToolRenderProps) {
@@ -22,29 +25,19 @@ function PeoplePickerForm({ call, respond, disabled }: InputToolRenderProps) {
 
   const [query, setQuery] = useState(initialQuery);
   const [debounced] = useDebouncedValue(query, 250);
-  const [results, setResults] = useState<Person[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string>();
   const [selected, setSelected] = useState<Person[]>([]);
 
+  const { data: results = NONE, isFetching: loading, error } = useQuery({
+    queryKey: ["people", debounced],
+    queryFn: ({ signal }) => searchPeople(debounced, getApiToken, signal),
+    // Keep the last results on screen while the next search runs.
+    placeholderData: keepPreviousData,
+  });
+
+  // A single exact-ish match is pre-selected; the user still confirms.
   useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError(undefined);
-    searchPeople(debounced, getApiToken, controller.signal)
-      .then((people) => {
-        setResults(people);
-        // A single exact-ish match is pre-selected; the user still confirms.
-        if (!multiple && people.length === 1) setSelected(people);
-      })
-      .catch((err: unknown) => {
-        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : String(err));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [debounced, getApiToken, multiple]);
+    if (!multiple && results.length === 1) setSelected(results);
+  }, [results, multiple]);
 
   const isSelected = (p: Person) => selected.some((s) => s.id === p.id);
   const toggle = (p: Person) =>
@@ -69,7 +62,7 @@ function PeoplePickerForm({ call, respond, disabled }: InputToolRenderProps) {
       />
       {error && (
         <Alert color="red" variant="light" title="Directory search failed">
-          {error}
+          {error.message}
         </Alert>
       )}
       <Stack gap={4} role={multiple ? "group" : "radiogroup"} aria-label="People">

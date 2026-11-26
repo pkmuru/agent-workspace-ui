@@ -1,9 +1,11 @@
 import "@mantine/core/styles.css";
 import "./brand/brand.css";
 import { Alert, Center, List, MantineProvider } from "@mantine/core";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { AgentClientProvider } from "./agent/AgentClientContext";
+import { queryClient } from "./api/queryClient";
 import { App } from "./App";
 import { AuthProvider } from "./auth/AuthProvider";
 import { createMsal } from "./auth/msal";
@@ -38,9 +40,11 @@ async function start() {
     <StrictMode>
       <MantineProvider theme={theme} defaultColorScheme="auto">
         <AuthProvider msal={msal}>
-          <AgentClientProvider>
-            <App />
-          </AgentClientProvider>
+          <QueryClientProvider client={queryClient}>
+            <AgentClientProvider>
+              <App />
+            </AgentClientProvider>
+          </QueryClientProvider>
         </AuthProvider>
       </MantineProvider>
     </StrictMode>,

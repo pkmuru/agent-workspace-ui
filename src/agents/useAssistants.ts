@@ -1,5 +1,6 @@
 import type { Assistant, Client } from "@langchain/langgraph-sdk";
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { toChatError } from "@/agent/useAgentChat";
 import type { ChatError } from "@/agent/types";
 import { config } from "@/config";
@@ -47,33 +48,19 @@ export interface AssistantsState {
   reload: () => void;
 }
 
+const byName = (a: AgentInfo, b: AgentInfo) => a.name.localeCompare(b.name);
+
 /** The assistants the signed-in user can chat with (POST /assistants/search). */
 export function useAssistants(client: Client): AssistantsState {
-  const [agents, setAgents] = useState<AgentInfo[]>();
-  const [error, setError] = useState<ChatError>();
-  const [loading, setLoading] = useState(true);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError(undefined);
-    client.assistants
-      .search({ limit: 100, signal: controller.signal })
-      .then((list) => {
-        const visible = list.map(toAgentInfo).filter(allowed);
-        visible.sort((a, b) => a.name.localeCompare(b.name));
-        setAgents(visible);
-      })
-      .catch((err: unknown) => {
-        if (!controller.signal.aborted) setError(toChatError(err));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [client, attempt]);
-
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  return { agents, loading, error, reload };
+  const query = useQuery({
+    queryKey: ["assistants"],
+    queryFn: async ({ signal }) => {
+      const list = await client.assistants.search({ limit: 100, signal });
+      return list.map(toAgentInfo).filter(allowed).sort(byName);
+    },
+    // The SDK client already retries once.
+    retry: false,
+  });
+  const error = useMemo(() => (query.error ? toChatError(query.error) : undefined), [query.error]);
+  return { agents: query.data, loading: query.isPending, error, reload: query.refetch };
 }

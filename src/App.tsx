@@ -85,7 +85,7 @@ export function App() {
     (threadId: string) => {
       go.threadCreated(threadId);
       // A new chat started inside a project is filed there as soon as the server creates it.
-      if (route.projectId) void moveThread(threadId, route.projectId);
+      if (route.projectId) moveThread(threadId, route.projectId);
       threads.refresh();
     },
     [go, threads, route.projectId, moveThread],
@@ -107,12 +107,12 @@ export function App() {
     },
     remove: (thread) => {
       const filed = projects.projectOf(thread.id);
-      void threads.remove(thread.id);
+      threads.remove(thread.id);
       // Drop the link too, so the project's count stays right.
-      if (filed) void moveThread(thread.id, null);
+      if (filed) moveThread(thread.id, null);
       if (thread.id === route.threadId) go.chooseAgent();
     },
-    move: (thread, projectId) => void moveThread(thread.id, projectId),
+    move: (thread, projectId) => moveThread(thread.id, projectId),
     newProjectFor: (thread) => setDialog({ kind: "create", moveThread: thread }),
   };
 
@@ -284,7 +284,7 @@ export function App() {
           const moving = dialog?.kind === "create" ? dialog.moveThread : undefined;
           const project = await projects.create(name);
           setDialog(null);
-          if (moving) void moveThread(moving.id, project.id);
+          if (moving) moveThread(moving.id, project.id);
           else projectActions.openProject(project);
         }}
       />
@@ -307,7 +307,7 @@ export function App() {
         onConfirm={() => {
           if (!deleting) return;
           setDialog(null);
-          void projects.remove(deleting.id);
+          projects.remove(deleting.id);
           if (!route.agentId && route.projectId === deleting.id) go.chooseAgent();
         }}
       />

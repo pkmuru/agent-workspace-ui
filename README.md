@@ -127,6 +127,11 @@ The Agent Server must also allow `Accept` and `Last-Event-ID`, and must **expose
   (`onRequest`) and a tap that copies run stream events into the inspector.
 - `src/api/`: calls to our own API (`http.ts`, `people.ts`, `projects.ts`), validated with the
   zod schemas in `src/schemas`.
+- Server data outside the chat stream (assistants, threads, projects, people search) is loaded
+  with TanStack Query (`@tanstack/react-query`; client and retry rules in `api/queryClient.ts`).
+  The hooks wrap `useQuery`/`useMutation`, so components never see the cache keys. After a
+  change, invalidate the list instead of refetching by hand (`threads.refresh()`). Chat
+  streaming stays with `useStream`.
 - `src/agents/`: the chooser (`AgentPicker`), assistants and threads hooks.
 - `src/sidebar/` and `src/projects/`: the Copilot-style sidebar (Projects with their newest
   five chats nested, then Recent = chats in no project), each chat's "⋯" menu (**Move to

@@ -1,5 +1,6 @@
 import type { Client, Thread } from "@langchain/langgraph-sdk";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { textOf } from "@/agent/transcript";
 import { config } from "@/config";
 
@@ -35,10 +36,13 @@ export interface ThreadsState {
   /** The newest threads plus every thread in a project, newest first. */
   threads: ThreadSummary[];
   error?: string;
+  /** Reloads the list (e.g. after a run, which may have created or renamed a thread). */
   refresh: () => void;
-  remove: (id: string) => Promise<void>;
+  remove: (id: string) => void;
 }
 
+const THREADS = ["threads"];
+const NONE: ThreadSummary[] = [];
 const newestFirst = (a: ThreadSummary, b: ThreadSummary) => b.updatedAt.localeCompare(a.updatedAt);
 
 /**
@@ -50,41 +54,36 @@ const newestFirst = (a: ThreadSummary, b: ThreadSummary) => b.updatedAt.localeCo
  * Recent (the chats in no project) still gets `threadListLimit` of them.
  */
 export function useThreads(client: Client, projectThreadIds: readonly string[] = []): ThreadsState {
-  const [threads, setThreads] = useState<ThreadSummary[]>([]);
-  const [error, setError] = useState<string>();
-  const latest = useRef(0);
-  const idsKey = [...projectThreadIds].sort().join(",");
-  const ids = useMemo(() => (idsKey ? idsKey.split(",") : []), [idsKey]);
+  const queryClient = useQueryClient();
+  const ids = [...projectThreadIds].sort();
 
-  const refresh = useCallback(() => {
-    const request = ++latest.current;
-    const newest = client.threads.search({ limit: config.threadListLimit + ids.length, sortBy: "updated_at", sortOrder: "desc" });
-    const filed = ids.length > 0 ? client.threads.search({ ids, limit: ids.length }) : Promise.resolve([]);
-    Promise.all([newest, filed])
-      .then(([recent, inProjects]) => {
-        if (request !== latest.current) return;
-        const byId = new Map([...recent, ...inProjects].map((t) => [t.thread_id, toThreadSummary(t)]));
-        setThreads([...byId.values()].sort(newestFirst));
-        setError(undefined);
-      })
-      .catch((err: unknown) => {
-        if (request === latest.current) setError(err instanceof Error ? err.message : String(err));
-      });
-  }, [client, ids]);
-
-  useEffect(refresh, [refresh]);
-
-  const remove = useCallback(
-    async (id: string) => {
-      setThreads((prev) => prev.filter((t) => t.id !== id));
-      try {
-        await client.threads.delete(id);
-      } finally {
-        refresh();
-      }
+  const query = useQuery({
+    queryKey: [...THREADS, ids],
+    queryFn: async ({ signal }) => {
+      const [recent, inProjects] = await Promise.all([
+        client.threads.search({ limit: config.threadListLimit + ids.length, sortBy: "updated_at", sortOrder: "desc", signal }),
+        ids.length > 0 ? client.threads.search({ ids, limit: ids.length, signal }) : [],
+      ]);
+      const byId = new Map([...recent, ...inProjects].map((t) => [t.thread_id, toThreadSummary(t)]));
+      return [...byId.values()].sort(newestFirst);
     },
-    [client, refresh],
-  );
+    // Keep showing the list while it reloads for a new set of project chats.
+    placeholderData: keepPreviousData,
+    // The SDK client already retries once.
+    retry: false,
+  });
 
-  return { threads, error, refresh, remove };
+  const refresh = useCallback(() => void queryClient.invalidateQueries({ queryKey: THREADS }), [queryClient]);
+
+  const { mutate: remove } = useMutation({
+    mutationFn: (id: string) => client.threads.delete(id),
+    // Gone from the list at once; the reload afterwards shows the server's view.
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: THREADS });
+      queryClient.setQueriesData<ThreadSummary[]>({ queryKey: THREADS }, (prev) => prev?.filter((t) => t.id !== id));
+    },
+    onSettled: refresh,
+  });
+
+  return { threads: query.data ?? NONE, error: query.error?.message, refresh, remove };
 }
