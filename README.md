@@ -215,7 +215,9 @@ shared and a reload keeps the place.
   (live, each jumps to its field; the server's publish problems join them), **What the agent sees**
   and the **Test** panel.
 - **Test**: a form from `input_schema` (pre-filled from the last values for that tool, kept in
-  `localStorage`, else defaults and examples), draft (with unsaved edits) or published, the exact
+  `localStorage`, else defaults and examples; a pre-filled value follows the schema while you have
+  not changed it, each argument's `examples` are offered as chips, and "Reset to examples" brings
+  the schema's values back), draft (with unsaved edits) or published, the exact
   **request preview** (`catalog/template.ts`, the MCP server's template rules), Run
   (Ctrl/Cmd+Enter), the result or the error with what to do next, the trace (request, status,
   response or SSE events, request id), "Copy as curl" (secrets stay redacted) and **Try select**

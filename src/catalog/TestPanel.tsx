@@ -11,7 +11,8 @@ import { curlCommand } from "./curl";
 import { RequestPreviewView } from "./Inspector";
 import { searchJmesPath } from "./jmespath";
 import { buildRequest } from "./template";
-import { type ArgField, type TestProblem, argFields, argsToSend, explainFailure, explainOutcome, initialArgs, loadRememberedArgs, rememberArgs, selectInput } from "./testing";
+import { exampleToText, sameJson } from "./schemaProperties";
+import { type ArgField, type TestProblem, argFields, argsToSend, explainFailure, explainOutcome, initialArgs, loadRememberedArgs, rememberArgs, seededArgs, selectInput, syncSuggested } from "./testing";
 import { CopyIcon, Panel, pretty } from "./ui";
 import classes from "./catalog.module.css";
 
@@ -77,6 +78,22 @@ function ArgInput({ field, value, onChange, autoFocus }: { field: ArgField; valu
     default:
       return <JsonArg field={field} value={value} onChange={onChange} />;
   }
+}
+
+/** The schema's examples for one argument: a click puts that one into the field. */
+function ExampleChips({ field, value, onPick }: { field: ArgField; value: unknown; onPick: (example: unknown) => void }) {
+  if (field.examples.length === 0) return null;
+  return (
+    <Group gap={4} mt={4}>
+      <Text size="xs" c="dimmed">Examples:</Text>
+      {field.examples.map((example, i) => (
+        <Button key={i} size="compact-xs" variant={sameJson(example, value) ? "filled" : "light"} color="gray" ff="monospace" fw={400} maw={220}
+          title={exampleToText(example)} onClick={() => onPick(example)}>
+          {exampleToText(example)}
+        </Button>
+      ))}
+    </Group>
+  );
 }
 
 // ---- Result and trace -----------------------------------------------------------------------
@@ -236,7 +253,17 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
   const spec = source === "published" && published ? published : draft;
   const toolName = `${String(draft.group ?? "")}_${String(draft.name ?? "")}`;
   const fields = useMemo(() => argFields(spec.input_schema), [spec.input_schema]);
-  const [values, setValues] = useState<Record<string, unknown>>(() => initialArgs(fields, loadRememberedArgs(toolName)));
+  // What the form starts with: the last values used for this tool, else the schema's defaults and examples.
+  const [initial] = useState(() => {
+    const remembered = loadRememberedArgs(toolName);
+    return { values: initialArgs(fields, remembered), seeded: seededArgs(fields, remembered) };
+  });
+  const [values, setValues] = useState<Record<string, unknown>>(initial.values);
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
+  // The values the form filled in itself (from the schema). They follow the schema while the
+  // developer has not changed them; see syncSuggested.
+  const seeded = useRef<Record<string, unknown>>(initial.seeded);
   const [formKey, setFormKey] = useState(0);
   const [rawArgs, setRawArgs] = useState(false);
   const [running, setRunning] = useState(false);
@@ -246,12 +273,13 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
   const resultRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // Fields added later (a new argument) get their default.
+  // The schema changed (an argument or one of its examples was added, edited or removed).
   useEffect(() => {
-    setValues((prev) => {
-      const missing = fields.filter((f) => !(f.name in prev) && f.suggested !== undefined);
-      return missing.length ? { ...prev, ...Object.fromEntries(missing.map((f) => [f.name, f.suggested])) } : prev;
-    });
+    const next = syncSuggested(valuesRef.current, seeded.current, fields);
+    seeded.current = next.seeded;
+    if (!next.changed) return;
+    setValues(next.values);
+    setFormKey((k) => k + 1); // inputs that keep their own text (JSON arguments) start again
   }, [fields]);
 
   useEffect(() => {
@@ -327,10 +355,11 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
           <Group gap={4}>
             <Button size="compact-xs" variant="subtle" color="gray" leftSection={<IconRefresh size={12} />}
               onClick={() => {
+                seeded.current = seededArgs(fields, null);
                 setValues(initialArgs(fields, null));
                 setFormKey((k) => k + 1);
               }}>
-              Defaults
+              Reset to examples
             </Button>
             <Switch size="xs" label="Raw JSON" checked={rawArgs} onChange={(e) => setRawArgs(e.currentTarget.checked)} />
           </Group>
@@ -344,6 +373,12 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
             {fields.map((field) => (
               <Box key={field.name} data-arg={field.name}>
                 <ArgInput field={field} value={values[field.name]} onChange={(v) => setValues((prev) => ({ ...prev, [field.name]: v }))} />
+                <ExampleChips field={field} value={values[field.name]}
+                  onPick={(example) => {
+                    delete seeded.current[field.name]; // the developer's choice now: it stays when the schema changes
+                    setValues((prev) => ({ ...prev, [field.name]: example }));
+                    setFormKey((k) => k + 1);
+                  }} />
               </Box>
             ))}
           </Stack>

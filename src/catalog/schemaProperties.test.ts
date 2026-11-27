@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyRow, fromSchema, listable, textToValue, toSchema, valueToText } from "./schemaProperties";
+import { emptyRow, exampleToText, fromSchema, listable, textToExample, textToValue, toSchema, valueToText } from "./schemaProperties";
 
 const roundTrip = (schema: Record<string, unknown>) => toSchema(fromSchema(schema));
 
@@ -91,5 +91,41 @@ describe("input_schema <-> property list", () => {
     expect(valueToText("abc", "string")).toBe("abc");
     expect(valueToText(10, "integer")).toBe("10");
     expect(valueToText(undefined, "string")).toBe("");
+  });
+
+  it("shows examples as a row field and round-trips them, key order included", () => {
+    const schema = {
+      type: "object",
+      properties: {
+        message: { type: "string", examples: ["Hello", "Hello, again"], description: "What to say" },
+        limit: { examples: [5, 10], type: "integer" },
+        none: { type: "string", examples: [] },
+        odd: { type: "string", examples: "not a list" },
+        plain: { type: "string" },
+      },
+    };
+    const model = fromSchema(schema);
+    expect(model.rows.map((r) => r.examples)).toEqual([["Hello", "Hello, again"], [5, 10], [], null, null]);
+    expect(model.rows[3].extra).toEqual({ examples: "not a list" });
+    const out = toSchema(model);
+    expect(out).toEqual(schema);
+    expect(Object.keys((out.properties as Record<string, object>).message)).toEqual(["type", "examples", "description"]);
+  });
+
+  it("writes edited examples back, after the other keywords; none removes the keyword", () => {
+    const model = fromSchema({ type: "object", properties: { conv_id: { type: "string", examples: ["old"] }, message: { type: "string" } } });
+    const rows = [{ ...model.rows[0], examples: null }, { ...model.rows[1], examples: ["Hi"] }];
+    expect(toSchema(model, rows).properties).toEqual({ conv_id: { type: "string" }, message: { type: "string", examples: ["Hi"] } });
+  });
+
+  it("converts example text per type, keeping text that is not a value of the type", () => {
+    expect(textToExample("Hello, world", "string")).toBe("Hello, world");
+    expect(textToExample("12", "string")).toBe("12");
+    expect(textToExample("12", "integer")).toBe(12);
+    expect(textToExample("true", "boolean")).toBe(true);
+    expect(textToExample('["a", "b"]', "array")).toEqual(["a", "b"]);
+    expect(textToExample("abc", "integer")).toBe("abc");
+    expect(exampleToText("Hello")).toBe("Hello");
+    expect(exampleToText([1, 2])).toBe("[1,2]");
   });
 });

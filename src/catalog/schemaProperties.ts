@@ -1,8 +1,8 @@
 /*
  * A tool's input_schema as an editable list of properties, and back.
  *
- * The list shows what most tools need (name, type, description, required, enum, pattern,
- * default). Everything else is kept as it is: keywords of a property the list does not show
+ * The list shows what most tools need (name, type, description, required, examples, enum,
+ * pattern, default). Everything else is kept as it is: keywords of a property the list does not show
  * (minimum, items, format, ...) stay in its `extra`, and keywords of the schema itself
  * (additionalProperties, $defs, ...) in `rest`. So toSchema(fromSchema(s)) is s.
  */
@@ -23,6 +23,8 @@ export interface PropertyRow {
   pattern: string;
   /** undefined: no default. */
   default?: unknown;
+  /** Sample values (the JSON Schema keyword `examples`); null: none. */
+  examples: unknown[] | null;
   /** Keywords the list does not show. */
   extra: Record<string, unknown>;
   /** The property's keywords in their original order, so they come back where they were. */
@@ -37,13 +39,13 @@ export interface SchemaModel {
   hadRequired: boolean;
 }
 
-const SHOWN = ["type", "description", "enum", "pattern", "default"] as const;
+const SHOWN = ["type", "description", "enum", "pattern", "default", "examples"] as const;
 let nextId = 0;
 export const newRowId = () => `p${++nextId}`;
 
 /** A new, empty row. */
 export function emptyRow(name = ""): PropertyRow {
-  return { id: newRowId(), name, type: "string", description: "", required: false, enum: null, pattern: "", extra: {}, keys: [] };
+  return { id: newRowId(), name, type: "string", description: "", required: false, enum: null, pattern: "", examples: null, extra: {}, keys: [] };
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -57,7 +59,7 @@ export function listable(schema: unknown): boolean {
 
 function rowFrom(name: string, prop: unknown, required: boolean): PropertyRow {
   const source = isObject(prop) ? prop : {};
-  const row: PropertyRow = { id: newRowId(), name, type: null, description: "", required, enum: null, pattern: "", extra: {}, keys: Object.keys(source) };
+  const row: PropertyRow = { id: newRowId(), name, type: null, description: "", required, enum: null, pattern: "", examples: null, extra: {}, keys: Object.keys(source) };
   // A property that is not an object (e.g. `true`) is kept whole.
   if (!isObject(prop)) row.extra = { $value: prop };
   for (const [key, value] of Object.entries(source)) {
@@ -66,6 +68,7 @@ function rowFrom(name: string, prop: unknown, required: boolean): PropertyRow {
     else if (key === "enum" && Array.isArray(value)) row.enum = value;
     else if (key === "pattern" && typeof value === "string") row.pattern = value;
     else if (key === "default") row.default = value;
+    else if (key === "examples" && Array.isArray(value)) row.examples = value;
     else row.extra[key] = value;
   }
   return row;
@@ -82,7 +85,7 @@ export function fromSchema(schema: Record<string, unknown>): SchemaModel {
 }
 
 function propertyOf(row: PropertyRow): unknown {
-  if ("$value" in row.extra && row.type === null && !row.description && row.enum === null && !row.pattern && row.default === undefined) {
+  if ("$value" in row.extra && row.type === null && !row.description && row.enum === null && !row.pattern && row.default === undefined && row.examples === null) {
     return row.extra.$value;
   }
   const shown: Record<string, unknown> = {};
@@ -91,6 +94,7 @@ function propertyOf(row: PropertyRow): unknown {
   if (row.enum !== null) shown.enum = row.enum;
   if (row.pattern) shown.pattern = row.pattern;
   if (row.default !== undefined) shown.default = row.default;
+  if (row.examples !== null) shown.examples = row.examples;
   const extra = Object.fromEntries(Object.entries(row.extra).filter(([key]) => key !== "$value" && !(key === "type" && row.type !== null)));
   // Keywords that were there keep their place; new ones follow in the usual order.
   const out: Record<string, unknown> = {};
@@ -160,4 +164,19 @@ export function textToValue(text: string, type: PropertyType | null): unknown {
     throw new Error("must be true or false");
   }
   return JSON.parse(text);
+}
+
+/** One of a row's examples as the user types it: plain text for strings, JSON otherwise. */
+export function exampleToText(value: unknown): string {
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+/** The example for typed text: a value of the row's type when the text is one, else the text itself. */
+export function textToExample(text: string, type: PropertyType | null): unknown {
+  if (type === "string") return text;
+  try {
+    return textToValue(text, type);
+  } catch {
+    return text;
+  }
 }

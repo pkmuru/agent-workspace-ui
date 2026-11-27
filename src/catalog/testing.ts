@@ -4,6 +4,7 @@
  */
 import { McpHttpError, McpNotConfiguredError, McpUnreachableError, type TestOutcome } from "@/api/mcp";
 import type { TestResponse } from "@/schemas/catalog";
+import { sameJson } from "./schemaProperties";
 
 // ---- Arguments form ------------------------------------------------------------------------
 
@@ -14,6 +15,8 @@ export interface ArgField {
   required: boolean;
   description: string;
   options: unknown[];
+  /** The schema's examples, for the developer to pick from. */
+  examples: unknown[];
   /** From the schema: default, else the first of examples. */
   suggested?: unknown;
 }
@@ -37,6 +40,7 @@ export function argFields(schema: unknown): ArgField[] {
       required: required.has(name),
       description: typeof prop.description === "string" ? prop.description : "",
       options: kind === "enum" ? (prop.enum as unknown[]) : [],
+      examples,
       ...(suggested !== undefined ? { suggested } : {}),
     };
   });
@@ -70,6 +74,40 @@ export function initialArgs(fields: ArgField[], remembered: Record<string, unkno
     else if (field.suggested !== undefined) out[field.name] = field.suggested;
   }
   return out;
+}
+
+/** Of initialArgs, the values that came from the schema (not from the last run). */
+export function seededArgs(fields: ArgField[], remembered: Record<string, unknown> | null): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const field of fields) {
+    if (field.suggested !== undefined && !(remembered && Object.hasOwn(remembered, field.name))) out[field.name] = field.suggested;
+  }
+  return out;
+}
+
+/**
+ * The form's values after the schema changed. `seeded` holds what the form filled in itself:
+ * such a value follows the schema (a new example replaces the old one, a removed one clears
+ * it) as long as the developer has not changed it. A value they typed stays, also an empty
+ * one. Values of arguments that no longer exist are dropped.
+ */
+export function syncSuggested(
+  values: Record<string, unknown>,
+  seeded: Record<string, unknown>,
+  fields: ArgField[],
+): { values: Record<string, unknown>; seeded: Record<string, unknown>; changed: boolean } {
+  const nextValues: Record<string, unknown> = {};
+  const nextSeeded: Record<string, unknown> = {};
+  for (const { name, suggested } of fields) {
+    const untouched = Object.hasOwn(seeded, name) && sameJson(values[name], seeded[name]);
+    if (Object.hasOwn(values, name) && !untouched) {
+      nextValues[name] = values[name];
+    } else if (suggested !== undefined) {
+      nextValues[name] = suggested;
+      nextSeeded[name] = suggested;
+    }
+  }
+  return { values: nextValues, seeded: nextSeeded, changed: !sameJson(values, nextValues) };
 }
 
 /** The arguments to send: unset values (undefined, "") left out, as an agent would leave them out. */

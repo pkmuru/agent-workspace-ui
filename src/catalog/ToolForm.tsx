@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type CatalogEntry, HTTP_METHODS, TOOL_NAME_MAX } from "@/schemas/catalog";
 import { ANNOTATION_KEYS } from "./checks";
 import { fieldDomId } from "./fields";
-import { PROPERTY_TYPES, type PropertyRow, type SchemaModel, emptyRow, fromSchema, listable, textToValue, toSchema, valueToText } from "./schemaProperties";
+import { PROPERTY_TYPES, type PropertyRow, type SchemaModel, emptyRow, exampleToText, fromSchema, listable, textToExample, textToValue, toSchema, valueToText } from "./schemaProperties";
 import { ArgChips, JsonField, StateBadge, besideOthers, insertAtCursor } from "./ui";
 
 export interface FormProps {
@@ -159,6 +159,11 @@ function PropertyEditor({ row, onChange, onRemove, autoFocus }: { row: PropertyR
         </Group>
         <TextInput size="xs" placeholder="What the agent should pass, with an example: The order id, e.g. A-1001."
           value={row.description} onChange={(e) => onChange({ ...row, description: e.currentTarget.value })} aria-label="Description" />
+        {/* splitChars: none, so an example may contain a comma ("Hello, world", [1, 2]). */}
+        <TagsInput size="xs" label="Examples" placeholder={row.examples?.length ? undefined : "A sample value, then Enter"} splitChars={[]}
+          description="Sample values. The agent sees them, and the Test panel starts with the first one."
+          value={(row.examples ?? []).map(exampleToText)}
+          onChange={(texts) => onChange({ ...row, examples: texts.length === 0 ? null : texts.map((text) => textToExample(text, row.type)) })} />
         <Group gap="xs">
           <Anchor component="button" type="button" size="xs" onClick={() => setMore((m) => !m)}>
             {more ? "Fewer options" : "Allowed values, pattern, default"}

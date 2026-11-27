@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { McpHttpError, McpUnreachableError } from "@/api/mcp";
-import { argFields, argsToSend, explainFailure, explainOutcome, initialArgs, loadRememberedArgs, problemField, rememberArgs, selectInput } from "./testing";
+import { argFields, argsToSend, explainFailure, explainOutcome, initialArgs, loadRememberedArgs, problemField, rememberArgs, seededArgs, selectInput, syncSuggested } from "./testing";
 
 const schema = {
   type: "object",
@@ -42,6 +42,68 @@ describe("test arguments", () => {
 
   it("leaves unset values out", () => {
     expect(argsToSend({ a: "", b: undefined, c: 0, d: false, e: "x" })).toEqual({ c: 0, d: false, e: "x" });
+  });
+});
+
+describe("test arguments follow the schema's examples", () => {
+  const fieldsOf = (properties: Record<string, unknown>) => argFields({ type: "object", properties });
+  const start = (properties: Record<string, unknown>, remembered: Record<string, unknown> | null = null) => {
+    const fields = fieldsOf(properties);
+    return { values: initialArgs(fields, remembered), seeded: seededArgs(fields, remembered) };
+  };
+
+  it("offers every example, and suggests the default before the first example", () => {
+    const [message, limit] = fieldsOf({ message: { type: "string", examples: ["Hi", "Bye"] }, limit: { type: "integer", default: 10, examples: [5] } });
+    expect(message.examples).toEqual(["Hi", "Bye"]);
+    expect(message.suggested).toBe("Hi");
+    expect(limit.suggested).toBe(10);
+    expect(fieldsOf({ plain: { type: "string" } })[0].examples).toEqual([]);
+  });
+
+  it("knows which values came from the schema and which from the last run", () => {
+    const fields = fieldsOf({ conv_id: { type: "string", examples: ["c-1"] }, message: { type: "string", examples: ["Hi"] } });
+    expect(seededArgs(fields, null)).toEqual({ conv_id: "c-1", message: "Hi" });
+    expect(seededArgs(fields, { message: "typed last time" })).toEqual({ conv_id: "c-1" });
+  });
+
+  it("a changed example replaces the value the form had filled in", () => {
+    const { values, seeded } = start({ message: { type: "string", examples: ["What does the fee depend on?"] } });
+    const next = syncSuggested(values, seeded, fieldsOf({ message: { type: "string", examples: ["Hello"] } }));
+    expect(next).toEqual({ values: { message: "Hello" }, seeded: { message: "Hello" }, changed: true });
+  });
+
+  it("a value the developer typed stays, also an empty one", () => {
+    const { seeded } = start({ message: { type: "string", examples: ["old"] }, conv_id: { type: "string", examples: ["c-1"] } });
+    const fields = fieldsOf({ message: { type: "string", examples: ["new"] }, conv_id: { type: "string", examples: ["c-2"] } });
+    const next = syncSuggested({ message: "mine", conv_id: "" }, seeded, fields);
+    expect(next.values).toEqual({ message: "mine", conv_id: "" });
+    expect(next.seeded).toEqual({});
+    expect(next.changed).toBe(false);
+  });
+
+  it("a removed example clears the value the form had filled in", () => {
+    const { values, seeded } = start({ message: { type: "string", examples: ["old"] } });
+    const next = syncSuggested(values, seeded, fieldsOf({ message: { type: "string" } }));
+    expect(next).toEqual({ values: {}, seeded: {}, changed: true });
+  });
+
+  it("a renamed or new argument gets its example; the old argument's value is dropped", () => {
+    const { values, seeded } = start({ question: { type: "string", examples: ["starter text"] } });
+    const fields = fieldsOf({ message: { type: "string", examples: ["Hello"] }, conv_id: { type: "string", examples: ["c-1"] } });
+    expect(syncSuggested(values, seeded, fields).values).toEqual({ message: "Hello", conv_id: "c-1" });
+  });
+
+  it("a value remembered from the last run stays when the example changes", () => {
+    const { values, seeded } = start({ message: { type: "string", examples: ["old"] } }, { message: "from last run" });
+    const next = syncSuggested(values, seeded, fieldsOf({ message: { type: "string", examples: ["new"] } }));
+    expect(next.values).toEqual({ message: "from last run" });
+    expect(next.changed).toBe(false);
+  });
+
+  it("nothing changes when the schema's suggestions are the same", () => {
+    const properties = { message: { type: "string", examples: ["Hi"] }, tags: { type: "array", examples: [["a", "b"]] } };
+    const { values, seeded } = start(properties);
+    expect(syncSuggested(values, seeded, fieldsOf(properties))).toEqual({ values, seeded, changed: false });
   });
 });
 
