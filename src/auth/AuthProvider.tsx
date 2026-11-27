@@ -76,15 +76,21 @@ function MsalGate({ children }: { children: ReactNode }) {
   // No redirect for our own API: a problem there must not take the user out of a working chat.
   // Projects and people search show the error instead.
   const getApiToken = useCallback(() => getToken(config.msal.apiScopes, false), [getToken]);
+  // Nor for the MCP server: the catalog's Test panel explains a missing consent instead.
+  const getMcpToken = useCallback(
+    async () => (config.msal.mcpScopes.length > 0 ? getToken(config.msal.mcpScopes, false) : undefined),
+    [getToken],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      user: { name: account?.name ?? account?.username ?? "Signed in", username: account?.username },
+      user: { name: account?.name ?? account?.username ?? "Signed in", username: account?.username, id: account?.localAccountId },
       getAgentToken,
       getApiToken,
+      getMcpToken,
       signOut: () => void instance.logoutRedirect({ account }),
     }),
-    [account, getAgentToken, getApiToken, instance],
+    [account, getAgentToken, getApiToken, getMcpToken, instance],
   );
 
   if (isAuthenticated) return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

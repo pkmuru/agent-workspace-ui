@@ -3,6 +3,8 @@ import { createContext, useContext } from "react";
 export interface AuthUser {
   name: string;
   username?: string;
+  /** Entra object id (oid): our API records who changed what by this id. */
+  id?: string;
 }
 
 export interface AuthContextValue {
@@ -11,6 +13,11 @@ export interface AuthContextValue {
   getAgentToken: () => Promise<string>;
   /** Bearer token for our own API (people search, projects). A token is valid for one API only. */
   getApiToken: () => Promise<string>;
+  /**
+   * Bearer token for the MCP server (catalog tests); undefined when no mcpScopes are configured
+   * (an MCP server without auth, locally).
+   */
+  getMcpToken: () => Promise<string | undefined>;
   signOut: () => void;
 }
 

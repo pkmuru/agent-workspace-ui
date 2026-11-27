@@ -13,6 +13,21 @@ export interface ApiConfig {
    */
   apiBaseUrl: string;
   /**
+   * Base URL of the MCP server (staat-mcp): POST /catalog/test runs a tool draft as the
+   * signed-in user, GET /health says which catalog version it serves. Used by the tool
+   * catalog pages only; its server.cors_origins must include this app's origin.
+   * Empty = the catalog pages work, but testing and "live on the MCP server" are off.
+   */
+  mcpServerUrl: string;
+  /** The tool catalog pages (Backends, Tools). */
+  catalog: {
+    /**
+     * After a publish, how long to watch the MCP server's /health for the new version.
+     * It fetches the catalog every catalog.refresh_seconds (10 s by default), so a little more.
+     */
+    liveWaitSeconds: number;
+  };
+  /**
    * Which assistants the agent chooser offers, by assistant id or graph id.
    * Empty lists show every assistant the server returns.
    */
@@ -29,6 +44,12 @@ export interface ApiConfig {
 export const apiConfig: ApiConfig = {
   agentServerUrl: "http://localhost:2024",
   apiBaseUrl: "http://localhost:8000",
+  // The MCP server's own default port is 8000 too; locally run it on 8001
+  // (STAAT_MCP__SERVER__PORT=8001) next to our API.
+  mcpServerUrl: "http://localhost:8001",
+  catalog: {
+    liveWaitSeconds: 30,
+  },
   assistants: {
     include: [],
     exclude: [],

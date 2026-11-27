@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import type { CatalogEntry } from "@/schemas/catalog";
+import { notServedReason, unservedTools } from "./served";
+import { compareHealth } from "./useLiveWatch";
+
+const entry = (name: string, published: Record<string, unknown> | null): CatalogEntry => ({
+  name,
+  draft: published ?? { name },
+  published,
+  state: published ? "published" : "draft",
+  updatedBy: "u",
+  updatedByName: "",
+  updatedAt: "2026-11-27T10:00:00Z",
+  publishedBy: published ? "u" : null,
+  publishedByName: published ? "" : null,
+  publishedAt: published ? "2026-11-27T10:00:00Z" : null,
+});
+const tool = (group: string, name: string, backend: string, enabled = true) => ({ group, name, backend, enabled });
+
+describe("why a published entry is not served", () => {
+  const orders = { name: "orders", enabled: true };
+  const tools = [
+    entry("orders_get", tool("orders", "get", "orders")),
+    entry("orders_off", tool("orders", "off", "orders", false)),
+    entry("reports_get", tool("reports", "get", "reports")),
+    entry("drafts_get", tool("drafts", "get", "drafty")),
+    entry("gone_get", tool("gone", "get", "gone")),
+    entry("never_get", null),
+  ];
+  const backends = [entry("orders", orders), entry("reports", { name: "reports", enabled: false }), entry("drafty", null)];
+  const published = { version: "v1", backends: [orders], tools: [tool("orders", "get", "orders")] };
+  const ctx = { tools, backends, published };
+
+  it("is nothing when it is served, or not published at all", () => {
+    expect(notServedReason("tools", "orders_get", ctx)).toBeNull();
+    expect(notServedReason("tools", "never_get", ctx)).toBeNull();
+    expect(notServedReason("backends", "orders", ctx)).toBeNull();
+  });
+
+  it("names the reason the API leaves a tool out", () => {
+    expect(notServedReason("tools", "orders_off", ctx)?.message).toMatch(/turned off/);
+    expect(notServedReason("tools", "reports_get", ctx)).toEqual({ message: expect.stringMatching(/backend reports is turned off/), backend: "reports" });
+    expect(notServedReason("tools", "drafts_get", ctx)).toEqual({ message: expect.stringMatching(/backend drafty is not published/), backend: "drafty" });
+    expect(notServedReason("tools", "gone_get", ctx)?.message).toMatch(/backend gone does not exist/);
+  });
+
+  it("names the reason for a backend", () => {
+    expect(notServedReason("backends", "reports", ctx)?.message).toMatch(/turned off/);
+  });
+
+  it("lists every published tool that is not served", () => {
+    expect(unservedTools(ctx).map((t) => t.name)).toEqual(["orders_off", "reports_get", "drafts_get", "gone_get"]);
+  });
+});
+
+describe("compareHealth", () => {
+  it("is live when the MCP server serves the published version", () => {
+    expect(compareHealth("v2", { status: "ok", catalog: { state: "ok", version: "v2", tools: 1, checked_at: null } })).toBe("live");
+    expect(compareHealth("v2", { status: "ok", catalog: { state: "ok", version: "v1", tools: 1, checked_at: null } })).toBe("behind");
+    expect(compareHealth("v2", { status: "ok" })).toBe("no-catalog");
+  });
+});

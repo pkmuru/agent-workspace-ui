@@ -1,7 +1,7 @@
-import { ActionIcon, Alert, AppShell, Avatar, Box, Burger, Button, Center, Group, Loader, Menu, Modal, ScrollArea, Stack, Text, Tooltip, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
+import { ActionIcon, Alert, AppShell, Box, Burger, Button, Center, Group, Loader, Modal, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconActivity, IconAlertCircle, IconLogout, IconMoon, IconSun } from "@tabler/icons-react";
-import { useCallback, useMemo, useState } from "react";
+import { IconAlertCircle, IconLayoutSidebarLeftExpand } from "@tabler/icons-react";
+import { Suspense, lazy, useCallback, useMemo, useState } from "react";
 import { useAgentClient } from "@/agent/AgentClientContext";
 import { AgentPicker } from "@/agents/AgentPicker";
 import { BrandMark } from "@/brand/BrandMark";
@@ -11,15 +11,22 @@ import { useAuth } from "@/auth/AuthContext";
 import { ChatView } from "@/chat/ChatView";
 import { config } from "@/config";
 import { EventInspector } from "@/dev/EventInspector";
-import { initials } from "@/lib/format";
 import { DeleteProjectModal, ProjectNameModal } from "@/projects/ProjectDialogs";
 import { ProjectPage } from "@/projects/ProjectPage";
 import { useProjects } from "@/projects/useProjects";
 import type { Project } from "@/schemas/project";
 import type { ProjectActions } from "@/sidebar/ProjectSection";
 import { Sidebar, type ThreadActions, type ThreadRowContext } from "@/sidebar/Sidebar";
+import { SidebarFoot } from "@/sidebar/SidebarFoot";
 import { groupSidebar } from "@/sidebar/sidebarGroups";
+import { emptyCatalogRoute } from "@/catalog/catalogRoute";
+import { useCatalogAccess } from "@/catalog/useCatalog";
+import { Toaster } from "@/lib/toast";
 import { useRoute } from "./useRoute";
+
+// Catalog admins only: loaded when first opened, so the chat does not carry it.
+const CatalogPage = lazy(() => import("@/catalog/CatalogPage").then((m) => ({ default: m.CatalogPage })));
+const SkillsPage = lazy(() => import("@/skills/SkillsPage").then((m) => ({ default: m.SkillsPage })));
 
 const LAST_AGENT_KEY = "agent-workspace.lastAgent";
 
@@ -52,6 +59,7 @@ export function App() {
   const { user, signOut, getApiToken } = useAuth();
   const assistants = useAssistants(client);
   const projects = useProjects(getApiToken);
+  const catalogAccess = useCatalogAccess();
   const projectThreadIds = useMemo(() => projects.projects.flatMap((p) => p.threadIds), [projects.projects]);
   const threads = useThreads(client, projectThreadIds);
   const groups = useMemo(
@@ -59,11 +67,11 @@ export function App() {
     [threads.threads, projects.projects],
   );
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  // navOpen: the sidebar on a phone (a drawer); desktopNav: shown or hidden on wider screens.
   const [navOpen, nav] = useDisclosure(false);
+  const [desktopNav, desktopNavToggle] = useDisclosure(true);
   const [inspectorOpen, inspector] = useDisclosure(false);
   const [lastAgentId, setLastAgentId] = useState(readLastAgent);
-  const { setColorScheme } = useMantineColorScheme();
-  const scheme = useComputedColorScheme("light");
 
   const agentsById = useMemo(() => new Map((assistants.agents ?? []).map((a) => [a.id, a])), [assistants.agents]);
   const agentForThread = useCallback(
@@ -138,7 +146,34 @@ export function App() {
   const currentAgent = route.agentId ? agentsById.get(route.agentId) : undefined;
 
   let main: React.ReactNode;
-  if (!route.agentId && pageProject) {
+  if (route.skills) {
+    main = (
+      <Suspense fallback={<Center h="100%"><Loader aria-label="Loading" /></Center>}>
+        <SkillsPage />
+      </Suspense>
+    );
+  } else if (route.catalog) {
+    main = catalogAccess.isPending ? (
+      <Center h="100%">
+        <Loader aria-label="Loading the tool catalog" />
+      </Center>
+    ) : catalogAccess.error ? (
+      <Center h="100%" p="md">
+        <Alert color="orange" variant="light" icon={<IconAlertCircle size={18} />} title="The tool catalog isn't available" maw={520}>
+          <Stack gap="xs" align="flex-start">
+            <Text size="sm">{catalogAccess.error.message}</Text>
+            <Button size="xs" variant="light" onClick={() => void catalogAccess.refetch()}>
+              Try again
+            </Button>
+          </Stack>
+        </Alert>
+      </Center>
+    ) : (
+      <Suspense fallback={<Center h="100%"><Loader aria-label="Loading the tool catalog" /></Center>}>
+        <CatalogPage route={route.catalog} go={go.openCatalog} canEdit={catalogAccess.data.canEdit} />
+      </Suspense>
+    );
+  } else if (!route.agentId && pageProject) {
     const { project } = pageProject;
     main = (
       <ProjectPage key={project.id} project={project} threads={pageProject.threads} {...rowContext}
@@ -203,55 +238,18 @@ export function App() {
   const deleting = dialog?.kind === "delete" ? dialog.project : null;
 
   return (
-    <AppShell header={{ height: 52 }} navbar={{ width: 280, breakpoint: "sm", collapsed: { mobile: !navOpen } }} padding={0}>
-      <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
-          <Group gap="sm" wrap="nowrap">
-            <Burger opened={navOpen} onClick={nav.toggle} hiddenFrom="sm" size="sm" aria-label="Toggle conversations" />
-            <BrandMark size={28} />
-            <Text fw={700} size="md">
-              Agent Workspace
-            </Text>
-          </Group>
-          <Group gap={6} wrap="nowrap">
-            {config.debugTools && (
-              <Tooltip label="Agent Server event inspector">
-                <ActionIcon variant="subtle" color="gray" onClick={inspector.open} aria-label="Open event inspector">
-                  <IconActivity size={18} />
-                </ActionIcon>
-              </Tooltip>
-            )}
-            <Tooltip label={scheme === "dark" ? "Light mode" : "Dark mode"}>
-              <ActionIcon variant="subtle" color="gray" aria-label="Toggle color scheme"
-                onClick={() => setColorScheme(scheme === "dark" ? "light" : "dark")}>
-                {scheme === "dark" ? <IconSun size={18} /> : <IconMoon size={18} />}
-              </ActionIcon>
-            </Tooltip>
-            <Menu position="bottom-end" withArrow>
-              <Menu.Target>
-                <ActionIcon variant="transparent" radius="xl" size="lg" aria-label="Account">
-                  <Avatar size={30} radius="xl" color="red">
-                    {initials(user.name)}
-                  </Avatar>
-                </ActionIcon>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Label>
-                  <Text size="sm" fw={600} c="var(--mantine-color-text)">
-                    {user.name}
-                  </Text>
-                  {user.username && <Text size="xs">{user.username}</Text>}
-                </Menu.Label>
-                <Menu.Item leftSection={<IconLogout size={16} />} onClick={signOut}>
-                  Sign out
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-          </Group>
+    <AppShell header={{ height: { base: 48, sm: 0 } }} padding={0}
+      navbar={{ width: 280, breakpoint: "sm", collapsed: { mobile: !navOpen, desktop: !desktopNav } }}>
+      {/* Phones only: the sidebar is a drawer there, opened from this bar. */}
+      <AppShell.Header hiddenFrom="sm">
+        <Group h="100%" px="md" gap="sm" wrap="nowrap">
+          <Burger opened={navOpen} onClick={nav.toggle} size="sm" aria-label="Toggle navigation" />
+          <BrandMark size={24} />
+          <Text fw={400} size="md">Agent Workspace</Text>
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="sm">
+      <AppShell.Navbar>
         <Sidebar
           {...rowContext}
           groups={groups}
@@ -263,16 +261,45 @@ export function App() {
           threadsError={threads.error}
           activeProjectId={activeProjectId}
           projectPageOpen={!!pageProject}
+          newChatOpen={!route.agentId && !route.projectId && !route.catalog && !route.skills}
           onNewChat={() => {
             go.chooseAgent();
             nav.close();
           }}
           projectActions={projectActions}
+          catalog={catalogAccess.data ? {
+            open: !!route.catalog,
+            onOpen: () => {
+              go.openCatalog(emptyCatalogRoute(route.catalog?.kind ?? "tools"));
+              nav.close();
+            },
+          } : undefined}
+          skills={{
+            open: route.skills,
+            onOpen: () => {
+              go.openSkills();
+              nav.close();
+            },
+          }}
+          onHide={desktopNavToggle.close}
+          foot={<SidebarFoot user={user} onSignOut={signOut} onOpenInspector={config.debugTools ? inspector.open : undefined} />}
         />
       </AppShell.Navbar>
 
       <AppShell.Main h="100dvh" style={{ display: "flex", flexDirection: "column", background: "var(--app-canvas)" }}>
-        <Box style={{ flex: 1, minHeight: 0 }}>{main}</Box>
+        <Box style={{ flex: 1, minHeight: 0, display: "flex" }}>
+          {/* With the sidebar hidden, a narrow rail keeps the way back in reach, beside the page. */}
+          {!desktopNav && (
+            <Box visibleFrom="sm" p={8} style={{ flexShrink: 0, borderRight: "1px solid var(--mantine-color-default-border)", background: "var(--mantine-color-body)" }}>
+              <Tooltip label="Show sidebar" position="right">
+                <ActionIcon variant="subtle" color="gray" onClick={desktopNavToggle.open} aria-label="Show sidebar">
+                  <IconLayoutSidebarLeftExpand size={18} />
+                </ActionIcon>
+              </Tooltip>
+            </Box>
+          )}
+          <Box style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{main}</Box>
+        </Box>
       </AppShell.Main>
 
       <ProjectNameModal
@@ -322,6 +349,7 @@ export function App() {
           }} />
       </Modal>
 
+      <Toaster />
       {config.debugTools && <EventInspector log={eventLog} opened={inspectorOpen} onClose={inspector.close} />}
     </AppShell>
   );

@@ -16,6 +16,12 @@ export const authConfig = {
    */
   apiScopes: [] as string[],
   /**
+   * Delegated scope of the MCP server (staat-mcp), e.g. "api://<mcp-client-id>/access_as_user".
+   * Used by the tool catalog's Test panel (POST /catalog/test runs the tool as you).
+   * Empty = no token is sent, which only works with an MCP server whose auth is off (local).
+   */
+  mcpScopes: [] as string[],
+  /**
    * Must be registered on the app registration (platform "Single-page application").
    * Empty = `<current origin>/redirect.html`, the MSAL redirect bridge page.
    */

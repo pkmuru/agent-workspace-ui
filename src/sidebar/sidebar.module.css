@@ -1,0 +1,29 @@
+/* The main places at the top of the sidebar: roomy rows, rounded like the chat rows below. */
+.item {
+  border-radius: var(--mantine-radius-md);
+  min-height: 38px;
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* The open place: a soft grey pill with bolder text, as in Copilot. */
+.item[data-active] {
+  --nl-bg: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  --nl-hover: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
+  --nl-color: var(--mantine-color-text);
+  font-weight: 600;
+}
+
+/* New chat is the one action: its plus is a filled ink circle. */
+.newChat :global(.mantine-NavLink-section) {
+  color: var(--mantine-color-text);
+}
+
+/* Section headings (Projects, Recent): sentence case, quiet. */
+.heading {
+  font-weight: 500;
+}
+
+.foot {
+  border-top: 1px solid var(--mantine-color-default-border);
+  padding: 8px var(--mantine-spacing-sm);
+}

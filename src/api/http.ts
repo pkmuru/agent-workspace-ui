@@ -1,24 +1,67 @@
 import { config } from "@/config";
 
+/** One problem with one field of a request body, e.g. `{field: "path", message: "must start with /"}`. */
+export interface FieldProblem {
+  /** Dotted path in the body ("errors.0.status"); "" when the problem is about the whole body. */
+  field: string;
+  message: string;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /**
+     * Problems per field, when the server listed them: the catalog's publish check
+     * (`{detail: [{field, message}]}`) or FastAPI's own body validation (`{detail: [{loc, msg}]}`).
+     * Empty for other errors.
+     */
+    readonly problems: FieldProblem[] = [],
   ) {
     super(message);
     this.name = "ApiError";
   }
 }
 
-/** The server's `detail` (FastAPI errors) when there is one, else the status line. */
-async function errorMessage(response: Response): Promise<string> {
+/** Where FastAPI found the problem: `["body", "errors", 0, "status"]` -> "errors.0.status". */
+function fieldOf(loc: unknown[]): string {
+  const parts = loc.map(String);
+  if (["body", "path", "query", "header"].includes(parts[0])) parts.shift();
+  return parts.join(".");
+}
+
+function problemsOf(detail: unknown): FieldProblem[] {
+  if (!Array.isArray(detail)) return [];
+  const problems: FieldProblem[] = [];
+  for (const item of detail) {
+    if (!item || typeof item !== "object") continue;
+    const { field, message, loc, msg } = item as Record<string, unknown>;
+    if (typeof message === "string") problems.push({ field: typeof field === "string" ? field : "", message });
+    else if (typeof msg === "string") problems.push({ field: Array.isArray(loc) ? fieldOf(loc) : "", message: msg });
+  }
+  return problems;
+}
+
+function summary(problems: FieldProblem[]): string {
+  const [first] = problems;
+  const text = first.field ? `${first.field}: ${first.message}` : first.message;
+  return problems.length === 1 ? text : `${text} (and ${problems.length - 1} more)`;
+}
+
+/**
+ * The server's error: `detail` when it is a string (FastAPI errors), a list of problems when it is
+ * one of the two list shapes, else the status line.
+ */
+export async function errorFromResponse(response: Response): Promise<ApiError> {
   try {
     const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === "string" && body.detail) return body.detail;
+    if (typeof body.detail === "string" && body.detail) return new ApiError(response.status, body.detail);
+    const problems = problemsOf(body.detail);
+    if (problems.length > 0) return new ApiError(response.status, summary(problems), problems);
   } catch {
     // Not JSON.
   }
-  return `${response.status} ${response.statusText}`;
+  return new ApiError(response.status, `${response.status} ${response.statusText}`.trim());
 }
 
 /** Calls our own API (agent-workspace-api) with its bearer token. 204 resolves to undefined. */
@@ -32,9 +75,7 @@ export async function apiFetch<T>(
   headers.set("Accept", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const response = await fetch(`${config.apiBaseUrl}${path}`, { ...init, headers });
-  if (!response.ok) {
-    throw new ApiError(response.status, await errorMessage(response));
-  }
+  if (!response.ok) throw await errorFromResponse(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }

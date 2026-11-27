@@ -10,12 +10,13 @@ import {
 import { config } from "@/config";
 
 /**
- * Sign-in asks for the Agent Server's token and, in the same step, consent for our own API,
- * so that API's token can be fetched silently afterwards.
+ * Sign-in asks for the Agent Server's token and, in the same step, consent for our own API
+ * and the MCP server, so their tokens can be fetched silently afterwards.
  */
 export function loginRequest() {
-  const { agentScopes, apiScopes } = config.msal;
-  return { scopes: agentScopes, extraScopesToConsent: apiScopes.filter((scope) => !agentScopes.includes(scope)) };
+  const { agentScopes, apiScopes, mcpScopes } = config.msal;
+  const extra = [...new Set([...apiScopes, ...mcpScopes])].filter((scope) => !agentScopes.includes(scope));
+  return { scopes: agentScopes, extraScopesToConsent: extra };
 }
 
 function accountFromEvent(event: EventMessage): AccountInfo | undefined {

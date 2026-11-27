@@ -1,0 +1,150 @@
+import { Alert, Badge, Box, Button, Code, Group, Stack, Table, Text, ThemeIcon, Tooltip, UnstyledButton } from "@mantine/core";
+import { IconAlertTriangle, IconCircleCheck, IconCircleX, IconEyeOff } from "@tabler/icons-react";
+import { CodePreview } from "@/tools/components/CodePreview";
+import type { Check } from "./checks";
+import { type Section, SECTION_LABELS } from "./fields";
+import type { RequestPreview } from "./template";
+import { CopyIcon, Panel, pretty } from "./ui";
+import classes from "./catalog.module.css";
+
+/** A check, a problem the server returned, or one from the last test run. */
+export interface ProblemItem {
+  id: string;
+  level: "error" | "warning";
+  field: string;
+  message: string;
+  source: "check" | "publish" | "save" | "test";
+  fix?: Check["fix"];
+}
+
+const SOURCE_LABEL: Record<ProblemItem["source"], string> = { check: "", publish: "Publish", save: "Save", test: "Test" };
+
+/** Every problem, clickable: it opens the field's section and focuses the field. */
+export function ChecksPanel({ items, sectionOf, onJump, onFix, canEdit }: {
+  items: ProblemItem[];
+  sectionOf: (field: string) => Section;
+  onJump: (field: string) => void;
+  onFix: (item: ProblemItem) => void;
+  canEdit: boolean;
+}) {
+  const errors = items.filter((i) => i.level === "error").length;
+  const warnings = items.length - errors;
+  const summary = items.length === 0
+    ? <Badge color="teal" variant="light" size="sm">No problems</Badge>
+    : (
+      <Group gap={4}>
+        {errors > 0 && <Badge color="red" variant="light" size="sm">{errors} {errors === 1 ? "error" : "errors"}</Badge>}
+        {warnings > 0 && <Badge color="yellow" variant="light" size="sm">{warnings} {warnings === 1 ? "warning" : "warnings"}</Badge>}
+      </Group>
+    );
+  return (
+    <Panel title="Checks" right={summary}>
+      {items.length === 0 ? (
+        <Group gap={6} wrap="nowrap">
+          <ThemeIcon size="sm" color="teal" variant="transparent"><IconCircleCheck size={16} /></ThemeIcon>
+          <Text size="sm" c="dimmed">Nothing found while you type. Publishing runs the server's checks too.</Text>
+        </Group>
+      ) : (
+        <Stack gap={2}>
+          {items.map((item) => (
+            <Group key={item.id} gap={6} wrap="nowrap" align="flex-start">
+              <UnstyledButton onClick={() => onJump(item.field)} style={{ flex: 1, minWidth: 0, borderRadius: 4 }} px={4} py={3}
+                className={classes.problem} aria-label={`Go to ${item.field || "the spec"}: ${item.message}`}>
+                <Group gap={6} wrap="nowrap" align="flex-start">
+                  <Box mt={2} c={item.level === "error" ? "red.7" : "yellow.7"} style={{ flexShrink: 0 }}>
+                    {item.level === "error" ? <IconCircleX size={15} /> : <IconAlertTriangle size={15} />}
+                  </Box>
+                  <Box style={{ minWidth: 0 }}>
+                    <Text size="sm" style={{ overflowWrap: "anywhere" }}>{item.message}</Text>
+                    <Text size="xs" c="dimmed">
+                      {SECTION_LABELS[sectionOf(item.field)]}
+                      {item.field ? ` › ${item.field}` : ""}
+                      {SOURCE_LABEL[item.source] ? ` · from ${SOURCE_LABEL[item.source].toLowerCase()}` : ""}
+                    </Text>
+                  </Box>
+                </Group>
+              </UnstyledButton>
+              {item.fix && canEdit && (
+                <Button size="compact-xs" variant="light" onClick={() => onFix(item)} mt={2}>
+                  {item.fix.label}
+                </Button>
+              )}
+            </Group>
+          ))}
+        </Stack>
+      )}
+    </Panel>
+  );
+}
+
+/** The tool as an agent receives it in tools/list. */
+export function AgentView({ spec }: { spec: Record<string, unknown> }) {
+  const name = `${String(spec.group ?? "")}_${String(spec.name ?? "")}`;
+  const listed: Record<string, unknown> = { name, description: spec.description ?? "", inputSchema: spec.input_schema ?? {} };
+  const annotations = spec.annotations && typeof spec.annotations === "object" && Object.keys(spec.annotations).length > 0 ? spec.annotations : undefined;
+  if (annotations) listed.annotations = annotations;
+  const text = pretty(listed);
+  return (
+    <Panel title="What the agent sees" right={<CopyIcon value={text} label="Copy as tools/list entry" />}>
+      <Stack gap="xs">
+        {spec.enabled === false && (
+          <Alert color="gray" variant="light" p="xs" icon={<IconEyeOff size={16} />}>
+            <Text size="xs">Turned off: agents do not see this tool at all.</Text>
+          </Alert>
+        )}
+        <Text ff="monospace" fw={700} size="sm" style={{ overflowWrap: "anywhere" }}>{name}</Text>
+        <Text size="sm" style={{ whiteSpace: "pre-wrap" }} c={spec.description ? undefined : "dimmed"}>
+          {String(spec.description || "No description: the agent has nothing to choose this tool by.")}
+        </Text>
+        <CodePreview text={pretty(spec.input_schema ?? {})} maxLines={14} />
+      </Stack>
+    </Panel>
+  );
+}
+
+const FROM_LABEL = { backend: "backend", tool: "tool", auth: "sign-in", client: "HTTP client" } as const;
+
+/** The exact request for the current test arguments (template.ts, the MCP server's rules). */
+export function RequestPreviewView({ request, backendKnown }: { request: RequestPreview; backendKnown: boolean }) {
+  const line = `${request.method} ${request.url}`;
+  return (
+    <Stack gap={6}>
+      <Group gap={4} wrap="nowrap" align="flex-start">
+        <Code block fz="xs" style={{ flex: 1, whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{line}</Code>
+        <CopyIcon value={line} label="Copy request line" />
+      </Group>
+      {!backendKnown && <Text size="xs" c="dimmed">Choose a backend to see the full URL and its sign-in.</Text>}
+      {request.missing.length > 0 && (
+        <Text size="xs" c="red.7">Missing for the path: {request.missing.join(", ")}. The MCP server refuses the call without it.</Text>
+      )}
+      {request.query && (
+        <Box>
+          <Text size="xs" fw={700}>Query</Text>
+          <CodePreview text={pretty(request.query)} maxLines={8} />
+        </Box>
+      )}
+      <Box>
+        <Text size="xs" fw={700}>Body</Text>
+        {request.body === undefined ? <Text size="xs" c="dimmed">No body.</Text> : <CodePreview text={pretty(request.body)} maxLines={12} />}
+      </Box>
+      {request.headers.length > 0 && (
+        <Box>
+          <Text size="xs" fw={700}>Headers</Text>
+          <Table fz="xs" verticalSpacing={2} horizontalSpacing={6} withRowBorders={false}>
+            <Table.Tbody>
+              {request.headers.map((h) => (
+                <Table.Tr key={h.name}>
+                  <Table.Td ff="monospace" style={{ whiteSpace: "nowrap", verticalAlign: "top" }}>{h.name}</Table.Td>
+                  <Table.Td ff="monospace" style={{ wordBreak: "break-all" }}>{h.value}</Table.Td>
+                  <Table.Td c="dimmed" style={{ whiteSpace: "nowrap", verticalAlign: "top" }}>
+                    <Tooltip label={`Set by the ${FROM_LABEL[h.from]}`}><span>{FROM_LABEL[h.from]}</span></Tooltip>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Box>
+      )}
+    </Stack>
+  );
+}

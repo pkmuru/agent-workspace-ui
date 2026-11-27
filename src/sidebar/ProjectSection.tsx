@@ -3,6 +3,7 @@ import { IconChevronRight, IconDots, IconEdit, IconFolder, IconFolderOpen, IconM
 import type { ReactNode } from "react";
 import type { Project } from "@/schemas/project";
 import type { ProjectGroup } from "./sidebarGroups";
+import classes from "./sidebar.module.css";
 
 /** Chats shown under a project in the sidebar; the rest are on the project page. */
 export const PROJECT_PREVIEW = 5;
@@ -37,7 +38,7 @@ export function ProjectSection({
   return (
     <Stack gap={2}>
       <Group justify="space-between" px={4} wrap="nowrap">
-        <Text size="xs" c="dimmed" fw={600} tt="uppercase">
+        <Text size="sm" c="dimmed" className={classes.heading}>
           Projects
         </Text>
         <Tooltip label="New project">

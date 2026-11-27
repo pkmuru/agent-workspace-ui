@@ -1,0 +1,180 @@
+import { z } from "zod";
+
+/*
+ * The tool catalog (agent-workspace-api: app/schemas.py, app/api/routes/catalog.py) and the MCP
+ * server's catalog routes (staat-mcp: catalog/tool.py, app.py).
+ *
+ * The specs (BackendSpec, ToolSpec) keep the API's snake_case names: they are the contract with
+ * the MCP server. Everything around them (CatalogEntry, revisions) is camelCase like the rest of
+ * our API. Spec objects are loose: a field this app does not know yet is kept, never dropped.
+ */
+
+export const CATALOG_NAME = /^[a-z][a-z0-9_]*$/;
+/** Many agents accept tool names up to 64 characters (the API's TOOL_NAME_MAX). */
+export const TOOL_NAME_MAX = 64;
+
+export type CatalogKind = "backends" | "tools";
+
+export const BACKEND_AUTH = ["obo", "app", "passthrough", "api_key", "none"] as const;
+export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
+export const SSE_DECODERS = ["text", "typed", "array"] as const;
+export const SSE_PROGRESS = ["none", "text", "raw"] as const;
+
+const Name = z.string().regex(CATALOG_NAME, "lowercase letters, digits and _, starting with a letter").max(64);
+const Json: z.ZodType<unknown> = z.unknown();
+
+export const BackendSpecSchema = z.looseObject({
+  name: Name,
+  base_url: z.string(),
+  auth: z.enum(BACKEND_AUTH).default("obo"),
+  scopes: z.array(z.string()).default([]),
+  api_key_ref: z.string().default(""),
+  api_key_header: z.string().default("X-Api-Key"),
+  headers: z.record(z.string(), z.string()).default({}),
+  timeout_seconds: z.number().positive().default(30),
+  stream_idle_timeout_seconds: z.number().positive().default(120),
+  stream_total_timeout_seconds: z.number().positive().default(300),
+  endpoints: z.record(z.string(), z.string()).default({}),
+  probe_path: z.string().default(""),
+  enabled: z.boolean().default(true),
+});
+export type BackendSpec = z.infer<typeof BackendSpecSchema>;
+
+export const SseSpecSchema = z.looseObject({
+  decoder: z.enum(SSE_DECODERS),
+  text_field: z.string().nullable().default(null),
+  progress: z.enum(SSE_PROGRESS).default("text"),
+});
+export type SseSpec = z.infer<typeof SseSpecSchema>;
+
+export const ErrorRuleSchema = z.looseObject({
+  status: z.number().int().min(100).max(599),
+  contains: z.string().nullable().default(null),
+  message: z.string(),
+});
+export type ErrorRule = z.infer<typeof ErrorRuleSchema>;
+
+export const ToolSpecSchema = z.looseObject({
+  name: Name,
+  group: Name,
+  description: z.string(),
+  annotations: z.record(z.string(), Json).default({}),
+  enabled: z.boolean().default(true),
+  input_schema: z.record(z.string(), Json).default({ type: "object", properties: {} }),
+  backend: Name,
+  method: z.enum(HTTP_METHODS),
+  path: z.string(),
+  mode: z.enum(["rest", "sse"]).default("rest"),
+  sse: SseSpecSchema.nullable().default(null),
+  query: z.record(z.string(), Json).nullable().default(null),
+  body: Json.default(null),
+  headers: z.record(z.string(), z.string()).nullable().default(null),
+  select: z.string().nullable().default(null),
+  errors: z.array(ErrorRuleSchema).default([]),
+});
+export type ToolSpec = z.infer<typeof ToolSpecSchema>;
+
+export type CatalogState = "draft" | "published" | "changed";
+
+/** A backend or tool as the admins see it: the draft and what is published. */
+export const CatalogEntrySchema = z.object({
+  name: z.string(),
+  draft: z.record(z.string(), Json),
+  published: z.record(z.string(), Json).nullable(),
+  state: z.enum(["draft", "published", "changed"]),
+  /** Entra object id of the admin who saved the draft. */
+  updatedBy: z.string(),
+  /** Their display name at the time; may be empty. */
+  updatedByName: z.string(),
+  updatedAt: z.string(),
+  publishedBy: z.string().nullable(),
+  /** null while not published. */
+  publishedByName: z.string().nullable(),
+  publishedAt: z.string().nullable(),
+});
+export type CatalogEntry = z.infer<typeof CatalogEntrySchema>;
+
+export const CatalogEntryListSchema = z.object({ items: z.array(CatalogEntrySchema) });
+
+export const CatalogRevisionSchema = z.object({
+  version: z.number().int(),
+  spec: z.record(z.string(), Json),
+  publishedBy: z.string(),
+  /** Display name at the time; may be empty. */
+  publishedByName: z.string(),
+  publishedAt: z.string(),
+});
+export type CatalogRevision = z.infer<typeof CatalogRevisionSchema>;
+
+/** Newest first. */
+export const CatalogRevisionListSchema = z.object({ items: z.array(CatalogRevisionSchema) });
+
+/** GET /api/catalog/published: what the MCP server serves (admins may read it too). */
+export const PublishedCatalogSchema = z.object({
+  version: z.string(),
+  backends: z.array(z.record(z.string(), Json)),
+  tools: z.array(z.record(z.string(), Json)),
+});
+export type PublishedCatalog = z.infer<typeof PublishedCatalogSchema>;
+
+/**
+ * GET /api/catalog/access: `{canEdit, reason}` (camelCase like the rest of our API; `can_edit`
+ * is read too). `reason` says why not, with the same text as the 403 of an edit.
+ */
+export const CatalogAccessSchema = z
+  .object({ can_edit: z.boolean().optional(), canEdit: z.boolean().optional(), reason: z.string().nullable().optional() })
+  .transform((value) => ({ canEdit: value.canEdit ?? value.can_edit ?? false, reason: value.reason ?? null }));
+export type CatalogAccess = z.infer<typeof CatalogAccessSchema>;
+
+// ---- MCP server ----------------------------------------------------------------------------
+
+/** GET {mcpServerUrl}/health. `catalog` is there only when the server has catalog.enabled. */
+export const McpHealthSchema = z.object({
+  status: z.string(),
+  name: z.string().optional(),
+  version: z.string().optional(),
+  catalog: z
+    .object({
+      state: z.enum(["starting", "ok", "unavailable"]).or(z.string()),
+      version: z.string().nullable(),
+      tools: z.number(),
+      checked_at: z.string().nullable(),
+    })
+    .optional(),
+});
+export type McpHealth = z.infer<typeof McpHealthSchema>;
+
+export const SseEventSchema = z.object({
+  event: z.string().nullable().optional(),
+  data: z.string(),
+  id: z.string().nullable().optional(),
+});
+export type SseEvent = z.infer<typeof SseEventSchema>;
+
+export const TestTraceSchema = z.object({
+  method: z.string().nullable(),
+  url: z.string().nullable(),
+  request_headers: z.record(z.string(), z.string()).nullable(),
+  request_body: z.string().nullable(),
+  status: z.number().nullable(),
+  response_body: z.string().nullable().optional(),
+  sse_events: z.array(SseEventSchema).optional(),
+  duration_ms: z.number().optional(),
+});
+export type TestTrace = z.infer<typeof TestTraceSchema>;
+
+/**
+ * POST {mcpServerUrl}/catalog/test. 200 for every run (`ok` says whether the tool succeeded);
+ * 401, 403 (no GPN claim, or not in the MCP server's catalog.admin_users) and 422 have `ok: false`, `error` and (422) `problems`, without a trace.
+ */
+export const TestResponseSchema = z.object({
+  ok: z.boolean(),
+  result: Json.optional(),
+  error: z.string().nullable().optional(),
+  request_id: z.string().optional(),
+  trace: TestTraceSchema.optional(),
+  problems: z.array(z.string()).optional(),
+  /** 403 only: "no_gpn_claim" or "not_admin_user". */
+  reason: z.string().optional(),
+});
+export type TestResponse = z.infer<typeof TestResponseSchema>;

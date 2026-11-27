@@ -1,12 +1,14 @@
-import { Alert, Button, ScrollArea, Stack, Text } from "@mantine/core";
-import { IconAlertCircle, IconPlus } from "@tabler/icons-react";
-import { useCallback, useEffect, useState } from "react";
+import { ActionIcon, Alert, Box, Group, NavLink, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
+import { IconAlertCircle, IconCirclePlusFilled, IconLayoutSidebarLeftCollapse, IconPlugConnected, IconSparkles } from "@tabler/icons-react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { BrandMark } from "@/brand/BrandMark";
 import type { AgentInfo } from "@/agents/useAssistants";
 import type { ThreadSummary } from "@/agents/useThreads";
 import type { Project } from "@/schemas/project";
 import { type ProjectActions, ProjectSection } from "./ProjectSection";
 import type { SidebarGroups } from "./sidebarGroups";
 import { ThreadLink } from "./ThreadLink";
+import classes from "./sidebar.module.css";
 
 /** What a chat's row can do; shared by the sidebar and the project page. */
 export interface ThreadActions {
@@ -56,10 +58,22 @@ interface SidebarProps extends ThreadRowContext {
   activeProjectId: string | null;
   projectPageOpen: boolean;
   onNewChat: () => void;
+  /** The new-chat page (the agent chooser) is open. */
+  newChatOpen: boolean;
   projectActions: ProjectActions;
+  /** The tool catalog entry; absent when the catalog is not available to this user. */
+  catalog?: { open: boolean; onOpen: () => void };
+  skills: { open: boolean; onOpen: () => void };
+  /** Hides the sidebar (desktop); absent where it cannot be hidden. */
+  onHide?: () => void;
+  /** The signed-in user and app settings, at the bottom. */
+  foot: ReactNode;
 }
 
-/** Copilot-style navigation: New chat, Projects (folders of chats), then Recent (chats in no project). */
+/**
+ * Copilot-style navigation, top to bottom: the app name, the main places (New chat, Tool catalog,
+ * Skills), Projects (folders of chats), Recent (chats in no project), and the user at the foot.
+ */
 export function Sidebar(props: SidebarProps) {
   const { groups, activeProjectId, projectPageOpen } = props;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(activeProjectId ? [activeProjectId] : []));
@@ -79,18 +93,41 @@ export function Sidebar(props: SidebarProps) {
   }, []);
 
   return (
-    <Stack gap="sm" h="100%">
-      <Button leftSection={<IconPlus size={16} />} variant="light" fullWidth onClick={props.onNewChat}>
-        New chat
-      </Button>
+    <Stack gap={0} h="100%">
+      {/* On phones the top bar already shows the name. */}
+      <Group justify="space-between" wrap="nowrap" px="sm" pt="sm" pb={6} visibleFrom="sm">
+        <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+          <BrandMark size={26} />
+          <Text fw={400} size="md" truncate>Agent Workspace</Text>
+        </Group>
+        {props.onHide && (
+          <Tooltip label="Hide sidebar">
+            <ActionIcon variant="subtle" color="gray" onClick={props.onHide} aria-label="Hide sidebar" visibleFrom="sm">
+              <IconLayoutSidebarLeftCollapse size={18} />
+            </ActionIcon>
+          </Tooltip>
+        )}
+      </Group>
+
+      <Stack gap={2} px="sm" py={6} component="nav" aria-label="Main">
+        <NavLink className={`${classes.item} ${classes.newChat}`} label="New chat" leftSection={<IconCirclePlusFilled size={20} />}
+          active={props.newChatOpen} onClick={props.onNewChat} aria-current={props.newChatOpen ? "page" : undefined} />
+        {props.catalog && (
+          <NavLink className={classes.item} label="Tool catalog" leftSection={<IconPlugConnected size={18} />}
+            active={props.catalog.open} onClick={props.catalog.onOpen} aria-current={props.catalog.open ? "page" : undefined} />
+        )}
+        <NavLink className={classes.item} label="Skills" leftSection={<IconSparkles size={18} />}
+          active={props.skills.open} onClick={props.skills.onOpen} aria-current={props.skills.open ? "page" : undefined} />
+      </Stack>
+
       {props.actionError && (
-        <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />} p="xs" withCloseButton
+        <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />} p="xs" mx="sm" mb={6} withCloseButton
           onClose={props.onDismissActionError} closeButtonLabel="Dismiss">
           <Text size="xs">{props.actionError}</Text>
         </Alert>
       )}
-      <ScrollArea style={{ flex: 1 }}>
-        <Stack gap="md">
+      <ScrollArea style={{ flex: 1 }} px="sm">
+        <Stack gap="md" pt="sm" pb="sm">
           <ProjectSection
             groups={groups.projects}
             loading={props.projectsLoading}
@@ -104,7 +141,7 @@ export function Sidebar(props: SidebarProps) {
             actions={props.projectActions}
           />
           <Stack gap={2}>
-            <Text size="xs" c="dimmed" fw={600} tt="uppercase" px={4}>
+            <Text size="sm" c="dimmed" px={4} className={classes.heading}>
               Recent
             </Text>
             {props.threadsError && (
@@ -121,6 +158,7 @@ export function Sidebar(props: SidebarProps) {
           </Stack>
         </Stack>
       </ScrollArea>
+      <Box className={classes.foot}>{props.foot}</Box>
     </Stack>
   );
 }
