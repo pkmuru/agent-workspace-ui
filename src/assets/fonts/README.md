@@ -1,6 +1,6 @@
 # Fonts
 
-Declared in `src/brand/brand.css`; the font stacks are in `src/theme.ts`.
+Declared in `src/ui/brand.css`; the font stacks are in `src/ui/theme.ts`.
 
 **"Frutiger"** (all text):
 

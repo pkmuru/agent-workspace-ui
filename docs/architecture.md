@@ -1,0 +1,142 @@
+# Architecture
+
+How the code is organised and built. What the app does and how to run it: [README](../README.md).
+
+## Project structure
+
+Code is grouped by feature: each feature is one folder. The import rules below are checked by
+`src/test/architecture.test.ts`, which runs with `npm test`.
+
+```
+src/
+  main.tsx                   entry: config check, providers, render
+  app/                       the shell: App.tsx (layout, pages), useRoute.ts (URL), sidebar/
+  features/agents/           agent chooser, avatar, assistants hook
+  features/threads/          threads hook and the chat row (ThreadLink, threadRow)
+  features/chat/             a conversation: ChatView, transcript, composer, useAgentChat
+  features/tool-ui/          tool name -> UI: registry.tsx, plus email/, people/, knowledge/
+  features/projects/         project page, dialogs, hook, API calls and schema
+  features/catalog/          the tool catalog; parts spec/ (pure logic), editor/, test-panel/
+  features/skills/           the Skills page
+  features/event-inspector/  the event inspector
+  api/                       the HTTP client for our API (http.ts) and the TanStack Query client
+  auth/, config/             sign-in (MSAL) and settings
+  ui/                        theme, brand.css, BrandMark, CodePreview, toast
+  lib/                       agent-server/ (LangGraph client, event log, types), format, leaveGuard
+  assets/, test/             logos and fonts; test setup and the architecture test
+```
+
+1. Code used by one feature lives in that feature. Generic code (no feature's domain) used by two
+   or more goes in a common folder: widgets in `ui/`, functions and clients in `lib/`, the HTTP
+   client in `api/`. A feature's domain code stays in it even when others use it (`AgentAvatar`,
+   `useThreads`). Code that ties features together goes in `app/`.
+2. Imports go one way: `app/` → `features/` → common folders (`api`, `auth`, `config`, `ui`, `lib`,
+   `assets`, `test`). `main.tsx` imports only `app/` and the common folders.
+3. Features import each other only along `FEATURE_DEPS`: chat → agents, tool-ui;
+   threads → agents; projects → threads.
+4. A feature is one flat folder (no `hooks/`, `utils/` or `components/`). A big one is split by
+   part, never by kind (`tool-ui/email`, `catalog/editor`). Tool folders never import each other.
+5. Inside catalog: CatalogPage → `editor/` → `test-panel/` → `spec/`. Parts may use the catalog
+   root files except the pages (CatalogPage, CatalogList, StarterChooser); `spec/` imports nothing
+   else of catalog; `test-panel/` never imports `editor/`.
+6. File names say what they hold (`projectsApi.ts`, `catalogSchema.ts`), never `api.ts`,
+   `types.ts`, `ui.tsx` or `index.ts` (one exception: `config/index.ts`, imported as `@/config`).
+   No barrel files: import the file you mean. Tests and CSS modules sit next to their file.
+7. A relative import names a file in the same folder (`./x`); everything else uses `@/…`.
+8. Pages are lazy-loaded from `app/App.tsx`.
+
+**Add a feature:** create `src/features/<name>/`; add a `FEATURE_DEPS` line if it builds on
+another feature; add its page as a `lazy()` import in `app/App.tsx`, its route in
+`app/useRoute.ts` and its link in `app/sidebar/Sidebar.tsx`.
+
+**Add a tool renderer:** put the component (and its zod schema) in
+`src/features/tool-ui/<tool>/` and add one entry to `features/tool-ui/registry.tsx`.
+
+## How the client is built
+
+- `src/features/chat/useAgentChat.ts`: wraps `useStream` from `@langchain/langgraph-sdk/react`
+  (streaming, thread state, interrupts) and owns the answer/resume rules. It folds tool results into
+  their calls (`features/chat/transcript.ts`) and classifies interrupts
+  (`features/chat/interrupts.ts`). It uses the classic run endpoints (`/threads/{id}/runs/stream`),
+  which every Agent Server version has, including the one in the core team's screenshot.
+- `src/lib/agent-server/client.ts`: the LangGraph SDK `Client` with a per-request MSAL token
+  (`onRequest`) and a tap that copies run stream events into the inspector.
+- `src/api/http.ts`: the client for our own API (`apiFetch`, `ApiError`). Each feature keeps its
+  calls and zod schemas next to it (`features/projects/projectsApi.ts` and `projectSchema.ts`,
+  `features/tool-ui/people/peopleApi.ts` and `personSchema.ts`).
+- Server data outside the chat stream (assistants, threads, projects, people search) is loaded
+  with TanStack Query (`@tanstack/react-query`; client and retry rules in `api/queryClient.ts`).
+  The hooks wrap `useQuery`/`useMutation`, so components never see the cache keys. After a
+  change, invalidate the list instead of refetching by hand (`threads.refresh()`). Chat
+  streaming stays with `useStream`.
+- `src/features/agents/`: the chooser (`AgentPicker`) and the assistants hook;
+  `src/features/threads/`: the threads hook and the chat row (`ThreadLink`, `threadRow`).
+- `src/app/sidebar/` (the sidebar), `src/features/projects/` (project page, dialogs, `useProjects`)
+  and `src/features/skills/SkillsPage.tsx`. `useProjects` updates moves and deletes
+  at once and reloads from the server if it refuses. Chats in projects are fetched by id
+  (`/threads/search` with `ids`), since they can be older than the Recent page.
+- `src/features/catalog/`: the Tool catalog pages, loaded only when opened. They talk to our API
+  (`catalogApi.ts`) and to the MCP server (`mcpApi.ts`); the zod schemas are in
+  `spec/catalogSchema.ts`, the page URLs in `catalogRoute.ts` and the request preview (the MCP
+  server's template rules) in `spec/template.ts`.
+- `src/features/tool-ui/registry.tsx`: **tool name → UI**. To add a renderer for a tool, add an
+  entry with `renderResult`. For a tool that asks the user, add `input.render` (calls
+  `respond(result)`). To customise an approval, add `renderApproval`. What a tool shows the user is
+  rendered by `features/chat/ToolOutput.tsx`; its step in the "Reasoning and tool calls" group by
+  `features/chat/ActivityGroup.tsx`, whose details (`features/chat/ToolCallDetails.tsx`) hold the
+  raw call. Tools without an entry appear only in the group, named from the tool name (`search_drs`
+  → "Search Drs").
+- URL: `?agent=<assistant id>&thread=<thread id>`; `?project=<id>` is a project page and
+  `?agent=…&project=<id>` a new chat that is filed in that project once the server creates it;
+  `?catalog=…` is the tool catalog and `?skills` the Skills page (`app/useRoute.ts`).
+  Conversations live on the Agent Server (`/threads/search`, newest first); which chat is in which
+  project lives in our API.
+
+What the agents must do for this UI (interrupt payloads, approvals, tool result shapes) is the
+"Agent checklist" in `agent-workspace-agents`.
+
+## Rendering long answers and large tool results
+
+A streamed reply is thousands of events. Keep these rules when changing the chat UI, or long
+answers will freeze the page again (a 40 KB answer once took 6 minutes to render; it now keeps
+pace with the stream):
+
+- `useStream` is throttled (`STREAM_THROTTLE_MS`, 50 ms). The SDK's React hook does not
+  throttle by default, which means one full render per token.
+- Identity is the memo contract. `useAgentChat` returns actions that never change and reuses
+  unchanged transcript items, tool calls, turns (`groupTurns`) and interrupts (`TranscriptCache`),
+  so `TurnView`, `AssistantContent`, `ActivityGroup`, `ToolOutput` and `Composer` (all `memo`)
+  re-render only for what changed. Don't pass
+  inline callbacks or freshly built objects to them.
+- Tool results are parsed once per call, not per render.
+- Markdown is split into top-level blocks (`marked` lexer), each memoised, so while a reply
+  streams only its last block is parsed again. Remote images in model output are shown as links,
+  never loaded.
+- Raw text (tool call details, JSON fallback, inspector payloads) goes through `CodePreview`, which
+  shows the first lines and a "Show all (size)" button instead of putting megabytes in the page.
+- The event inspector subscribes only while open, renders the latest 500 rows, gets updates in
+  batches, keeps full payloads for only the last 20 state and tool-result events, and builds
+  "Copy" JSON on click.
+
+The transcript is not virtualised. Every message stays in the DOM, which is fine for normal
+conversation lengths and keeps browser find (Ctrl+F) working.
+
+## Tests
+
+```bash
+npm test          # architecture rules (src/test/architecture.test.ts),
+                  # transcript, interrupts, agent client, event log, projects API calls, sidebar grouping, route URLs,
+                  # catalog: schemas, API and MCP calls (both 422 shapes), schema <-> property list,
+                  # templates / request preview (the MCP server's own cases), live checks, test errors
+npm run build     # typecheck + production build (emits index.html and redirect.html)
+```
+
+## Versions (Nov 2026)
+
+React 19.3, Vite 8, TypeScript 7, Mantine 9.8, `@langchain/langgraph-sdk` 1.17, `marked` 18.1,
+`jmespath` 0.16 (the reference JMESPath for JavaScript; the catalog's Try select and select check),
+`@azure/msal-browser` 5.30 / `@azure/msal-react` 5.8.
+
+The newer `@langchain/react` hook uses the v2 streaming endpoints (`/threads/{id}/commands`,
+`/threads/{id}/stream/events`). Switch to it once the core team's server lists them under
+"Streaming" in its `/docs`; only `useAgentChat.ts` changes.

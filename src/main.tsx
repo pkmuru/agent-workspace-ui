@@ -1,16 +1,16 @@
 import "@mantine/core/styles.css";
-import "./brand/brand.css";
+import "@/ui/brand.css";
 import { Alert, Center, List, MantineProvider } from "@mantine/core";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { AgentClientProvider } from "./agent/AgentClientContext";
-import { queryClient } from "./api/queryClient";
-import { App } from "./App";
-import { AuthProvider } from "./auth/AuthProvider";
-import { createMsal } from "./auth/msal";
-import { configErrors } from "./config";
-import { theme } from "./theme";
+import { queryClient } from "@/api/queryClient";
+import { App } from "@/app/App";
+import { AuthProvider } from "@/auth/AuthProvider";
+import { createMsal } from "@/auth/msal";
+import { configErrors } from "@/config";
+import { AgentClientProvider } from "@/lib/agent-server/AgentClientContext";
+import { theme } from "@/ui/theme";
 
 const root = createRoot(document.getElementById("root")!);
 

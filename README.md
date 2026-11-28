@@ -32,6 +32,9 @@ browser ──(token for the agents)──▶ LangGraph Agent Server   chats, ru
 | `agent-workspace-agents` | reference Agent Server for local development (:2024) |
 | `staat-assist-mcp-poc` | the MCP server (`staat-mcp`) that serves the catalog's tools to agents; only the Tool catalog pages talk to it |
 
+How the code is organised and built: [docs/architecture.md](docs/architecture.md).
+Instructions for coding agents: [AGENTS.md](AGENTS.md).
+
 ## Run locally
 
 There is one auth path: the browser signs in with Microsoft Entra ID (MSAL) and every request
@@ -81,8 +84,8 @@ All settings are TypeScript files in `src/config/`:
 | `agents.config.ts` | Logo (optional), colour and starter prompts per graph id or assistant id. Names and descriptions come from the server. |
 
 Look and feel: the UBS colours (red accent, warm greys, near-black primary) are all in
-`src/theme.ts`; the fonts ("Frutiger" for text, "Noto Mono" for code) are declared in
-`src/brand/brand.css`.
+`src/ui/theme.ts`; the fonts ("Frutiger" for text, "Noto Mono" for code) are declared in
+`src/ui/brand.css`.
 Brand files live in `src/assets/` and are bundled by Vite. The font files in
 `src/assets/fonts/` are stand-ins until the licensed files are dropped in under the same
 names (see `src/assets/fonts/README.md`). The app logo (`logo.svg`) and the agent logo
@@ -140,63 +143,29 @@ The Agent Server must also allow `Accept` and `Last-Event-ID`, and must **expose
 (e.g. `X-Accel-Buffering: no` behind nginx). See `langgraph.json` → `http.cors` in
 `agent-workspace-agents` and `CORS_ORIGINS` in `agent-workspace-api`.
 
-## How the client is built
+## Using the app
 
-- `src/agent/useAgentChat.ts`: wraps `useStream` from `@langchain/langgraph-sdk/react`
-  (streaming, thread state, interrupts) and owns the answer/resume rules. It folds tool results
-  into their calls (`agent/transcript.ts`) and classifies interrupts (`agent/interrupts.ts`).
-  It uses the classic run endpoints (`/threads/{id}/runs/stream`), which every Agent Server version
-  has, including the one in the core team's screenshot.
-- `src/agent/client.ts`: the LangGraph SDK `Client` with a per-request MSAL token
-  (`onRequest`) and a tap that copies run stream events into the inspector.
-- `src/api/`: calls to our own API (`http.ts`, `people.ts`, `projects.ts`), validated with the
-  zod schemas in `src/schemas`.
-- Server data outside the chat stream (assistants, threads, projects, people search) is loaded
-  with TanStack Query (`@tanstack/react-query`; client and retry rules in `api/queryClient.ts`).
-  The hooks wrap `useQuery`/`useMutation`, so components never see the cache keys. After a
-  change, invalidate the list instead of refetching by hand (`threads.refresh()`). Chat
-  streaming stays with `useStream`.
-- `src/agents/`: the chooser (`AgentPicker`), assistants and threads hooks.
-- `src/sidebar/` and `src/projects/`: the Copilot-style sidebar, full height: the app name (with
-  a button that hides the sidebar on wider screens; a narrow rail brings it back), the main places
-  (**New chat**, **Tool catalog**, **Skills**), Projects with their newest five chats nested,
-  Recent (chats in no project), and at the foot the signed-in user (Sign out), the event
-  inspector and the light/dark switch. On phones a top bar with a menu button opens it as a
-  drawer. **Skills** (`src/skills/SkillsPage.tsx`, `?skills`) is a placeholder until the API
-  has skills. Also here: each chat's "⋯" menu (**Move to
-  project ▸**, **Remove from project**, delete), the project page, and the create / rename /
-  delete dialogs. `useProjects` updates moves and deletes at once and reloads from the server
-  if it refuses. Chats in projects are fetched by id (`/threads/search` with `ids`), since they
-  can be older than the Recent page.
-- `src/tools/registry.tsx`: **tool name → UI**. To add a renderer for a tool, add an entry
-  with `renderResult`. For a tool that asks the user, add `input.render` (calls `respond(result)`).
-  To customise an approval, add `renderApproval`. What a tool shows the user is rendered by
-  `chat/ToolOutput.tsx`; its step in the "Reasoning and tool calls" group by
-  `chat/ActivityGroup.tsx`, whose details (`chat/ToolCallDetails.tsx`) hold the raw call. Tools
-  without an entry appear only in the group, named from the tool name (`search_drs` → "Search Drs").
-- URL: `?agent=<assistant id>&thread=<thread id>`; `?project=<id>` is a project page and
-  `?agent=…&project=<id>` a new chat that is filed in that project once the server creates it;
-  `?catalog=…` is the tool catalog and `?skills` the Skills page (`useRoute.ts`).
-  Conversations live on the Agent Server (`/threads/search`, newest first); the sidebar shows
-  each thread's agent and flags threads waiting for the user. Which chat is in which project
-  lives in our API.
+- **Sidebar** (Copilot-style, full height): the app name, with a button that hides the sidebar on
+  wider screens (a narrow rail brings it back); the main places (**New chat**, **Tool catalog**,
+  **Skills**); Projects with their newest five chats nested; Recent (chats in no project); and at
+  the foot the signed-in user (Sign out), the event inspector and the light/dark switch. Each chat
+  shows its agent and is flagged when it waits for the user. On phones a top bar with a menu
+  button opens the sidebar as a drawer.
+- **Projects**: each chat's "⋯" menu (**Move to project ▸**, **Remove from project**, delete), the
+  project page, and the create / rename / delete dialogs.
+- **Skills** (`?skills`) is a placeholder until the API has skills.
 - While the agent waits for the user (picker or approval), the composer is locked: the pending
   interrupt has to be answered (or cancelled) before the next message.
-
-What the agents must do for this UI (interrupt payloads, approvals, tool result shapes) is the
-"Agent checklist" in `agent-workspace-agents`.
 
 ## Tool catalog
 
 Developers who define tools for the agents use the **Tool catalog** entry at the top of the
 sidebar. It appears once `GET /api/catalog/access` answers; for users who may not edit, every page
-is readable and testable, and the edit controls are disabled with the API's reason. The pages
-(`src/catalog/`, loaded only when opened) talk to our API (`src/api/catalog.ts`) and to the MCP
-server (`src/api/mcp.ts`), with the zod schemas in `src/schemas/catalog.ts`.
+is readable and testable, and the edit controls are disabled with the API's reason.
 
 Every page has its own URL (`?catalog=tools|backends`, then `&name=`, `&tab=changes|history`,
-`&section=`, `&panel=test`, `&new=<starter>`; see `catalog/catalogRoute.ts`), so a link can be
-shared and a reload keeps the place.
+`&section=`, `&panel=test`, `&new=<starter>`), so a link can be shared and a reload keeps the
+place.
 
 - **Header strip**: "MCP server: serving catalog <version>, N tools", whether that is current
   (compared with `GET /api/catalog/published`), and which published tools it does not get and why
@@ -218,7 +187,7 @@ shared and a reload keeps the place.
   `localStorage`, else defaults and examples; a pre-filled value follows the schema while you have
   not changed it, each argument's `examples` are offered as chips, and "Reset to examples" brings
   the schema's values back), draft (with unsaved edits) or published, the exact
-  **request preview** (`catalog/template.ts`, the MCP server's template rules), Run
+  **request preview** (the MCP server's template rules), Run
   (Ctrl/Cmd+Enter), the result or the error with what to do next, the trace (request, status,
   response or SSE events, request id), "Copy as curl" (secrets stay redacted) and **Try select**
   (JMESPath on the received response, in the browser, with "Use this").
@@ -229,48 +198,3 @@ shared and a reload keeps the place.
   **Changes** diffs the draft against what is published; **History** lists revisions, diffs one
   against the draft and restores it into the draft. After a publish the editor watches the MCP
   server's `/health` until it serves the new version: "Live on the MCP server".
-
-### Rendering long answers and large tool results
-
-A streamed reply is thousands of events. Keep these rules when changing the chat UI, or long
-answers will freeze the page again (a 40 KB answer once took 6 minutes to render; it now keeps
-pace with the stream):
-
-- `useStream` is throttled (`STREAM_THROTTLE_MS`, 50 ms). The SDK's React hook does not
-  throttle by default, which means one full render per token.
-- Identity is the memo contract. `useAgentChat` returns actions that never change and reuses
-  unchanged transcript items, tool calls, turns (`groupTurns`) and interrupts (`TranscriptCache`),
-  so `TurnView`, `AssistantContent`, `ActivityGroup`, `ToolOutput` and `Composer` (all `memo`)
-  re-render only for what changed. Don't pass
-  inline callbacks or freshly built objects to them.
-- Tool results are parsed once per call, not per render.
-- Markdown is split into top-level blocks (`marked` lexer), each memoised, so while a reply
-  streams only its last block is parsed again. Remote images in model output are shown as links,
-  never loaded.
-- Raw text (tool call details, JSON fallback, inspector payloads) goes through `CodePreview`, which
-  shows the first lines and a "Show all (size)" button instead of putting megabytes in the page.
-- The event inspector subscribes only while open, renders the latest 500 rows, gets updates in
-  batches, keeps full payloads for only the last 20 state and tool-result events, and builds
-  "Copy" JSON on click.
-
-The transcript is not virtualised. Every message stays in the DOM, which is fine for normal
-conversation lengths and keeps browser find (Ctrl+F) working.
-
-## Tests
-
-```bash
-npm test          # transcript, interrupts, agent client, event log, projects API calls, sidebar grouping, route URLs,
-                  # catalog: schemas, API and MCP calls (both 422 shapes), schema <-> property list,
-                  # templates / request preview (the MCP server's own cases), live checks, test errors
-npm run build     # typecheck + production build (emits index.html and redirect.html)
-```
-
-## Versions (Nov 2026)
-
-React 19.3, Vite 8, TypeScript 7, Mantine 9.8, `@langchain/langgraph-sdk` 1.17, `marked` 18.1,
-`jmespath` 0.16 (the reference JMESPath for JavaScript; the catalog's Try select and select check),
-`@azure/msal-browser` 5.30 / `@azure/msal-react` 5.8.
-
-The newer `@langchain/react` hook uses the v2 streaming endpoints (`/threads/{id}/commands`,
-`/threads/{id}/stream/events`). Switch to it once the core team's server lists them under
-"Streaming" in its `/docs`; only `useAgentChat.ts` changes.
