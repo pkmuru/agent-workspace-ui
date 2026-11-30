@@ -37,12 +37,17 @@ export function useWho() {
   };
 }
 
+/** The tooltip of a change: the exact time, the display name and the Entra object id. */
+export function whoWhenDetail(by: string | null, name: string | null | undefined, at: string) {
+  return `${fullTime(at)}${by ? ` · ${name?.trim() ? `${name.trim()}, ` : ""}object id ${by}` : ""}`;
+}
+
 export function WhoWhen({ by, name, at, verb }: { by: string | null; name?: string | null; at: string | null; verb?: string }) {
   const who = useWho();
   if (!at) return null;
   const person = who(by, name);
   return (
-    <Tooltip label={`${fullTime(at)}${by ? ` · ${name?.trim() ? `${name.trim()}, ` : ""}object id ${by}` : ""}`} withArrow openDelay={300}>
+    <Tooltip label={whoWhenDetail(by, name, at)} withArrow openDelay={300}>
       <Text span size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
         {verb ? `${verb} ` : ""}
         {relativeTime(at)}

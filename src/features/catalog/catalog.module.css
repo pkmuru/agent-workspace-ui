@@ -214,20 +214,32 @@
   color: var(--mantine-color-red-7);
 }
 
-/* History */
+/* History: a split panel, the revisions beside the chosen one. Each side scrolls on its own, as
+   the editor's form and inspector do. Below ~800px they stack and the page scrolls. */
 .history {
-  display: flex;
-  gap: var(--mantine-spacing-md);
-  align-items: flex-start;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
 }
 
 .historyList {
-  width: 220px;
-  flex-shrink: 0;
+  overflow: auto;
+  min-height: 0;
+  padding: 16px 10px 48px;
+  border-right: 1px solid var(--mantine-color-default-border);
+  background: var(--app-canvas);
+}
+
+.historyDetail {
+  overflow: auto;
+  min-height: 0;
+  padding: 16px 20px 48px;
 }
 
 .revision {
   display: block;
+  width: 100%;
   padding: 6px 10px;
   border-radius: var(--mantine-radius-sm);
   border: 1px solid transparent;
@@ -238,16 +250,28 @@
 }
 
 .revision[data-active] {
-  border-color: var(--mantine-color-default-border);
+  border-color: var(--mantine-primary-color-filled);
   background: var(--mantine-color-body);
+}
+
+.revision:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
 }
 
 @media (max-width: 800px) {
   .history {
-    flex-direction: column;
+    display: block;
+    overflow: auto;
   }
   .historyList {
-    width: 100%;
+    max-height: 240px;
+    padding-bottom: 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--mantine-color-default-border);
+  }
+  .historyDetail {
+    overflow: visible;
   }
 }
 

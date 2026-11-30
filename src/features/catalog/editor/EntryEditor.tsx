@@ -73,19 +73,23 @@ export function EntryEditor({ route, go, canEdit }: { route: CatalogRoute; go: G
   if (route.name) {
     if (entry.error) {
       const missing = entry.error instanceof ApiError && entry.error.status === 404;
+      const showHistory = missing && route.tab === "history";
       return (
-        <Box p="lg">
-          <Alert color={missing ? "orange" : "red"} variant="light" icon={<IconAlertCircle size={18} />} maw={560}
-            title={missing ? `There is no ${LABEL[kind]} ${route.name}` : `Couldn't load ${route.name}`}>
-            <Stack gap="xs" align="flex-start">
-              <Text size="sm">{missing ? "It may have been deleted. Its published revisions are kept: restore one to bring it back." : entry.error.message}</Text>
-              <Group gap="xs">
-                <Button size="xs" variant="light" onClick={backToList}>Back to the list</Button>
-                {missing && <Button size="xs" variant="subtle" onClick={() => go({ ...route, tab: "history" })}>Show its history</Button>}
-              </Group>
-              {missing && route.tab === "history" && <DeletedHistory route={route} go={go} canEdit={canEdit} />}
-            </Stack>
-          </Alert>
+        <Box className={classes.page}>
+          <Box p="lg" className={showHistory ? classes.pageHeader : undefined}>
+            <Alert color={missing ? "orange" : "red"} variant="light" icon={<IconAlertCircle size={18} />} maw={560}
+              title={missing ? `There is no ${LABEL[kind]} ${route.name}` : `Couldn't load ${route.name}`}>
+              <Stack gap="xs" align="flex-start">
+                <Text size="sm">{missing ? "It may have been deleted. Its published revisions are kept: restore one to bring it back." : entry.error.message}</Text>
+                <Group gap="xs">
+                  <Button size="xs" variant="light" onClick={backToList}>Back to the list</Button>
+                  {missing && !showHistory && <Button size="xs" variant="subtle" onClick={() => go({ ...route, tab: "history" })}>Show its history</Button>}
+                </Group>
+              </Stack>
+            </Alert>
+          </Box>
+          {/* Below the alert, as wide as the page: the same split panel as the History tab. */}
+          {showHistory && <DeletedHistory route={route} go={go} canEdit={canEdit} />}
         </Box>
       );
     }
@@ -121,19 +125,17 @@ export function EntryEditor({ route, go, canEdit }: { route: CatalogRoute; go: G
 function DeletedHistory({ route, go, canEdit }: { route: CatalogRoute; go: Go; canEdit: boolean }) {
   const actions = useCatalogActions(route.kind);
   return (
-    <Box w="100%" mt="sm">
-      <HistoryView kind={route.kind} name={route.name} draft={{}} published={null} revision={route.revision} canEdit={canEdit}
-        onSelect={(version) => go({ ...route, revision: version }, "replace")}
-        onRestore={async (revision) => {
-          try {
-            await actions.restore({ name: route.name!, version: revision.version });
-            toast.success("Restored into the draft", `Version ${revision.version} is the draft again; publish it to serve it.`);
-            go({ ...route, tab: "edit", revision: null });
-          } catch (error) {
-            toast.error("Couldn't restore", error instanceof Error ? error.message : String(error));
-          }
-        }} />
-    </Box>
+    <HistoryView kind={route.kind} name={route.name} draft={{}} published={null} revision={route.revision} canEdit={canEdit}
+      onSelect={(version) => go({ ...route, revision: version }, "replace")}
+      onRestore={async (revision) => {
+        try {
+          await actions.restore({ name: route.name!, version: revision.version });
+          toast.success("Restored into the draft", `Version ${revision.version} is the draft again; publish it to serve it.`);
+          go({ ...route, tab: "edit", revision: null });
+        } catch (error) {
+          toast.error("Couldn't restore", error instanceof Error ? error.message : String(error));
+        }
+      }} />
   );
 }
 
@@ -516,16 +518,14 @@ function EditorBody({ route, go, canEdit, entry, initial, takenNames, onSavedNew
             )}
           </Stack>
         </Box>
-      ) : (
+      ) : route.tab === "changes" ? (
         <Box className={classes.scroll} p="lg">
-          {route.tab === "changes" ? (
-            <ChangesView draft={spec} published={published} dirty={dirty} kindLabel={LABEL[kind]} />
-          ) : (
-            <HistoryView kind={kind} name={savedName} draft={spec} published={published} revision={route.revision} canEdit={canEdit}
-              onSelect={(version) => go({ ...route, revision: version }, "replace")}
-              onRestore={(revision) => setConfirm({ kind: "restore", revision })} />
-          )}
+          <ChangesView draft={spec} published={published} dirty={dirty} kindLabel={LABEL[kind]} />
         </Box>
+      ) : (
+        <HistoryView kind={kind} name={savedName} draft={spec} published={published} revision={route.revision} canEdit={canEdit}
+          onSelect={(version) => go({ ...route, revision: version }, "replace")}
+          onRestore={(revision) => setConfirm({ kind: "restore", revision })} />
       )}
 
       <Modal opened={confirm?.kind === "delete"} onClose={() => setConfirm(null)} title={`Delete ${savedName}?`}>
