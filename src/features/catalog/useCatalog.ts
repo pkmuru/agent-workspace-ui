@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { config } from "@/config";
-import type { CatalogEntry, CatalogKind, PublishedCatalog } from "@/features/catalog/spec/catalogSchema";
+import type { CatalogEntry, CatalogKind, OpenApiOperations, PublishedCatalog } from "@/features/catalog/spec/catalogSchema";
 import * as api from "./catalogApi";
 import { getMcpHealth } from "./mcpApi";
 
@@ -133,10 +133,11 @@ export function useCatalogActions(kind: CatalogKind) {
   };
 }
 
-/** A spec the API has read. `id` stands for it in the cache, since the text can be megabytes. */
+/** A spec the API has read: its text and its endpoints. `id` stands for it in the cache, since the text can be megabytes. */
 export interface OpenApiSource {
   id: string;
   spec: string;
+  doc: OpenApiOperations;
 }
 
 /** Reads the endpoints of an OpenAPI spec (the API parses it; nothing is stored). */
@@ -146,14 +147,15 @@ export function useReadOpenApi() {
 }
 
 /**
- * One endpoint of a read spec as a tool spec. `backend` only fills `tool.backend` and is not part
- * of the key: the page sets the backend itself, so changing it does not ask the API again.
+ * One endpoint of a read spec as a tool spec. The API needs a backend name, so it gets the spec's
+ * suggested one; the page puts the name from its Backend field in its place.
  */
-export function useOpenApiTool(source: OpenApiSource | null, operation: string | null, backend: string) {
+export function useOpenApiTool(source: OpenApiSource | null, operation: string | null) {
   const { getApiToken } = useAuth();
   return useQuery({
     queryKey: KEY.openApiTool(source?.id ?? "", operation ?? ""),
-    queryFn: ({ signal }) => api.convertOpenApiOperation(source!.spec, operation!, backend, getApiToken, signal),
+    queryFn: ({ signal }) =>
+      api.convertOpenApiOperation(source!.spec, operation!, source!.doc.suggestedBackend, getApiToken, signal),
     enabled: !!source && !!operation,
     staleTime: Infinity,
     gcTime: 10 * 60_000,

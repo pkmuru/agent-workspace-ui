@@ -1,7 +1,6 @@
 import { Alert, Anchor, Autocomplete, Badge, Box, Button, Code, FileButton, Group, ScrollArea, Skeleton, Stack, Text, TextInput, Textarea, Title, UnstyledButton } from "@mantine/core";
 import { IconAlertTriangle, IconArrowLeft, IconCircleCheck, IconSearch, IconUpload } from "@tabler/icons-react";
 import { memo, useMemo, useState } from "react";
-import { ApiError } from "@/api/http";
 import { CATALOG_NAME, type CatalogEntry, type OpenApiOperation, type OpenApiOperations, type OpenApiTool, TOOL_NAME_MAX } from "@/features/catalog/spec/catalogSchema";
 import { toolChecks } from "@/features/catalog/spec/checks";
 import { CodePreview } from "@/ui/CodePreview";
@@ -25,10 +24,6 @@ const NAME_RULE = "lowercase letters, digits and _, starting with a letter";
 const validName = (name: string) => CATALOG_NAME.test(name) && name.length <= 64;
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-interface ReadSpec extends OpenApiSource {
-  doc: OpenApiOperations;
-}
-
 export function OpenApiImport({ backend: initialBackend, go, canEdit }: { backend: string | null; go: Go; canEdit: boolean }) {
   const reader = useReadOpenApi();
   const tools = useCatalogList("tools");
@@ -37,7 +32,7 @@ export function OpenApiImport({ backend: initialBackend, go, canEdit }: { backen
 
   const [text, setText] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
-  const [read, setRead] = useState<ReadSpec | null>(null);
+  const [read, setRead] = useState<OpenApiSource | null>(null);
   const [changingSpec, setChangingSpec] = useState(false);
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [backendInput, setBackendInput] = useState<string | null>(null);
@@ -45,12 +40,9 @@ export function OpenApiImport({ backend: initialBackend, go, canEdit }: { backen
 
   const firstPublished = backends.data?.find((b) => b.published)?.name;
   const backend = backendInput ?? initialBackend ?? firstPublished ?? read?.doc.suggestedBackend ?? "";
-  // Any valid name fills tool.backend; the Backend field replaces it without asking the API again.
-  const backendToConvert = validName(backend) ? backend : (read?.doc.suggestedBackend ?? "");
-  const converted = useOpenApiTool(read, chosenId, backendToConvert);
+  const converted = useOpenApiTool(read, chosenId);
 
   const taken = useMemo(() => (tools.data ? new Set(tools.data.map((e) => e.name)) : null), [tools.data]);
-  const backendNames = useMemo(() => (backends.data ?? []).map((b) => b.name), [backends.data]);
   const chosen = read?.doc.operations.find((o) => o.id === chosenId) ?? null;
 
   const readEndpoints = async () => {
@@ -61,9 +53,7 @@ export function OpenApiImport({ backend: initialBackend, go, canEdit }: { backen
       setChangingSpec(false);
       setChosenId(null);
     } catch (error) {
-      setInputError(error instanceof ApiError && error.status === 404
-        ? "This API has no OpenAPI import yet (POST /api/catalog/openapi/operations): agent-workspace-api needs it first."
-        : errorText(error));
+      setInputError(errorText(error));
     }
   };
 
@@ -98,7 +88,7 @@ export function OpenApiImport({ backend: initialBackend, go, canEdit }: { backen
             placeholder={"openapi: 3.1.0\ninfo:\n  title: Orders API\n…"} styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)", fontSize: 12 } }} />
           <Group gap="xs">
             <Button onClick={readEndpoints} loading={reader.isPending} disabled={!canEdit || !text.trim()}>Read endpoints</Button>
-            <FileButton onChange={upload} accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml" disabled={!canEdit}>
+            <FileButton onChange={upload} accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml">
               {(props) => <Button {...props} variant="default" leftSection={<IconUpload size={16} />} disabled={!canEdit}>Upload file</Button>}
             </FileButton>
             {read && <Button variant="subtle" color="gray" onClick={() => setChangingSpec(false)}>Cancel</Button>}
@@ -129,7 +119,7 @@ export function OpenApiImport({ backend: initialBackend, go, canEdit }: { backen
               <Stack gap="sm"><Skeleton h={28} /><Skeleton h={120} /><Skeleton h={240} /></Stack>
             ) : (
               <ChosenEndpoint key={`${read.id} ${chosen.id}`} operation={chosen} result={converted.data} backend={backend} onBackend={setBackendInput}
-                backendNames={backendNames} backends={backends.data} taken={taken} created={created} canEdit={canEdit}
+                backends={backends.data} taken={taken} created={created} canEdit={canEdit}
                 onCreated={(name) => setCreated((list) => [...list, name])} onOpen={open} />
             )}
           </Box>
@@ -233,12 +223,11 @@ const EndpointRow = memo(function EndpointRow({ operation, active, inCatalog, on
 });
 
 /** The chosen endpoint as a tool: its name, its backend, what to check, the spec, and Create draft. */
-function ChosenEndpoint({ operation, result, backend, onBackend, backendNames, backends, taken, created, canEdit, onCreated, onOpen }: {
+function ChosenEndpoint({ operation, result, backend, onBackend, backends, taken, created, canEdit, onCreated, onOpen }: {
   operation: OpenApiOperation;
   result: OpenApiTool;
   backend: string;
   onBackend: (name: string) => void;
-  backendNames: string[];
   backends: readonly CatalogEntry[] | undefined;
   /** null until the tools list is loaded: a draft is not created before it is known to be free. */
   taken: ReadonlySet<string> | null;
@@ -297,7 +286,7 @@ function ChosenEndpoint({ operation, result, backend, onBackend, backendNames, b
       {toolNameError && <Text size="sm" c="red">{toolNameError}</Text>}
 
       <Autocomplete label="Backend" description="Any name: it doesn't have to exist yet. The editor's checks remind you to create or choose it before publishing."
-        data={backendNames} value={backend} onChange={onBackend} error={backendError} disabled={!canEdit} />
+        data={backends?.map((b) => b.name) ?? []} value={backend} onChange={onBackend} error={backendError} disabled={!canEdit} />
 
       {(result.warnings.length > 0 || checks.length > 0) && (
         <Box>
