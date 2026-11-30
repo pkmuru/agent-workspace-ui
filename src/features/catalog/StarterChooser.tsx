@@ -1,5 +1,5 @@
 import { Alert, Box, Button, Code, Group, Select, SimpleGrid, Stack, Text, Title, UnstyledButton } from "@mantine/core";
-import { IconArrowLeft, IconCopy } from "@tabler/icons-react";
+import { IconArrowLeft, IconCopy, IconFileImport } from "@tabler/icons-react";
 import { useState } from "react";
 import type { CatalogKind } from "@/features/catalog/spec/catalogSchema";
 import { BACKEND_STARTERS, type Starter, TOOL_STARTERS } from "@/features/catalog/spec/starters";
@@ -60,6 +60,16 @@ export function StarterChooser({ kind, go, canEdit }: { kind: CatalogKind; go: G
             </Stack>
           </UnstyledButton>
         ))}
+        {kind === "tools" && (
+          <UnstyledButton className={classes.starter} disabled={!canEdit}
+            onClick={() => go({ ...emptyCatalogRoute("tools"), newFrom: "openapi", from: chosenBackend })}>
+            <Stack gap={6}>
+              <Group gap={6}><IconFileImport size={16} /><Text fw={700}>Import from OpenAPI</Text></Group>
+              <Text size="sm" c="dimmed">Choose one endpoint of an OpenAPI spec; it becomes a tool draft. The backend can be set later.</Text>
+              <Code fz="xs" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>openapi.yaml → GET /orders/{"{id}"}</Code>
+            </Stack>
+          </UnstyledButton>
+        )}
         <Box className={classes.starter}>
           <Stack gap={6}>
             <Group gap={6}><IconCopy size={16} /><Text fw={700}>Copy of an existing {label}</Text></Group>

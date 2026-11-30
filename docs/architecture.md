@@ -37,8 +37,8 @@ src/
 4. A feature is one flat folder (no `hooks/`, `utils/` or `components/`). A big one is split by
    part, never by kind (`tool-ui/email`, `catalog/editor`). Tool folders never import each other.
 5. Inside catalog: CatalogPage → `editor/` → `test-panel/` → `spec/`. Parts may use the catalog
-   root files except the pages (CatalogPage, CatalogList, StarterChooser); `spec/` imports nothing
-   else of catalog; `test-panel/` never imports `editor/`.
+   root files except the pages (CatalogPage, CatalogList, StarterChooser, OpenApiImport); `spec/`
+   imports nothing else of catalog; `test-panel/` never imports `editor/`.
 6. File names say what they hold (`projectsApi.ts`, `catalogSchema.ts`), never `api.ts`,
    `types.ts`, `ui.tsx` or `index.ts` (one exception: `config/index.ts`, imported as `@/config`).
    No barrel files: import the file you mean. Tests and CSS modules sit next to their file.
@@ -78,7 +78,9 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
 - `src/features/catalog/`: the Tool catalog pages, loaded only when opened. They talk to our API
   (`catalogApi.ts`) and to the MCP server (`mcpApi.ts`); the zod schemas are in
   `spec/catalogSchema.ts`, the page URLs in `catalogRoute.ts` and the request preview (the MCP
-  server's template rules) in `spec/template.ts`.
+  server's template rules) in `spec/template.ts`. The OpenAPI import (`OpenApiImport.tsx`) lists a
+  spec's endpoints and turns one into a tool draft: our API reads and converts the spec
+  (`/api/catalog/openapi/operations`, `/api/catalog/openapi/tool`), and the draft is saved as usual.
 - `src/features/tool-ui/registry.tsx`: **tool name → UI**. To add a renderer for a tool, add an
   entry with `renderResult`. For a tool that asks the user, add `input.render` (calls
   `respond(result)`). To customise an approval, add `renderApproval`. What a tool shows the user is

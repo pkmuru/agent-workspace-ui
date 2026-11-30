@@ -101,6 +101,47 @@
   border-color: var(--mantine-primary-color-filled);
 }
 
+/* OpenAPI import: the endpoint list beside the chosen endpoint; stacked on narrow screens. */
+.importGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--mantine-spacing-xl);
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .importGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.endpoint {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--mantine-radius-sm);
+  border: 1px solid transparent;
+}
+
+.endpoint:hover:not(:disabled) {
+  background: var(--mantine-color-default-hover);
+}
+
+.endpoint[data-active] {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-color-default-hover);
+}
+
+.endpoint:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.endpoint:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
 /* Diff */
 .diff {
   font-family: var(--mantine-font-family-monospace);

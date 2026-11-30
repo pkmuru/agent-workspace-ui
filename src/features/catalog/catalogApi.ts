@@ -9,6 +9,10 @@ import {
   type CatalogKind,
   type CatalogRevision,
   CatalogRevisionListSchema,
+  type OpenApiOperations,
+  OpenApiOperationsSchema,
+  type OpenApiTool,
+  OpenApiToolSchema,
   type PublishedCatalog,
   PublishedCatalogSchema,
   type ToolSpec,
@@ -71,6 +75,24 @@ export async function restoreRevision(kind: CatalogKind, name: string, version: 
 /** What the MCP server gets (admins only): its `version` is what /health reports once it is live. */
 export async function getPublished(getToken: GetToken, signal?: AbortSignal): Promise<PublishedCatalog> {
   return PublishedCatalogSchema.parse(await apiFetch<unknown>("/api/catalog/published", getToken, { signal }));
+}
+
+/**
+ * The endpoints of an OpenAPI 3 spec (JSON or YAML text). The API reads it and stores nothing.
+ * 422 rejects with the API's reason (not JSON/YAML, Swagger 2.0, too large, …).
+ */
+export async function listOpenApiOperations(spec: string, getToken: GetToken, signal?: AbortSignal): Promise<OpenApiOperations> {
+  const init = { ...send("POST", { spec }), signal };
+  return OpenApiOperationsSchema.parse(await apiFetch<unknown>("/api/catalog/openapi/operations", getToken, init));
+}
+
+/**
+ * One endpoint (`operation`: its id, "GET /orders/{id}") as a tool spec that names `backend`.
+ * The backend need not exist yet: a draft only names it; publishing checks it. Nothing is saved.
+ */
+export async function convertOpenApiOperation(spec: string, operation: string, backend: string, getToken: GetToken, signal?: AbortSignal): Promise<OpenApiTool> {
+  const init = { ...send("POST", { spec, operation, backend }), signal };
+  return OpenApiToolSchema.parse(await apiFetch<unknown>("/api/catalog/openapi/tool", getToken, init));
 }
 
 export interface CatalogAccessResult extends CatalogAccess {

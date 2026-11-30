@@ -126,6 +126,42 @@ export const CatalogAccessSchema = z
   .transform((value) => ({ canEdit: value.canEdit ?? value.can_edit ?? false, reason: value.reason ?? null }));
 export type CatalogAccess = z.infer<typeof CatalogAccessSchema>;
 
+// ---- OpenAPI import (our API reads the spec and converts one endpoint; nothing is stored) ----
+
+/** One endpoint of the spec. `unsupported` says why it cannot become a tool (e.g. a multipart body). */
+export const OpenApiOperationSchema = z.object({
+  /** "GET /orders/{id}": what POST /api/catalog/openapi/tool takes as `operation`. */
+  id: z.string(),
+  method: z.string(),
+  path: z.string(),
+  operationId: z.string().nullable().default(null),
+  summary: z.string().nullable().default(null),
+  tags: z.array(z.string()).default([]),
+  deprecated: z.boolean().default(false),
+  /** `<group>_<name>` the tool would get. */
+  toolName: z.string(),
+  unsupported: z.string().nullable().default(null),
+});
+export type OpenApiOperation = z.infer<typeof OpenApiOperationSchema>;
+
+/** POST /api/catalog/openapi/operations. `server` and `security` are hints for the backend. */
+export const OpenApiOperationsSchema = z.object({
+  title: z.string(),
+  version: z.string(),
+  server: z.string().nullable().default(null),
+  security: z.array(z.string()).default([]),
+  suggestedBackend: z.string(),
+  operations: z.array(OpenApiOperationSchema),
+});
+export type OpenApiOperations = z.infer<typeof OpenApiOperationsSchema>;
+
+/** POST /api/catalog/openapi/tool: one endpoint as a tool spec, ready to save as a draft. */
+export const OpenApiToolSchema = z.object({
+  tool: ToolSpecSchema,
+  warnings: z.array(z.string()).default([]),
+});
+export type OpenApiTool = z.infer<typeof OpenApiToolSchema>;
+
 // ---- MCP server ----------------------------------------------------------------------------
 
 /** GET {mcpServerUrl}/health. `catalog` is there only when the server has catalog.enabled. */

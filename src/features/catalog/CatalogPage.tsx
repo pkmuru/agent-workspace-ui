@@ -8,6 +8,7 @@ import { relativeTime } from "@/lib/format";
 import { CatalogList } from "./CatalogList";
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
 import { McpUnreachableError } from "./mcpApi";
+import { OpenApiImport } from "./OpenApiImport";
 import { StarterChooser } from "./StarterChooser";
 import { useCatalogList, useMcpHealth, usePublishedCatalog } from "./useCatalog";
 import classes from "./catalog.module.css";
@@ -94,6 +95,7 @@ export function CatalogPage({ route, go, canEdit }: { route: CatalogRoute; go: G
 
   let body;
   if (route.newFrom === "1") body = <Box className={classes.scroll}><StarterChooser kind={route.kind} go={go} canEdit={canEdit} /></Box>;
+  else if (route.newFrom === "openapi") body = <Box className={classes.scroll}><OpenApiImport backend={route.from} go={go} canEdit={canEdit} /></Box>;
   else if (route.name || route.newFrom) body = <EntryEditor route={route} go={go} canEdit={canEdit} />;
   else body = <Box className={classes.scroll}><CatalogList route={route} go={go} canEdit={canEdit} /></Box>;
 

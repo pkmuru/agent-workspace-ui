@@ -177,6 +177,10 @@ place.
   the three steps (add a backend, add a tool, test and publish) with the first button.
 - **New**: always from a complete example (REST GET by id, REST POST with a JSON body, SSE text
   stream, or a copy of an existing tool; for backends one starter per sign-in mode).
+- **Import from OpenAPI** (New tool): paste or upload an OpenAPI 3 spec (JSON or YAML). The page
+  lists all its endpoints by tag, with a search; choosing one shows the tool it becomes (our API
+  reads and converts the spec, and stores nothing). Create draft saves that one tool. Its backend
+  can be any name and set later in the editor; the spec's server and sign-in are shown as hints.
 - **Tool editor**: sections Basics, Arguments (property list or raw JSON Schema; keywords the list
   does not show are kept), Call (method, path, mode, SSE options, query/body/headers templates;
   argument chips insert `${args.x}` or `{x}` at the cursor), Response (select, error rules) and

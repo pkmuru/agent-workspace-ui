@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/http";
 import { TOOL_STARTERS } from "@/features/catalog/spec/starters";
 import {
+  convertOpenApiOperation,
   deleteEntry,
   getCatalogAccess,
   getEntry,
   getPublished,
   listEntries,
+  listOpenApiOperations,
   listRevisions,
   publishEntry,
   restoreRevision,
@@ -136,6 +138,49 @@ describe("catalog API client", () => {
   it("rejects an answer that does not fit the schema", async () => {
     stubFetch(json({ items: [{ ...entry, state: "unknown" }] }));
     await expect(listEntries("tools", token)).rejects.toThrow();
+  });
+});
+
+describe("OpenAPI import", () => {
+  const operations = {
+    title: "Orders API",
+    version: "1.2.0",
+    server: "https://orders.example.com/api/v1",
+    security: ["oauth2: use sign-in obo, scope api://…/access_as_user"],
+    suggestedBackend: "orders_api",
+    operations: [
+      { id: "GET /orders/{id}", method: "GET", path: "/orders/{id}", operationId: "getOrder", summary: "Get an order", tags: ["orders"], deprecated: false, toolName: "orders_get_order", unsupported: null },
+      { id: "POST /files", method: "POST", path: "/files", toolName: "api_post_files", unsupported: "the MCP server sends JSON bodies only" },
+    ],
+  };
+
+  it("posts the spec text and reads the endpoints (missing optional fields filled)", async () => {
+    const { call } = stubFetch(json(operations));
+    const doc = await listOpenApiOperations("openapi: 3.1.0", token);
+    expect(call(0)).toMatchObject({ method: "POST", body: { spec: "openapi: 3.1.0" } });
+    expect(call(0).url).toMatch(/\/api\/catalog\/openapi\/operations$/);
+    expect(doc.operations[0]).toMatchObject({ id: "GET /orders/{id}", toolName: "orders_get_order", unsupported: null });
+    expect(doc.operations[1]).toMatchObject({ operationId: null, summary: null, tags: [], deprecated: false, unsupported: "the MCP server sends JSON bodies only" });
+  });
+
+  it("converts one endpoint for a backend that need not exist yet", async () => {
+    const tool = { ...spec, backend: "orders_api" };
+    const { call } = stubFetch(json({ tool, warnings: ["check the SSE decoder"] }));
+    const result = await convertOpenApiOperation("{}", "GET /orders/{id}", "orders_api", token);
+    expect(call(0)).toMatchObject({ method: "POST", body: { spec: "{}", operation: "GET /orders/{id}", backend: "orders_api" } });
+    expect(call(0).url).toMatch(/\/api\/catalog\/openapi\/tool$/);
+    expect(result.tool).toMatchObject({ backend: "orders_api", method: "GET", path: "/orders/{order_id}" });
+    expect(result.warnings).toEqual(["check the SSE decoder"]);
+  });
+
+  it("keeps the API's 422 text (a spec it cannot read)", async () => {
+    stubFetch(json({ detail: "Swagger 2.0: convert it to OpenAPI 3 first." }, 422));
+    await expect(listOpenApiOperations("swagger: '2.0'", token)).rejects.toMatchObject({ status: 422, message: "Swagger 2.0: convert it to OpenAPI 3 first." });
+  });
+
+  it("rejects a tool that does not fit the spec schema", async () => {
+    stubFetch(json({ tool: { ...spec, method: "HEAD" }, warnings: [] }));
+    await expect(convertOpenApiOperation("{}", "HEAD /orders", "orders", token)).rejects.toThrow();
   });
 });
 

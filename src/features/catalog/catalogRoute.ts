@@ -10,6 +10,7 @@ import { BACKEND_SECTIONS, type Section, TOOL_SECTIONS } from "@/features/catalo
  *   ?catalog=tools&new=1                             choose a starter
  *   ?catalog=tools&new=rest-get                      a new tool from that starter (not saved yet)
  *   ?catalog=tools&new=copy&from=orders_get          a new tool, copied
+ *   ?catalog=tools&new=openapi[&from=orders]         import one endpoint of an OpenAPI spec (from: the backend)
  *   ?catalog=tools&name=orders_get                   the editor (tab edit, section basics)
  *   …&section=call                                   a section of the form
  *   …&panel=test                                     with the test panel in focus
@@ -21,7 +22,7 @@ export interface CatalogRoute {
   kind: CatalogKind;
   /** The entry in the editor; null for the list or a new entry. */
   name: string | null;
-  /** "1": the starter chooser; a starter id, or "copy" (with `from`): a new entry. */
+  /** "1": the starter chooser; "openapi": the OpenAPI import; a starter id, or "copy" (with `from`): a new entry. */
   newFrom: string | null;
   from: string | null;
   tab: EditorTab;
