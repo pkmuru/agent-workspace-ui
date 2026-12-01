@@ -6,3 +6,4 @@ dist/
 coverage/
 # vitest's last-run report
 .vitest/
+dist.zip
