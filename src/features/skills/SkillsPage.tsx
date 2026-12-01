@@ -24,7 +24,7 @@ export function SkillsPage({ route, go, canEdit, readOnlyReason }: { route: Skil
       <Group gap="lg" wrap="nowrap" align="flex-end" px="lg" pt={8} style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}>
         <Group gap={6} pb={8} wrap="nowrap">
           <IconSparkles size={18} />
-          <Text fw={700}>Skills</Text>
+          <Text fw={700}>Skills Catalogue</Text>
         </Group>
         <Tabs value={route.view} onChange={(v) => v && go({ ...emptySkillsRoute(), view: v as SkillsRoute["view"] })}>
           <Tabs.List style={{ borderBottom: 0 }}>

@@ -78,7 +78,7 @@ export function Sidebar(props: SidebarProps) {
           <NavLink className={classes.item} label="Tool catalog" leftSection={<IconPlugConnected size={18} />}
             active={props.catalog.open} onClick={props.catalog.onOpen} aria-current={props.catalog.open ? "page" : undefined} />
         )}
-        <NavLink className={classes.item} label="Skills" leftSection={<IconSparkles size={18} />}
+        <NavLink className={classes.item} label="Skills Catalogue" leftSection={<IconSparkles size={18} />}
           active={props.skills.open} onClick={props.skills.onOpen} aria-current={props.skills.open ? "page" : undefined} />
       </Stack>
 

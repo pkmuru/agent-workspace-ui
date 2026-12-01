@@ -25,6 +25,7 @@ export interface AgentPresentation {
 export const agentPresentation: Record<string, AgentPresentation> = {
   workspace: {
     color: "red",
+    skillsAgentId: "workspace",
     suggestions: [
       { text: "Show my recent emails", hint: "Inbox with reading pane", icon: IconInbox },
       { text: "Email the Q3 summary to Anna", hint: "People picker, then approval", icon: IconMailForward },

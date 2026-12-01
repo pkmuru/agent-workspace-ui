@@ -3,6 +3,7 @@ import { Lexer } from "marked";
 import { memo, useMemo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import classes from "./Markdown.module.css";
 
 /** Text of a syntax-tree node (hast), e.g. the source inside a code fence. */
 function textContent(node: unknown): string {
@@ -63,7 +64,7 @@ export function splitMarkdownBlocks(text: string): string[] {
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
   const blocks = useMemo(() => splitMarkdownBlocks(text), [text]);
   return (
-    <Typography fz="sm" style={{ wordBreak: "break-word" }}>
+    <Typography fz="sm" className={classes.markdown} style={{ wordBreak: "break-word" }}>
       {blocks.map((block, index) => (
         // Index keys are right here: blocks only ever change at the end.
         <MarkdownBlock key={index} text={block} />

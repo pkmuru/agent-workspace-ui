@@ -11,6 +11,8 @@ The resource group and app name can also come from the env vars
 AZURE_RESOURCE_GROUP and AZURE_WEBAPP_NAME. Pass --subscription to pick a subscription.
 """
 
+from __future__ import annotations  # allows `str | None` on Python < 3.10
+
 import argparse
 import os
 import shutil

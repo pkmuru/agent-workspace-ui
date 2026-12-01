@@ -1,0 +1,19 @@
+/* Headings in rendered markdown (chat answers, skill previews): a step above the body text, not page titles. */
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 600;
+  line-height: 1.4;
+  margin-top: var(--mantine-spacing-sm);
+  margin-bottom: 4px;
+}
+
+.markdown h1 {
+  font-size: var(--mantine-font-size-md);
+}
+
+.markdown h2 {
+  font-size: 15px;
+}
+
+.markdown :is(h3, h4, h5, h6) {
+  font-size: var(--mantine-font-size-sm);
+}

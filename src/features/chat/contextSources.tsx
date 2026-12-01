@@ -108,7 +108,7 @@ export const CONTEXT_SOURCES: readonly ContextSource[] = [
   },
   {
     key: "contacts",
-    label: "Contacts",
+    label: "Client Contacts",
     icon: IconUser,
     scope: "message",
     availableFor: () => true,
