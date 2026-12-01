@@ -24,6 +24,8 @@ export function toAgentInfo(assistant: Assistant): AgentInfo {
   const description = (assistant as Assistant & { description?: string | null }).description;
   return {
     ...presentation,
+    // Every agent gets the "/" menu's Skills tab; its catalogue id defaults to the graph id.
+    skillsAgentId: presentation.skillsAgentId ?? assistant.graph_id,
     id: assistant.assistant_id,
     graphId: assistant.graph_id,
     name: assistant.name && assistant.name !== "LangGraph" ? assistant.name : assistant.graph_id,
