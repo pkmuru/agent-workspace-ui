@@ -244,8 +244,9 @@ Every page has its own URL (`?skills`, `?skills=agents`, then `&name=`, `&file=`
   files, rename, delete; a dot marks unsaved ones), SKILL.md (description with its counter,
   instructions in a markdown editor with Write / Split / Preview) and beside it **Checks** (what
   blocks publishing, plus hints such as a linked file that is missing; each jumps to its place)
-  and **What the agent sees** (the catalogue line, the linked tools, the assembled SKILL.md, a
-  token estimate).
+  and **What the agent sees** (the catalogue line, the linked tools, the assembled SKILL.md, and
+  their sizes in tokens, counted with OpenAI's tokenizer: the catalogue line is in every
+  conversation, SKILL.md and the files only when the agent loads them).
 - **References** (the button under Description, or Ctrl/Cmd+K): a drawer with the tool catalog's
   tools, the other skills and this skill's files. **Insert** puts one at the cursor (a tool is
   linked too); the editor stays usable while it is open. Typing `/` at the start of a line or
