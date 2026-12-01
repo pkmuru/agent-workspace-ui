@@ -1,10 +1,12 @@
-import { Alert, Badge, Box, Button, Code, Group, Stack, Table, Text, ThemeIcon, Tooltip, UnstyledButton } from "@mantine/core";
-import { IconAlertTriangle, IconCircleCheck, IconCircleX, IconEyeOff } from "@tabler/icons-react";
+import { Alert, Anchor, Badge, Box, Button, Code, Group, Stack, Table, Text, ThemeIcon, Tooltip, UnstyledButton } from "@mantine/core";
+import { IconAlertCircle, IconAlertTriangle, IconCircleCheck, IconCircleX, IconEyeOff } from "@tabler/icons-react";
+import type { CatalogEntry } from "@/features/catalog/spec/catalogSchema";
 import type { Check } from "@/features/catalog/spec/checks";
 import { type Section, SECTION_LABELS } from "@/features/catalog/spec/fields";
-import type { RequestPreview } from "@/features/catalog/spec/template";
+import type { NotServed } from "@/features/catalog/spec/served";
+import { buildRequest, type RequestPreview } from "@/features/catalog/spec/template";
 import { CodePreview } from "@/ui/CodePreview";
-import { CopyIcon, Panel, pretty } from "./catalogUi";
+import { CopyIcon, Panel, pretty, StateBadge } from "./catalogUi";
 import classes from "./catalog.module.css";
 
 /** A check, a problem the server returned, or one from the last test run. */
@@ -146,5 +148,53 @@ export function RequestPreviewView({ request, backendKnown }: { request: Request
         </Box>
       )}
     </Stack>
+  );
+}
+
+/** The tools whose draft or published spec names the backend. */
+export function toolsUsing(tools: readonly CatalogEntry[], backend: string): CatalogEntry[] {
+  return tools.filter((t) => t.draft.backend === backend || t.published?.backend === backend);
+}
+
+/** A backend's tools, each a link. */
+export function UsedByPanel({ tools, onOpen }: { tools: readonly CatalogEntry[]; onOpen: (name: string) => void }) {
+  return (
+    <Panel title={`Used by ${tools.length === 1 ? "1 tool" : `${tools.length} tools`}`}>
+      {tools.length === 0 ? <Text size="sm" c="dimmed">No tool uses this backend yet.</Text> : (
+        <Stack gap={4}>
+          {tools.map((t) => (
+            <Group key={t.name} gap="xs" wrap="nowrap">
+              <Anchor component="button" type="button" ff="monospace" size="sm" onClick={() => onOpen(t.name)}>{t.name}</Anchor>
+              <StateBadge state={t.state} size="xs" />
+            </Group>
+          ))}
+        </Stack>
+      )}
+    </Panel>
+  );
+}
+
+/** What the MCP server sends to a backend: a request to its probe path, with its headers and sign-in. */
+export function BackendRequestPanel({ spec }: { spec: Record<string, unknown> }) {
+  const request = buildRequest({ method: "GET", path: String(spec.probe_path || "/") }, spec, {});
+  return (
+    <Panel title="What the MCP server sends">
+      <Text size="xs" c="dimmed" mb={6}>A request to the probe path, with this backend's fixed headers and sign-in. Tools add their own path, query and body.</Text>
+      <RequestPreviewView request={request} backendKnown />
+    </Panel>
+  );
+}
+
+/** "Published, but the MCP server does not serve it: …", with a link to the backend at fault. */
+export function NotServedNote({ reason, onOpenBackend }: { reason: NotServed; onOpenBackend: (name: string) => void }) {
+  return (
+    <Group gap={6} wrap="nowrap" py={4} align="flex-start">
+      <ThemeIcon size={16} color="yellow" variant="transparent"><IconAlertCircle size={16} /></ThemeIcon>
+      {/* The link runs on with the text, so it wraps with it instead of standing in a column. */}
+      <Text size="xs">
+        Published, but the MCP server does not serve it: {reason.message}
+        {reason.backend && <>{" "}<Anchor component="button" type="button" size="xs" onClick={() => onOpenBackend(reason.backend!)}>Open {reason.backend}</Anchor></>}
+      </Text>
+    </Group>
   );
 }

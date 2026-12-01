@@ -173,8 +173,12 @@ place.
   the URL and the CORS hint.
 - **Lists** (Tools, Backends): search, filters (state; for tools backend and group, all in the
   URL), sortable columns, state badge (Draft / Published / Changed), who and when (the name the
-  API recorded, else the object id). Row actions: open, test, duplicate. An empty catalog shows
-  the three steps (add a backend, add a tool, test and publish) with the first button.
+  API recorded, else the object id). A click on a row opens the **preview drawer** beside the
+  list (`preview=<name>` in the URL): state, who and when, checks, what the agent sees and the
+  test (for a backend: its tools and the request it gets), with Edit, Test, Duplicate and
+  History. It does not block the list: another row replaces it, Escape closes it. Row actions:
+  edit, test (in the preview), duplicate. An empty catalog shows the three steps (add a backend,
+  add a tool, test and publish) with the first button.
 - **New**: always from a complete example (REST GET by id, REST POST with a JSON body, SSE text
   stream, or a copy of an existing tool; for backends one starter per sign-in mode).
 - **Import from OpenAPI** (New tool): paste or upload an OpenAPI 3 spec (JSON or YAML). The page

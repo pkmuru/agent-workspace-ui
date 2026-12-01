@@ -5,8 +5,8 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ApiError } from "@/api/http";
 import { config } from "@/config";
 import { type CatalogRoute, emptyCatalogRoute } from "@/features/catalog/catalogRoute";
-import { JsonField, Panel, StateBadge, WhoWhen } from "@/features/catalog/catalogUi";
-import { AgentView, ChecksPanel, type ProblemItem, RequestPreviewView } from "@/features/catalog/Inspector";
+import { JsonField, StateBadge, WhoWhen } from "@/features/catalog/catalogUi";
+import { AgentView, BackendRequestPanel, ChecksPanel, NotServedNote, type ProblemItem, toolsUsing, UsedByPanel } from "@/features/catalog/Inspector";
 import type { CatalogEntry, CatalogKind, CatalogRevision } from "@/features/catalog/spec/catalogSchema";
 import { backendChecks, toolChecks } from "@/features/catalog/spec/checks";
 import { diffLines, specText, summarize } from "@/features/catalog/spec/diff";
@@ -14,7 +14,6 @@ import { BACKEND_SECTIONS, type Section, SECTION_LABELS, TOOL_SECTIONS, focusFie
 import { sameJson } from "@/features/catalog/spec/schemaProperties";
 import { notServedReason } from "@/features/catalog/spec/served";
 import { BACKEND_STARTERS, TOOL_STARTERS, copyName } from "@/features/catalog/spec/starters";
-import { buildRequest } from "@/features/catalog/spec/template";
 import { MOD_KEY, TestPanel } from "@/features/catalog/test-panel/TestPanel";
 import { useCatalogActions, useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason } from "@/features/catalog/useCatalog";
 import { toast } from "@/ui/toast";
@@ -348,10 +347,7 @@ function EditorBody({ route, go, canEdit, entry, initial, takenNames, onSavedNew
   const changes = useMemo(() => (published ? summarize(diffLines(specText(published), specText(spec))) : null), [published, spec]);
   const sections = kind === "tools" ? TOOL_SECTIONS : BACKEND_SECTIONS;
   const sectionErrors = (s: Section) => items.filter((i) => i.level === "error" && sectionOf(kind, i.field) === s).length;
-  const usedBy = useMemo(
-    () => (kind === "backends" && savedName ? (tools.data ?? []).filter((t) => t.draft.backend === savedName || t.published?.backend === savedName) : []),
-    [kind, savedName, tools.data],
-  );
+  const usedBy = useMemo(() => (kind === "backends" && savedName ? toolsUsing(tools.data ?? [], savedName) : []), [kind, savedName, tools.data]);
   const publishedUsers = usedBy.filter((t) => t.published?.backend === savedName);
   const state = entry ? (dirty && entry.published ? "changed" : entry.state) : null;
   const publishedCatalog = usePublishedCatalog(!!published);
@@ -380,8 +376,6 @@ function EditorBody({ route, go, canEdit, entry, initial, takenNames, onSavedNew
   } else {
     form = section === "auth" ? <BackendAuth {...formProps} /> : section === "advanced" ? <BackendAdvanced {...formProps} /> : <BackendBasics {...formProps} />;
   }
-
-  const backendPreview = kind === "backends" ? buildRequest({ method: "GET", path: String(spec.probe_path || "/") }, spec, {}) : null;
 
   return (
     <Box className={classes.page}>
@@ -448,16 +442,7 @@ function EditorBody({ route, go, canEdit, entry, initial, takenNames, onSavedNew
           </Group>
         )}
         {live.state ? <LiveLine state={live.state} onDismiss={live.clear} onOpenBackend={openBackend} />
-          : notServed && (
-            <Group gap={6} wrap="nowrap" py={4} align="flex-start">
-              <ThemeIcon size={16} color="yellow" variant="transparent"><IconAlertCircle size={16} /></ThemeIcon>
-              {/* The link runs on with the text, so it wraps with it instead of standing in a column. */}
-              <Text size="xs">
-                Published, but the MCP server does not serve it: {notServed.message}
-                {notServed.backend && <>{" "}<Anchor component="button" type="button" size="xs" onClick={() => openBackend(notServed.backend!)}>Open {notServed.backend}</Anchor></>}
-              </Text>
-            </Group>
-          )}
+          : notServed && <NotServedNote reason={notServed} onOpenBackend={openBackend} />}
         <Tabs value={route.tab} onChange={(tab) => tab && go({ ...route, tab: tab as CatalogRoute["tab"], test: false })} mt={6}>
           <Tabs.List style={{ borderBottom: 0 }}>
             <Tabs.Tab value="edit">Edit</Tabs.Tab>
@@ -496,24 +481,8 @@ function EditorBody({ route, go, canEdit, entry, initial, takenNames, onSavedNew
               </>
             ) : (
               <>
-                <Panel title={`Used by ${usedBy.length === 1 ? "1 tool" : `${usedBy.length} tools`}`}>
-                  {usedBy.length === 0 ? <Text size="sm" c="dimmed">No tool uses this backend yet.</Text> : (
-                    <Stack gap={4}>
-                      {usedBy.map((t) => (
-                        <Group key={t.name} gap="xs" wrap="nowrap">
-                          <Anchor component="button" type="button" ff="monospace" size="sm" onClick={() => go({ ...emptyCatalogRoute("tools"), name: t.name })}>{t.name}</Anchor>
-                          <StateBadge state={t.state} size="xs" />
-                        </Group>
-                      ))}
-                    </Stack>
-                  )}
-                </Panel>
-                {backendPreview && (
-                  <Panel title="What the MCP server sends">
-                    <Text size="xs" c="dimmed" mb={6}>A request to the probe path, with this backend's fixed headers and sign-in. Tools add their own path, query and body.</Text>
-                    <RequestPreviewView request={backendPreview} backendKnown />
-                  </Panel>
-                )}
+                <UsedByPanel tools={usedBy} onOpen={(tool) => go({ ...emptyCatalogRoute("tools"), name: tool })} />
+                <BackendRequestPanel spec={spec} />
               </>
             )}
           </Stack>

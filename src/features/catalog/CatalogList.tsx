@@ -1,5 +1,5 @@
 import { ActionIcon, Alert, Badge, Box, Button, Group, Paper, Select, Skeleton, Stack, Table, Text, TextInput, ThemeIcon, Title, Tooltip, UnstyledButton, VisuallyHidden } from "@mantine/core";
-import { IconAlertCircle, IconArrowDown, IconArrowUp, IconCheck, IconCopy, IconPlayerPlay, IconPlus, IconSearch, IconX } from "@tabler/icons-react";
+import { IconAlertCircle, IconArrowDown, IconArrowUp, IconCheck, IconCopy, IconPencil, IconPlayerPlay, IconPlus, IconSearch, IconX } from "@tabler/icons-react";
 import { type KeyboardEvent, useMemo } from "react";
 import type { CatalogEntry, CatalogKind } from "@/features/catalog/spec/catalogSchema";
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
@@ -108,9 +108,12 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
     return map;
   }, [tools.data]);
 
-  const open = (name: string, test = false) => go({ ...emptyCatalogRoute(kind), name, test });
+  // A row opens the preview drawer (CatalogPreview). Like the filters, it replaces the address
+  // instead of adding a history entry, so Back never lands on the same list again.
+  const preview = (name: string, test = false) => go({ ...route, preview: name, test }, "replace");
+  const edit = (name: string) => go({ ...emptyCatalogRoute(kind), name });
   const onRowKey = (e: KeyboardEvent, name: string) => {
-    if (e.key === "Enter") open(name);
+    if (e.key === "Enter") preview(name);
   };
   const label = kind === "tools" ? "tool" : "backend";
 
@@ -187,7 +190,8 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
               {shown.map((e) => {
                 const backend = kind === "tools" ? backendsByName.get(str(e.draft.backend)) : undefined;
                 return (
-                  <Table.Tr key={e.name} className={classes.row} onClick={() => open(e.name)} onKeyDown={(ev) => onRowKey(ev, e.name)} tabIndex={0} aria-label={`Open ${e.name}`}>
+                  <Table.Tr key={e.name} className={classes.row} data-active={route.preview === e.name || undefined} onClick={() => preview(e.name)}
+                    onKeyDown={(ev) => onRowKey(ev, e.name)} tabIndex={0} aria-label={`Show ${e.name}`}>
                     <Table.Td style={{ maxWidth: 420 }}>
                       <Group gap={6} wrap="nowrap">
                         <Text ff="monospace" fw={700} size="sm">{e.name}</Text>
@@ -221,9 +225,12 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
                     </Table.Td>
                     <Table.Td onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
                       <Group gap={2} wrap="nowrap">
+                        <Tooltip label={canEdit ? "Edit" : "Open in the editor"}>
+                          <ActionIcon variant="subtle" color="gray" onClick={() => edit(e.name)} aria-label={`Edit ${e.name}`}><IconPencil size={16} /></ActionIcon>
+                        </Tooltip>
                         {kind === "tools" && (
                           <Tooltip label="Test">
-                            <ActionIcon variant="subtle" color="gray" onClick={() => open(e.name, true)} aria-label={`Test ${e.name}`}><IconPlayerPlay size={16} /></ActionIcon>
+                            <ActionIcon variant="subtle" color="gray" onClick={() => preview(e.name, true)} aria-label={`Test ${e.name}`}><IconPlayerPlay size={16} /></ActionIcon>
                           </Tooltip>
                         )}
                         <Tooltip label={canEdit ? "Duplicate" : readOnly}>

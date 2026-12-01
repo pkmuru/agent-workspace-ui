@@ -7,6 +7,7 @@ import { unservedTools } from "@/features/catalog/spec/served";
 import { relativeTime } from "@/lib/format";
 import { CatalogList } from "./CatalogList";
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
+import { CatalogPreview } from "./CatalogPreview";
 import { McpUnreachableError } from "./mcpApi";
 import { OpenApiImport } from "./OpenApiImport";
 import { StarterChooser } from "./StarterChooser";
@@ -97,7 +98,14 @@ export function CatalogPage({ route, go, canEdit }: { route: CatalogRoute; go: G
   if (route.newFrom === "1") body = <Box className={classes.scroll}><StarterChooser kind={route.kind} go={go} canEdit={canEdit} /></Box>;
   else if (route.newFrom === "openapi") body = <Box className={classes.scroll}><OpenApiImport backend={route.from} go={go} canEdit={canEdit} /></Box>;
   else if (route.name || route.newFrom) body = <EntryEditor route={route} go={go} canEdit={canEdit} />;
-  else body = <Box className={classes.scroll}><CatalogList route={route} go={go} canEdit={canEdit} /></Box>;
+  else {
+    body = (
+      <>
+        <Box className={classes.scroll}><CatalogList route={route} go={go} canEdit={canEdit} /></Box>
+        <CatalogPreview route={route} go={go} canEdit={canEdit} />
+      </>
+    );
+  }
 
   return (
     <Box className={classes.page}>

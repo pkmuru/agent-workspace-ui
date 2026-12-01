@@ -10,7 +10,7 @@ const FEATURE_DEPS: Record<string, readonly string[]> = {
   projects: ["threads"],
 };
 const COMMON = ["api", "auth", "config", "ui", "lib", "assets", "test"];
-const CATALOG_PAGES = ["CatalogPage", "CatalogList", "StarterChooser", "OpenApiImport"];
+const CATALOG_PAGES = ["CatalogPage", "CatalogList", "CatalogPreview", "StarterChooser", "OpenApiImport"];
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/g;

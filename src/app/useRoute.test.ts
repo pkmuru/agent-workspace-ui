@@ -20,6 +20,9 @@ describe("route URLs", () => {
     const catalog = readPlace(`?${placeSearch({ ...nowhere, catalog: emptyCatalogRoute("backends") })}`);
     expect(catalog.catalog?.kind).toBe("backends");
     expect(catalog.skills).toBe(false);
+    const preview = { ...emptyCatalogRoute("tools"), q: "orders", preview: "orders_get", test: true };
+    expect(placeSearch({ ...nowhere, catalog: preview })).toBe("catalog=tools&q=orders&preview=orders_get&panel=test");
+    expect(readPlace(`?${placeSearch({ ...nowhere, catalog: preview })}`).catalog).toEqual(preview);
   });
 
   it("drops a thread without an agent", () => {

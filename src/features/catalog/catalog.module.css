@@ -73,6 +73,16 @@
   background: var(--mantine-color-default-hover);
 }
 
+/* The row in the preview drawer. The bar is on the first cell: browsers do not draw a shadow on
+   a table row. */
+.row[data-active] {
+  background: var(--mantine-color-default-hover);
+}
+
+.row[data-active] > td:first-child {
+  box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled);
+}
+
 .row:focus-visible {
   outline: 2px solid var(--mantine-primary-color-filled);
   outline-offset: -2px;

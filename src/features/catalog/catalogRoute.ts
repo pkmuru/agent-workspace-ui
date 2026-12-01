@@ -7,6 +7,7 @@ import { BACKEND_SECTIONS, type Section, TOOL_SECTIONS } from "@/features/catalo
  *
  *   ?catalog=tools                                   the tools list (also: backends)
  *   ?catalog=tools&q=orders&state=changed&backend=x  … filtered
+ *   ?catalog=tools&preview=orders_get[&panel=test]   … with that tool in the preview drawer
  *   ?catalog=tools&new=1                             choose a starter
  *   ?catalog=tools&new=rest-get                      a new tool from that starter (not saved yet)
  *   ?catalog=tools&new=copy&from=orders_get          a new tool, copied
@@ -27,8 +28,10 @@ export interface CatalogRoute {
   from: string | null;
   tab: EditorTab;
   section: Section | null;
-  /** The test panel was asked for (from the list's Test action). */
+  /** The test panel was asked for (from the list's Test action), in the editor or the preview. */
   test: boolean;
+  /** The entry in the list's preview drawer; null when it is closed. */
+  preview: string | null;
   revision: number | null;
   /** List filters. */
   q: string;
@@ -41,7 +44,7 @@ export interface CatalogRoute {
 const TABS: EditorTab[] = ["edit", "changes", "history"];
 
 export function emptyCatalogRoute(kind: CatalogKind): CatalogRoute {
-  return { kind, name: null, newFrom: null, from: null, tab: "edit", section: null, test: false, revision: null, q: "", state: null, backend: null, group: null, sort: null };
+  return { kind, name: null, newFrom: null, from: null, tab: "edit", section: null, test: false, preview: null, revision: null, q: "", state: null, backend: null, group: null, sort: null };
 }
 
 export function parseCatalogRoute(params: URLSearchParams): CatalogRoute | null {
@@ -59,6 +62,7 @@ export function parseCatalogRoute(params: URLSearchParams): CatalogRoute | null 
     tab: TABS.includes(tab as EditorTab) ? (tab as EditorTab) : "edit",
     section: section && sections.includes(section) ? (section as Section) : null,
     test: params.get("panel") === "test",
+    preview: params.get("preview"),
     revision: Number.isInteger(rev) && rev > 0 ? rev : null,
     q: params.get("q") ?? "",
     state: params.get("state"),
@@ -82,6 +86,8 @@ export function writeCatalogRoute(route: CatalogRoute, params: URLSearchParams):
     set("backend", route.backend);
     set("group", route.group);
     set("sort", route.sort);
+    set("preview", route.preview);
+    if (route.preview && route.test) params.set("panel", "test");
     return;
   }
   if (route.tab !== "edit") set("tab", route.tab);

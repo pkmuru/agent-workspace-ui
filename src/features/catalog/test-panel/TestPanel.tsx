@@ -18,6 +18,8 @@ import classes from "@/features/catalog/catalog.module.css";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 export const MOD_KEY = isMac ? "⌘" : "Ctrl";
+/** The test panel's element id, to scroll to it. */
+export const TEST_PANEL_ID = "catalog-test-panel";
 
 // ---- Arguments ------------------------------------------------------------------------------
 
@@ -339,7 +341,7 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
   const ok = !!body?.ok && result?.problem === null;
 
   return (
-    <Panel title="Test" id="catalog-test-panel">
+    <Panel title="Test" id={TEST_PANEL_ID}>
       <Stack gap="sm" ref={rootRef}>
         <Text size="xs" c="dimmed">
           Runs the tool for real: the MCP server calls {backendName ? <b>{backendName}</b> : "the backend"} as you ({user.name}), with your permissions.
