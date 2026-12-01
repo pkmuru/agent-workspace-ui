@@ -5,7 +5,7 @@ import { ApiError } from "@/api/http";
 import { agentPresentation } from "@/config/agents.config";
 import { WhoWhen } from "@/ui/entryUi";
 import { toast } from "@/ui/toast";
-import { LIMITS } from "@/features/skills/spec/skillChecks";
+import { agentIdProblem, LIMITS } from "@/features/skills/spec/skillChecks";
 import type { AgentSkillDefaults, SkillSummary } from "./skillSchema";
 import { ConfirmDialog, ReadOnlyNote } from "./skillsUi";
 import { useAgentDefaults, useSkillActions, useSkillList } from "./useSkills";
@@ -159,9 +159,11 @@ export function AgentDefaults({ canEdit, readOnlyReason }: { canEdit: boolean; r
   }
 
   const rows = agentRows(defaults.data ?? [], [...configuredAgentIds(), ...added]);
+  const idProblem = agentIdProblem(newId.trim());
   const addId = () => {
+    if (idProblem) return;
     const id = newId.trim();
-    if (id && !rows.some((r) => r.agentId === id)) setAdded([...added, id]);
+    if (!rows.some((r) => r.agentId === id)) setAdded([...added, id]);
     setNewId("");
     setAdding(false);
   };
@@ -194,10 +196,11 @@ export function AgentDefaults({ canEdit, readOnlyReason }: { canEdit: boolean; r
         </Table>
       </Paper>
       {canEdit && (adding ? (
-        <Group gap="xs">
+        <Group gap="xs" align="flex-start">
           <TextInput size="xs" placeholder="agent id" ff="monospace" value={newId} onChange={(e) => setNewId(e.currentTarget.value)} data-autofocus aria-label="Agent ID"
+            error={newId.trim() ? idProblem : null}
             onKeyDown={(e) => { if (e.key === "Enter") addId(); if (e.key === "Escape") setAdding(false); }} />
-          <Button size="xs" onClick={addId} disabled={!newId.trim()}>Add</Button>
+          <Button size="xs" onClick={addId} disabled={!!idProblem}>Add</Button>
           <Button size="xs" variant="subtle" color="gray" onClick={() => setAdding(false)}>Cancel</Button>
         </Group>
       ) : (

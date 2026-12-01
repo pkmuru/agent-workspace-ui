@@ -19,7 +19,7 @@ export interface FileNav {
   /** SKILL_MD or a supporting file's path (from the URL). */
   openFile: string;
   openPath: (path: string) => void;
-  /** Opens the file or field a check is about and puts the cursor in it. */
+  /** Opens the file or field a check is about and puts the cursor in it; nothing for "" (the whole skill). */
   jump: (field: string) => void;
 }
 
@@ -30,6 +30,7 @@ export function useOpenFile(route: SkillsRoute, go: Go, spec: SkillSpec): FileNa
 
   const pendingFocus = useRef<string | null>(null);
   const jump = useCallback((field: string) => {
+    if (!field) return; // the API's problem with the whole skill: its message names the place
     const file = fileOfField(field);
     pendingFocus.current = file ? null : field;
     openPath(file ?? SKILL_MD);

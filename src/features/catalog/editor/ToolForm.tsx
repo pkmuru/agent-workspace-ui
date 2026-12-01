@@ -3,7 +3,7 @@ import { IconAlertTriangle, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArgChips, CATALOG_STATE_HINTS, JsonField, besideOthers, insertAtCursor } from "@/features/catalog/catalogUi";
 import { StateBadge } from "@/ui/entryUi";
-import { type CatalogEntry, HTTP_METHODS, TOOL_NAME_MAX } from "@/features/catalog/spec/catalogSchema";
+import { type CatalogEntry, DESCRIPTION_MAX, HTTP_METHODS, NOT_FOR_MAX, TOOL_NAME_MAX } from "@/features/catalog/spec/catalogSchema";
 import { ANNOTATION_KEYS } from "@/features/catalog/spec/checks";
 import { fieldDomId } from "@/features/catalog/spec/fields";
 import { PROPERTY_TYPES, type PropertyRow, type SchemaModel, emptyRow, exampleToText, fromSchema, listable, textToExample, textToValue, toSchema, valueToText } from "@/features/catalog/spec/schemaProperties";
@@ -38,7 +38,59 @@ const ANNOTATIONS: { key: (typeof ANNOTATION_KEYS)[number]; label: string; help:
   { key: "openWorldHint", label: "Open world", help: "Reaches systems outside our control (the internet, other companies).", default: true },
 ];
 
-export function BasicsSection({ spec, set, errorOf, isNew, canEdit, backends, onOpenBackend }: FormProps & { backends: readonly CatalogEntry[] | undefined; onOpenBackend: (name: string) => void }) {
+/** "n / max" under a text field, red when over. */
+function Counter({ length, max }: { length: number; max: number }) {
+  return <Text size="xs" c={length > max ? "red" : "dimmed"}>{length.toLocaleString("en")} / {max.toLocaleString("en")}</Text>;
+}
+
+/** The other catalog tools for "Insert a tool name…": published first, then by name. */
+function otherTools(tools: readonly CatalogEntry[], toolName: string) {
+  return tools
+    .filter((t) => t.name !== toolName)
+    .sort((a, b) => Number(!a.published) - Number(!b.published) || a.name.localeCompare(b.name))
+    .map((t) => ({ name: t.name, description: str((t.published ?? t.draft).description) }));
+}
+
+/** "Not for": when the agent must not use the tool, and a picker that inserts another tool's name at the cursor. */
+function NotForField({ spec, set, errorOf, canEdit, tools, toolName }: Pick<FormProps, "spec" | "set" | "errorOf" | "canEdit"> & {
+  tools: readonly CatalogEntry[] | undefined;
+  /** This tool, left out of the picker. */
+  toolName: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const notFor = str(spec.not_for);
+  const options = otherTools(tools ?? [], toolName);
+  const descriptions = new Map(options.map((o) => [o.name, o.description]));
+  return (
+    <Stack gap={4}>
+      <Textarea ref={ref} id={fieldDomId("not_for")} label="Not for" autosize minRows={2} maxRows={8} value={notFor}
+        onChange={(e) => set("not_for", e.currentTarget.value)} error={errorOf("not_for")}
+        placeholder={"Looking up clients or customers: use insights_get instead.\nChanging someone's contact details."}
+        description="When the agent must not use this tool, one case per line, and what to use instead. The agent reads it under the description, after 'Do not use this tool for:'." />
+      <Group gap="xs" wrap="nowrap">
+        {canEdit && options.length > 0 && (
+          <Select size="xs" w={260} placeholder="Insert a tool name…" aria-label="Insert a tool name" searchable value={null} data={options.map((o) => o.name)}
+            nothingFoundMessage="No such tool" comboboxProps={{ width: 360, position: "bottom-start" }}
+            renderOption={({ option }) => (
+              <Box style={{ minWidth: 0 }}>
+                <Text size="xs" ff="monospace" fw={600}>{option.value}</Text>
+                <Text size="xs" c="dimmed" lineClamp={2}>{descriptions.get(option.value)}</Text>
+              </Box>
+            )}
+            onChange={(name) => name && set("not_for", insertAtCursor(ref.current, notFor, name))} />
+        )}
+        <Box ml="auto"><Counter length={notFor.length} max={NOT_FOR_MAX} /></Box>
+      </Group>
+    </Stack>
+  );
+}
+
+export function BasicsSection({ spec, set, errorOf, isNew, canEdit, backends, tools, onOpenBackend }: FormProps & {
+  backends: readonly CatalogEntry[] | undefined;
+  /** The catalog's tools, for "Insert a tool name…" under Not for. */
+  tools: readonly CatalogEntry[] | undefined;
+  onOpenBackend: (name: string) => void;
+}) {
   const group = str(spec.group);
   const name = str(spec.name);
   const toolName = `${group}_${name}`;
@@ -71,10 +123,15 @@ export function BasicsSection({ spec, set, errorOf, isNew, canEdit, backends, on
         {!isNew && <Text size="xs" c="dimmed">To rename, duplicate it and delete this one.</Text>}
       </Group>
 
-      <Textarea id={fieldDomId("description")} label="Description" autosize minRows={3} maxRows={10} value={description}
-        onChange={(e) => set("description", e.currentTarget.value)} error={errorOf("description")}
-        placeholder={'Get one order by its id: status, amount and customer. Use it when the user names an order id. Example: order_id "A-1001".'}
-        description="The agent picks tools by this text alone. Say what it does, when to use it (and when not), and give an example call." />
+      <Stack gap={4}>
+        <Textarea id={fieldDomId("description")} label="Description" autosize minRows={3} maxRows={10} value={description}
+          onChange={(e) => set("description", e.currentTarget.value)} error={errorOf("description")}
+          placeholder={'Get one order by its id: status, amount and customer. Use it when the user names an order id. Example: order_id "A-1001".'}
+          description="The agent picks tools by this text alone. Say what it does and when to use it, and give an example call. When not to use it goes under Not for." />
+        {/* The counter shows from 3,000 characters, as the limit comes near. */}
+        {description.length >= DESCRIPTION_MAX - 1_000 && <Box ml="auto"><Counter length={description.length} max={DESCRIPTION_MAX} /></Box>}
+      </Stack>
+      <NotForField spec={spec} set={set} errorOf={errorOf} canEdit={canEdit} tools={tools} toolName={toolName} />
 
       <Stack gap={4}>
         <Select id={fieldDomId("backend")} label="Backend" description="The service this tool calls. The test and the MCP server use its published version."

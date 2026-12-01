@@ -38,7 +38,7 @@ function ActionButton({ label, disabledReason, onClick, variant = "default" }: {
   );
 }
 
-/** One reference: its name, badge and description (two lines; all of it on hover), and its actions. */
+/** One reference: its name, badge, description and a tool's "Not for" (two lines each; all of it on hover), and its actions. */
 function Row({ row, active, onHover, children }: { row: ReferenceRow; active: boolean; onHover: () => void; children: ReactNode }) {
   return (
     <Box className={classes.refRow} data-active={active || undefined} onMouseEnter={onHover} role="group" aria-label={row.name}
@@ -50,6 +50,7 @@ function Row({ row, active, onHover, children }: { row: ReferenceRow; active: bo
             {row.badge && <Badge size="xs" variant="light" color={BADGE_COLOR[row.badge]}>{row.badge}</Badge>}
           </Group>
           {row.description && <Text size="xs" c="dimmed" lineClamp={2} title={row.description}>{row.description}</Text>}
+          {row.notFor && <Text size="xs" c="dimmed" lineClamp={2} title={row.notFor} style={{ opacity: 0.8 }}>Not for: {row.notFor}</Text>}
         </Box>
         <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>{children}</Group>
       </Group>

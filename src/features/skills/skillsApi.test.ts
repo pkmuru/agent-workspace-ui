@@ -122,12 +122,12 @@ describe("skills API client", () => {
     const tool = (name: string, state: string, draft: object, published: object | null) =>
       ({ name, state, draft: { group: "x", ...draft }, published: published && { group: "x", ...published }, updatedBy: "oid-1" });
     const { call } = stubFetch(json({ items: [
-      tool("contacts_search", "changed", { description: "New text", enabled: true }, { description: "Search people.", enabled: false }),
+      tool("contacts_search", "changed", { description: "New text", enabled: true }, { description: "Search people.", not_for: "Clients: use insights_get.", enabled: false }),
       tool("orders_get", "draft", { description: "Get one order." }, null),
     ] }));
     expect(await listCatalogTools(token)).toEqual([
-      { name: "contacts_search", state: "changed", description: "Search people.", enabled: false },
-      { name: "orders_get", state: "draft", description: "Get one order.", enabled: true },
+      { name: "contacts_search", state: "changed", description: "Search people.", not_for: "Clients: use insights_get.", enabled: false },
+      { name: "orders_get", state: "draft", description: "Get one order.", not_for: "", enabled: true },
     ]);
     expect(call(0).url).toMatch(/\/api\/catalog\/tools$/);
   });

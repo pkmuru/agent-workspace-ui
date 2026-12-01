@@ -1,5 +1,6 @@
 import { Alert, Anchor, Badge, Box, Button, Code, Group, Stack, Table, Text, ThemeIcon, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconAlertCircle, IconAlertTriangle, IconCircleCheck, IconCircleX, IconEyeOff } from "@tabler/icons-react";
+import { agentDescription } from "@/features/catalog/spec/agentDescription";
 import type { CatalogEntry, SkillLink } from "@/features/catalog/spec/catalogSchema";
 import type { Check } from "@/features/catalog/spec/checks";
 import { type Section, SECTION_LABELS } from "@/features/catalog/spec/fields";
@@ -49,41 +50,49 @@ export function ChecksPanel({ items, sectionOf, onJump, onFix, canEdit }: {
         </Group>
       ) : (
         <Stack gap={2}>
-          {items.map((item) => (
-            <Group key={item.id} gap={6} wrap="nowrap" align="flex-start">
-              <UnstyledButton onClick={() => onJump(item.field)} style={{ flex: 1, minWidth: 0, borderRadius: 4 }} px={4} py={3}
-                className={classes.problem} aria-label={`Go to ${item.field || "the spec"}: ${item.message}`}>
-                <Group gap={6} wrap="nowrap" align="flex-start">
-                  <Box mt={2} c={item.level === "error" ? "red.7" : "yellow.7"} style={{ flexShrink: 0 }}>
-                    {item.level === "error" ? <IconCircleX size={15} /> : <IconAlertTriangle size={15} />}
-                  </Box>
-                  <Box style={{ minWidth: 0 }}>
-                    <Text size="sm" style={{ overflowWrap: "anywhere" }}>{item.message}</Text>
-                    <Text size="xs" c="dimmed">
-                      {SECTION_LABELS[sectionOf(item.field)]}
-                      {item.field ? ` › ${item.field}` : ""}
-                      {SOURCE_LABEL[item.source] ? ` · from ${SOURCE_LABEL[item.source].toLowerCase()}` : ""}
-                    </Text>
-                  </Box>
-                </Group>
-              </UnstyledButton>
-              {item.fix && canEdit && (
-                <Button size="compact-xs" variant="light" onClick={() => onFix(item)} mt={2}>
-                  {item.fix.label}
-                </Button>
-              )}
-            </Group>
-          ))}
+          {items.map((item) => {
+            // A problem the API found with the whole spec has no field and names the place itself: it jumps nowhere.
+            const jumps = item.field !== "" || item.source === "check";
+            const place = jumps ? `${SECTION_LABELS[sectionOf(item.field)]}${item.field ? ` › ${item.field}` : ""}` : "";
+            const from = SOURCE_LABEL[item.source] ? `from ${SOURCE_LABEL[item.source].toLowerCase()}` : "";
+            const row = (
+              <Group gap={6} wrap="nowrap" align="flex-start">
+                <Box mt={2} c={item.level === "error" ? "red.7" : "yellow.7"} style={{ flexShrink: 0 }}>
+                  {item.level === "error" ? <IconCircleX size={15} /> : <IconAlertTriangle size={15} />}
+                </Box>
+                <Box style={{ minWidth: 0 }}>
+                  <Text size="sm" style={{ overflowWrap: "anywhere" }}>{item.message}</Text>
+                  <Text size="xs" c="dimmed">{[place, from].filter(Boolean).join(" · ")}</Text>
+                </Box>
+              </Group>
+            );
+            return (
+              <Group key={item.id} gap={6} wrap="nowrap" align="flex-start">
+                {jumps ? (
+                  <UnstyledButton onClick={() => onJump(item.field)} style={{ flex: 1, minWidth: 0, borderRadius: 4 }} px={4} py={3}
+                    className={classes.problem} aria-label={`Go to ${item.field || "the spec"}: ${item.message}`}>
+                    {row}
+                  </UnstyledButton>
+                ) : <Box style={{ flex: 1, minWidth: 0 }} px={4} py={3}>{row}</Box>}
+                {item.fix && canEdit && (
+                  <Button size="compact-xs" variant="light" onClick={() => onFix(item)} mt={2}>
+                    {item.fix.label}
+                  </Button>
+                )}
+              </Group>
+            );
+          })}
         </Stack>
       )}
     </Panel>
   );
 }
 
-/** The tool as an agent receives it in tools/list. */
+/** The tool as an agent receives it in tools/list: the description with "Not for" added, as the MCP server lists it. */
 export function AgentView({ spec }: { spec: Record<string, unknown> }) {
   const name = `${String(spec.group ?? "")}_${String(spec.name ?? "")}`;
-  const listed: Record<string, unknown> = { name, description: spec.description ?? "", inputSchema: spec.input_schema ?? {} };
+  const description = agentDescription(spec);
+  const listed: Record<string, unknown> = { name, description, inputSchema: spec.input_schema ?? {} };
   const annotations = spec.annotations && typeof spec.annotations === "object" && Object.keys(spec.annotations).length > 0 ? spec.annotations : undefined;
   if (annotations) listed.annotations = annotations;
   const text = pretty(listed);
@@ -96,8 +105,8 @@ export function AgentView({ spec }: { spec: Record<string, unknown> }) {
           </Alert>
         )}
         <Text ff="monospace" fw={700} size="sm" style={{ overflowWrap: "anywhere" }}>{name}</Text>
-        <Text size="sm" style={{ whiteSpace: "pre-wrap" }} c={spec.description ? undefined : "dimmed"}>
-          {String(spec.description || "No description: the agent has nothing to choose this tool by.")}
+        <Text size="sm" style={{ whiteSpace: "pre-wrap" }} c={description ? undefined : "dimmed"}>
+          {description || "No description: the agent has nothing to choose this tool by."}
         </Text>
         <CodePreview text={pretty(spec.input_schema ?? {})} maxLines={14} />
       </Stack>

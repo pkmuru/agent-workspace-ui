@@ -13,6 +13,7 @@ export const LIMITS = {
   files: 20,
   path: 200,
   agentSkills: 50,
+  agentId: 128,
   /** Linked tools: how many, and a name's length. */
   tools: 20,
   toolName: 64,
@@ -24,6 +25,7 @@ export const LIMITS = {
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const RESERVED_NAMES = ["agents", "published", "deleted"];
 const TOOL_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
+const AGENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 
 /** What is wrong with a skill name, or null: the API's rule. */
 export function nameProblem(name: string): string | null {
@@ -31,6 +33,14 @@ export function nameProblem(name: string): string | null {
   if (name.length > LIMITS.name) return `At most ${LIMITS.name} characters.`;
   if (!NAME_PATTERN.test(name)) return "Lowercase letters and digits, words joined by single hyphens (kyc-checklist).";
   if (RESERVED_NAMES.includes(name)) return `"${name}" is reserved.`;
+  return null;
+}
+
+/** What is wrong with an agent ID (Agent defaults, `?agentId=`), or null: the API's rule. */
+export function agentIdProblem(id: string): string | null {
+  if (!id) return "Enter an agent ID.";
+  if (id.length > LIMITS.agentId) return `At most ${LIMITS.agentId} characters.`;
+  if (!AGENT_ID_PATTERN.test(id)) return "Letters, digits and . _ : - only, starting with a letter or digit.";
   return null;
 }
 

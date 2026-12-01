@@ -130,7 +130,7 @@ describe("catalog API client", () => {
     expect(error.problems).toEqual([
       { field: "path", message: "String should match pattern '^/'" },
       { field: "errors.0.status", message: "Input should be less than or equal to 599" },
-      { field: "", message: "Value error, group_name must be at most 64 characters" },
+      { field: "", message: "group_name must be at most 64 characters" },
     ]);
     expect(error.message).toBe("path: String should match pattern '^/' (and 2 more)");
   });

@@ -101,11 +101,13 @@ export interface CatalogTool {
   /** The name the agent sees: `<group>_<name>`. */
   name: string;
   description: string;
+  /** When the agent must not use it (the tool spec's field); the MCP server adds it to the description. */
+  not_for?: string;
   enabled: boolean;
   state: SkillState;
 }
 
-const CatalogToolSpecSchema = z.object({ description: z.string().default(""), enabled: z.boolean().default(true) });
+const CatalogToolSpecSchema = z.object({ description: z.string().default(""), not_for: z.string().default(""), enabled: z.boolean().default(true) });
 
 /** GET /api/catalog/tools, reduced to what CatalogTool holds. */
 export const CatalogToolListSchema = z.object({

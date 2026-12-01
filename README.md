@@ -204,6 +204,9 @@ place.
   JSON (the whole draft, two-way; invalid JSON never reaches the form). Beside it: **Checks**
   (live, each jumps to its field; the server's publish problems join them), **What the agent sees**
   and the **Test** panel.
+- **Not for** (Basics, under Description): when the agent must not use a tool, one case per line,
+  and what to use instead ("Insert a tool name…" puts another tool's name at the cursor). The MCP
+  server adds it to the description the agent reads, and "What the agent sees" shows the result.
 - **Test**: a form from `input_schema` (pre-filled from the last values for that tool, kept in
   `localStorage`, else defaults and examples; a pre-filled value follows the schema while you have
   not changed it, each argument's `examples` are offered as chips, and "Reset to examples" brings

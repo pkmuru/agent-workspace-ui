@@ -50,7 +50,7 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
   const backends = useCatalogList("backends");
   const tools = useCatalogList("tools");
   const readOnly = useReadOnlyReason();
-  const publishedCatalog = usePublishedCatalog(!!entry.data?.published);
+  const publishedCatalog = usePublishedCatalog(!!entry.data?.published || kind === "tools");
 
   const edit = (section: Section | null = null) => go({ ...emptyCatalogRoute(kind), name, section });
   const jump = (field: string) => edit(sectionOf(kind, field));
@@ -73,7 +73,7 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
   if (!entry.data) return <Stack gap="sm"><Skeleton h={24} w={200} /><Skeleton h={32} /><Skeleton h={160} /><Skeleton h={240} /></Stack>;
 
   const { draft, published, state } = entry.data;
-  const checks = (kind === "tools" ? toolChecks(draft, { backends: backends.data }) : backendChecks(draft, {}))
+  const checks = (kind === "tools" ? toolChecks(draft, { backends: backends.data, tools: tools.data, published: publishedCatalog.data }) : backendChecks(draft, {}))
     .map((check) => ({ ...check, source: "check" as const }));
   const notServed = publishedCatalog.data && tools.data && backends.data
     ? notServedReason(kind, name, { tools: tools.data, backends: backends.data, published: publishedCatalog.data })

@@ -12,6 +12,11 @@ import { z } from "zod";
 export const CATALOG_NAME = /^[a-z][a-z0-9_]*$/;
 /** Many agents accept tool names up to 64 characters (the API's TOOL_NAME_MAX). */
 export const TOOL_NAME_MAX = 64;
+/** The API's limits on a tool's text (it refuses more on save). */
+export const DESCRIPTION_MAX = 4_000;
+export const NOT_FOR_MAX = 1_000;
+/** A whole tool or backend spec, as JSON. */
+export const SPEC_JSON_MAX = 50_000;
 
 export type CatalogKind = "backends" | "tools";
 
@@ -58,6 +63,8 @@ export const ToolSpecSchema = z.looseObject({
   name: Name,
   group: Name,
   description: z.string(),
+  /** When the agent must not use the tool, one case per line; the MCP server adds it to the description (agentDescription.ts). */
+  not_for: z.string().default(""),
   annotations: z.record(z.string(), Json).default({}),
   enabled: z.boolean().default(true),
   input_schema: z.record(z.string(), Json).default({ type: "object", properties: {} }),

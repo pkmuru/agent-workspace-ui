@@ -204,6 +204,8 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
   const savedName = entry?.name ?? null;
   const section: Section = route.section ?? "basics";
   const published = entry?.published ?? null;
+  // A tool needs it for its checks too: "Not for" may name a tool that agents don't get.
+  const publishedCatalog = usePublishedCatalog(!!published || kind === "tools");
 
   useUnsavedGuard(dirty && canEdit, route, savedName ?? `the new ${LABEL[kind]}`);
 
@@ -215,12 +217,14 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
 
   // ---- problems ----
   const checks = useMemo(() => {
-    const list = kind === "tools" ? toolChecks(spec, { backends: backends.data, jsonErrors: editor.jsonErrors }) : backendChecks(spec, { jsonErrors: editor.jsonErrors });
+    const list = kind === "tools"
+      ? toolChecks(spec, { backends: backends.data, tools: tools.data, published: publishedCatalog.data, jsonErrors: editor.jsonErrors })
+      : backendChecks(spec, { jsonErrors: editor.jsonErrors });
     if (isNew && takenNames.includes(name)) {
       list.unshift({ id: "taken", level: "error", field: "name", message: `A ${LABEL[kind]} named ${name} exists already: saving would overwrite it. Choose another name.` });
     }
     return list;
-  }, [kind, spec, backends.data, editor.jsonErrors, isNew, takenNames, name]);
+  }, [kind, spec, backends.data, tools.data, publishedCatalog.data, editor.jsonErrors, isNew, takenNames, name]);
 
   const items: ProblemItem[] = useMemo(() => [
     ...editor.serverProblems.map((p, i) => ({ id: `server:${i}`, level: "error" as const, field: p.field, message: p.message, source: p.source })),
@@ -296,7 +300,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
         editor.setServerProblems(error.problems.map((p) => ({ ...p, source: "publish" })));
         toast.error("Not published", `${error.problems.length === 1 ? "1 problem" : `${error.problems.length} problems`}: see Checks, next to the Test panel.`);
         const [first] = error.problems;
-        if (first) jump(first.field);
+        if (first?.field) jump(first.field);
       } else toast.error("Not published", error instanceof Error ? error.message : String(error));
     }
   }, [canEdit, dirty, save, savedName, actions, editor, live, jump]);
@@ -359,7 +363,6 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
     ? <Text size="sm">{linkedByText(linkedBy)} Agents using these skills will not be able to call it.</Text>
     : null;
   const state = entry ? (dirty && entry.published ? "changed" : entry.state) : null;
-  const publishedCatalog = usePublishedCatalog(!!published);
   const notServed = useMemo(
     () => (savedName && publishedCatalog.data && tools.data && backends.data
       ? notServedReason(kind, savedName, { tools: tools.data, backends: backends.data, published: publishedCatalog.data })
@@ -381,7 +384,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
     form = section === "arguments" ? <ArgumentsSection {...formProps} />
       : section === "call" ? <CallSection {...formProps} />
       : section === "response" ? <ResponseSection {...formProps} onTrySelect={() => go({ ...route, tab: "edit", test: true })} />
-      : <BasicsSection {...formProps} backends={backends.data} onOpenBackend={openBackend} />;
+      : <BasicsSection {...formProps} backends={backends.data} tools={tools.data} onOpenBackend={openBackend} />;
   } else {
     form = section === "auth" ? <BackendAuth {...formProps} /> : section === "advanced" ? <BackendAdvanced {...formProps} /> : <BackendBasics {...formProps} />;
   }

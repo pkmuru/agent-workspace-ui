@@ -86,8 +86,11 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   rights. They copy the catalog's split: `skillsApi.ts` and `skillSchema.ts` (our API's
   `/api/skills`), `useSkills.ts` (queries and actions), `skillsRoute.ts` (the page URLs), the
   list, `NewSkillDialog.tsx`, `AgentDefaults.tsx`, the editor in `editor/` (files column, SKILL.md
-  pane in CodeMirror, inspector, Changes, History) and the pure checks, SKILL.md assembly and
-  bundle diff in `spec/`. Generic pieces the catalog uses too live in `ui/` and `lib/`.
+  pane in CodeMirror, inspector, Changes, History, the References drawer and the "/" suggestions
+  in `referenceCompletions.ts`) and the pure checks, SKILL.md assembly, bundle diff and
+  references (`skillReferences.ts`: what to list, insert and link) in `spec/`. Generic pieces the
+  catalog uses too live in `ui/` and `lib/`. The catalog's "Used by skills" makes its own call to
+  `/api/skills` (`catalogApi.ts`), so neither feature imports the other.
 - The "/" menu in the composer (`src/features/chat/`): `slashQuery.ts` finds the `/query` before
   the caret (pure); `contextSources.tsx` holds `CONTEXT_SOURCES`, one object per tab (Skills from
   `usePublishedSkills` in `features/skills`, Contacts from `searchPeople`), each with its own
@@ -109,7 +112,7 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
 - URL: `?agent=<assistant id>&thread=<thread id>`; `?project=<id>` is a project page and
   `?agent=…&project=<id>` a new chat that is filed in that project once the server creates it;
   `?catalog=…` is the tool catalog and `?skills…` the Skills pages (`app/useRoute.ts`, with
-  `features/skills/skillsRoute.ts`: `?skills`, `?skills=agents`, `?skills&name=…[&file=…|&tab=…]`).
+  `features/skills/skillsRoute.ts`: `?skills`, `?skills=agents`, `?skills&name=…[&file=…&refs=…|&tab=…]`).
   Conversations live on the Agent Server (`/threads/search`, newest first); which chat is in which
   project lives in our API.
 
@@ -149,7 +152,10 @@ npm test          # architecture rules (src/test/architecture.test.ts),
                   # transcript, interrupts, agent client, event log, projects API calls, sidebar grouping, route URLs,
                   # catalog: schemas, API and MCP calls (both 422 shapes), schema <-> property list,
                   # templates / request preview (the MCP server's own cases), live checks, test errors,
+                  # the description the agent reads ("Not for", the MCP server's cases), the Basics form,
+                  # the API client's 422 messages,
                   # skills: API calls, route URLs, checks, SKILL.md, bundle diff, the editor's files column,
+                  # the References drawer and the "/" suggestions,
                   # chat "/" menu: /query rules, skill_selection, send with references, the composer
 npm run build     # typecheck + production build (emits index.html and redirect.html)
 ```

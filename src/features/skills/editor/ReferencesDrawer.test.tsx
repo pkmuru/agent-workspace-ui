@@ -33,7 +33,7 @@ vi.mock("@/ui/CodeEditor", async () => {
 
 const saved: SkillSpec = { name: "contacts", description: "Find people.", instructions: "# Contacts\n", files: { "references/api.md": "# API" }, tools: [] };
 const catalogTools: CatalogTool[] = [
-  { name: "orders_get", description: "Get one order.", enabled: true, state: "published" },
+  { name: "orders_get", description: "Get one order.", not_for: "Listing orders.", enabled: true, state: "published" },
   { name: "insights_get", description: "Client insights.", enabled: true, state: "draft" },
 ];
 const skills = [
@@ -67,6 +67,11 @@ describe("References drawer", () => {
     expect(linkedChip("orders_get")).toBeInTheDocument();
     // Linked now: the row offers Unlink, and inserting again links nothing more.
     expect(within(row("orders_get")).getByRole("button", { name: "Unlink" })).toBeInTheDocument();
+  });
+
+  it("shows a tool's Not for under its description", () => {
+    render(<Harness />);
+    expect(within(row("orders_get")).getByText("Not for: Listing orders.")).toBeInTheDocument();
   });
 
   it("links and unlinks without touching the text", async () => {

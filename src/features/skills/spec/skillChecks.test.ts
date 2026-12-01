@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogTool, SkillSpec, SkillSummary } from "@/features/skills/skillSchema";
-import { fileOfField, nameProblem, pathProblem, referencedPaths, skillChecks, toolNameProblem } from "./skillChecks";
+import { agentIdProblem, fileOfField, nameProblem, pathProblem, referencedPaths, skillChecks, toolNameProblem } from "./skillChecks";
 
 const good: SkillSpec = {
   name: "contacts",
@@ -24,6 +24,18 @@ describe("nameProblem", () => {
     expect(nameProblem("agents")).not.toBeNull();
     expect(nameProblem("published")).not.toBeNull();
     expect(nameProblem("deleted")).not.toBeNull();
+  });
+});
+
+describe("agentIdProblem", () => {
+  it("follows the API's rule", () => {
+    for (const id of ["staat-assist", "a", "agent.v2:prod_1", "A9", "x".repeat(128)]) expect(agentIdProblem(id)).toBeNull();
+    expect(agentIdProblem("")).toBe("Enter an agent ID.");
+    expect(agentIdProblem("my agent")).toBe("Letters, digits and . _ : - only, starting with a letter or digit.");
+    expect(agentIdProblem("-agent")).not.toBeNull();
+    expect(agentIdProblem(".agent")).not.toBeNull();
+    expect(agentIdProblem("agent/1")).not.toBeNull();
+    expect(agentIdProblem("x".repeat(129))).toBe("At most 128 characters.");
   });
 });
 

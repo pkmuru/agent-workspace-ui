@@ -30,6 +30,9 @@ function fieldOf(loc: unknown[]): string {
   return parts.join(".");
 }
 
+/** Pydantic starts a validator's message with this; users read the rest. */
+const VALUE_ERROR = "Value error, ";
+
 function problemsOf(detail: unknown): FieldProblem[] {
   if (!Array.isArray(detail)) return [];
   const problems: FieldProblem[] = [];
@@ -37,7 +40,10 @@ function problemsOf(detail: unknown): FieldProblem[] {
     if (!item || typeof item !== "object") continue;
     const { field, message, loc, msg } = item as Record<string, unknown>;
     if (typeof message === "string") problems.push({ field: typeof field === "string" ? field : "", message });
-    else if (typeof msg === "string") problems.push({ field: Array.isArray(loc) ? fieldOf(loc) : "", message: msg });
+    else if (typeof msg === "string") {
+      // A problem with the whole body (loc ["body"]) has no field: its message names the place itself.
+      problems.push({ field: Array.isArray(loc) ? fieldOf(loc) : "", message: msg.startsWith(VALUE_ERROR) ? msg.slice(VALUE_ERROR.length) : msg });
+    }
   }
   return problems;
 }

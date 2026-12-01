@@ -17,6 +17,8 @@ export interface ReferenceRow {
   kind: ReferenceKind;
   name: string;
   description: string;
+  /** A tool's "Not for", if it has one. */
+  notFor?: string;
   /** "Draft", "Disabled" or "not in the tool catalog". */
   badge: string | null;
   /** A tool linked to this skill. */
@@ -72,12 +74,12 @@ export function referenceRows(kind: ReferenceKind, data: ReferenceData, search =
     const toolBadge = (tool: CatalogTool | undefined) => (!tool ? "not in the tool catalog" : tool.state === "draft" ? "Draft" : !tool.enabled ? "Disabled" : null);
     const linked = spec.tools.map((name) => {
       const tool = byName.get(name);
-      return { kind, name, description: tool?.description ?? "", badge: data.tools ? toolBadge(tool) : null, linked: true };
+      return { kind, name, description: tool?.description ?? "", notFor: tool?.not_for, badge: data.tools ? toolBadge(tool) : null, linked: true };
     });
     const rest = catalog
       .filter((t) => !spec.tools.includes(t.name))
       .sort((a, b) => Number(a.state === "draft") - Number(b.state === "draft") || a.name.localeCompare(b.name))
-      .map((t) => ({ kind, name: t.name, description: t.description, badge: toolBadge(t), linked: false }));
+      .map((t) => ({ kind, name: t.name, description: t.description, notFor: t.not_for, badge: toolBadge(t), linked: false }));
     rows = [...linked, ...rest];
   } else if (kind === "skills") {
     rows = (data.skills ?? [])

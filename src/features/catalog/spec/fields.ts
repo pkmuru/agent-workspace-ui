@@ -21,6 +21,7 @@ const TOOL_FIELD_SECTION: Record<string, ToolSection> = {
   name: "basics",
   group: "basics",
   description: "basics",
+  not_for: "basics",
   backend: "basics",
   enabled: "basics",
   annotations: "basics",

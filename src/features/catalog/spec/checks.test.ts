@@ -109,6 +109,52 @@ describe("tool checks", () => {
   });
 });
 
+describe("tool checks: Not for and sizes", () => {
+  const published = (name: string, enabled = true): CatalogEntry => ({ ...entry(name, true), published: { name, enabled, backend: "orders" } });
+  const backends = [{ ...entry("orders", true), published: { name: "orders", enabled: true } }];
+  const servedTool = { group: "insights", name: "get", backend: "orders" };
+  const ctx = {
+    backends,
+    tools: [published("insights_get"), published("orders_list", false), entry("tickets_get", false)],
+    published: { version: "v1", backends: [{ name: "orders" }], tools: [servedTool] },
+  };
+  const notFor = (text: string) => messages(toolChecks(tool({ not_for: text }), ctx));
+
+  it("is fine naming a tool agents get", () => {
+    expect(notFor("Looking up clients: use insights_get instead.")).toEqual([]);
+  });
+
+  it("warns about a tool agents don't get: unpublished or turned off", () => {
+    expect(notFor("Lists: use orders_list.\nTickets: tickets_get.")).toEqual([
+      expect.stringMatching(/^not_for: "Not for" names orders_list, which agents don't get\. orders_list is turned off/),
+      "not_for: \"Not for\" names tickets_get, which agents don't get. tickets_get is not published.",
+    ]);
+  });
+
+  it("matches whole words only, and warns when it names the tool itself", () => {
+    expect(notFor("orders_list_all and my_tickets_get")).toEqual([]);
+    expect(notFor("Use orders_get.")).toEqual(['not_for: "Not for" names this tool itself: name the tool to use instead.']);
+  });
+
+  it("refuses a Not for over 1,000 characters", () => {
+    expect(notFor("x".repeat(1_001))).toContain('not_for: "Not for" has 1,001 characters: at most 1,000.');
+  });
+
+  it("warns over 1,024 characters with Not for, and refuses a description over 4,000", () => {
+    const long = (n: number) => `Get one order. ${"x".repeat(n - 15)}`;
+    expect(messages(toolChecks(tool({ description: long(1_000), not_for: "" })))).toEqual([]);
+    expect(messages(toolChecks(tool({ description: long(1_000), not_for: "Listing orders." })))).toEqual([
+      'description: Some model APIs refuse a tool description over 1,024 characters (with "Not for").',
+    ]);
+    expect(messages(toolChecks(tool({ description: long(4_001) })))).toEqual(["description: Description has 4,001 characters: at most 4,000."]);
+  });
+
+  it("refuses a tool over 50,000 characters as JSON", () => {
+    const checks = toolChecks(tool({ errors: [{ status: 404, contains: null, message: "x".repeat(50_000) }] }));
+    expect(messages(checks)).toEqual([": This tool is too large to save. Shorten the argument schema or the templates."]);
+  });
+});
+
 describe("backend checks", () => {
   const backend = (fields: Record<string, unknown> = {}) => ({ ...BACKEND_STARTERS[0].build(""), ...fields });
 

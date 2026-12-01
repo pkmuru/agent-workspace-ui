@@ -1,5 +1,6 @@
 import { Badge, Box, Button, CopyButton, Group, Stack, Text, ThemeIcon, UnstyledButton } from "@mantine/core";
 import { IconAlertTriangle, IconCircleCheck, IconCircleX } from "@tabler/icons-react";
+import { agentDescription } from "@/features/skills/spec/agentDescription";
 import { fileOfField, type SkillCheck } from "@/features/skills/spec/skillChecks";
 import { catalogueLine, estimateTokens, skillMarkdown } from "@/features/skills/spec/skillMarkdown";
 import type { CatalogTool, SkillSpec } from "@/features/skills/skillSchema";
@@ -9,9 +10,7 @@ import classes from "@/features/skills/skills.module.css";
 
 /** Where a problem is, for people: "SKILL.md › description" or the file's path. */
 function placeOf(field: string): string {
-  const file = fileOfField(field);
-  if (file) return file;
-  return field ? `SKILL.md › ${field}` : "SKILL.md";
+  return fileOfField(field) ?? `SKILL.md › ${field}`;
 }
 
 /** Every problem, clickable: it opens the file or field it is about. A hint may offer "Link it". */
@@ -35,25 +34,31 @@ function ChecksPanel({ items, canEdit, onJump, onLink }: { items: SkillCheck[]; 
         </Group>
       ) : (
         <Stack gap={2}>
-          {items.map((item) => (
-            <Group key={item.id} gap={4} wrap="nowrap" align="flex-start">
-              <UnstyledButton onClick={() => onJump(item.field)} px={4} py={3} className={classes.problem} style={{ borderRadius: 4, flex: 1 }}
-                aria-label={`Go to ${placeOf(item.field)}: ${item.message}`}>
-                <Group gap={6} wrap="nowrap" align="flex-start">
-                  <Box mt={2} c={item.level === "error" ? "red.7" : "yellow.7"} style={{ flexShrink: 0 }}>
-                    {item.level === "error" ? <IconCircleX size={15} /> : <IconAlertTriangle size={15} />}
-                  </Box>
-                  <Box style={{ minWidth: 0 }}>
-                    <Text size="sm" style={{ overflowWrap: "anywhere" }}>{item.message}</Text>
-                    <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
-                      {placeOf(item.field)}
-                    </Text>
-                  </Box>
-                </Group>
-              </UnstyledButton>
-              {item.link && canEdit && <Button size="compact-xs" variant="light" mt={3} onClick={() => onLink(item.link!)}>Link it</Button>}
-            </Group>
-          ))}
+          {items.map((item) => {
+            const row = (
+              <Group gap={6} wrap="nowrap" align="flex-start">
+                <Box mt={2} c={item.level === "error" ? "red.7" : "yellow.7"} style={{ flexShrink: 0 }}>
+                  {item.level === "error" ? <IconCircleX size={15} /> : <IconAlertTriangle size={15} />}
+                </Box>
+                <Box style={{ minWidth: 0 }}>
+                  <Text size="sm" style={{ overflowWrap: "anywhere" }}>{item.message}</Text>
+                  {item.field && <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>{placeOf(item.field)}</Text>}
+                </Box>
+              </Group>
+            );
+            return (
+              <Group key={item.id} gap={4} wrap="nowrap" align="flex-start">
+                {/* A problem the API found with the whole skill has no field and names the place itself: it jumps nowhere. */}
+                {item.field ? (
+                  <UnstyledButton onClick={() => onJump(item.field)} px={4} py={3} className={classes.problem} style={{ borderRadius: 4, flex: 1 }}
+                    aria-label={`Go to ${placeOf(item.field)}: ${item.message}`}>
+                    {row}
+                  </UnstyledButton>
+                ) : <Box px={4} py={3} style={{ flex: 1 }}>{row}</Box>}
+                {item.link && canEdit && <Button size="compact-xs" variant="light" mt={3} onClick={() => onLink(item.link!)}>Link it</Button>}
+              </Group>
+            );
+          })}
         </Stack>
       )}
     </Panel>
@@ -72,14 +77,14 @@ function AgentView({ spec, catalogTools }: { spec: SkillSpec; catalogTools: Cata
         <Text size="sm" ff="monospace" style={{ overflowWrap: "anywhere" }}>{line}</Text>
         {spec.tools.length > 0 && (
           <>
-            <Text size="xs" c="dimmed">The tools it uses:</Text>
+            <Text size="xs" c="dimmed">The tools it uses, as the agent reads them:</Text>
             <Stack gap={2}>
               {spec.tools.map((tool) => {
                 const entry = catalogTools?.find((t) => t.name === tool);
                 return (
                   <Text key={tool} size="xs" style={{ overflowWrap: "anywhere" }}>
                     <Text span ff="monospace" size="xs" fw={600}>{tool}</Text>{" "}
-                    <Text span c="dimmed" size="xs">{entry ? entry.description : catalogTools ? "not in the tool catalog" : ""}</Text>
+                    <Text span c="dimmed" size="xs" style={{ whiteSpace: "pre-wrap" }}>{entry ? agentDescription(entry) : catalogTools ? "not in the tool catalog" : ""}</Text>
                   </Text>
                 );
               })}

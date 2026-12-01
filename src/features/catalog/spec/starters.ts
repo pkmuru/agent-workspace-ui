@@ -25,6 +25,7 @@ export const TOOL_STARTERS: Starter<ToolSpec>[] = [
       group: "orders",
       description:
         "Get one order by its id: status, amount and customer. Use it when the user names an order id. Example: order_id \"ORD-1001\".",
+      not_for: "Listing or searching orders.\nChanging or cancelling an order.",
       annotations: { readOnlyHint: true, openWorldHint: false },
       enabled: true,
       input_schema: {
@@ -57,6 +58,7 @@ export const TOOL_STARTERS: Starter<ToolSpec>[] = [
       group: "tickets",
       description:
         "Create a support ticket for the user. Use it only when the user asks to open or report a ticket. Example: title \"VPN drops every hour\", priority \"high\".",
+      not_for: "",
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       enabled: true,
       input_schema: {
@@ -90,6 +92,7 @@ export const TOOL_STARTERS: Starter<ToolSpec>[] = [
       group: "assistant",
       description:
         "Ask the assistant a question; the answer streams back as text. Use it for open questions about our products. Example: question \"What is the fee for a Swiss equity trade?\".",
+      not_for: "",
       annotations: { readOnlyHint: true, openWorldHint: false },
       enabled: true,
       input_schema: {

@@ -14,6 +14,7 @@ const exampleTool = {
   name: "get",
   group: "orders",
   description: "Get one order by its id: status, amount and the customer.",
+  not_for: "Listing or searching orders: ask the assistant instead.\nChanging or cancelling an order.",
   annotations: { readOnlyHint: true },
   enabled: true,
   input_schema: { type: "object", properties: { order_id: { type: "string" } }, required: ["order_id"] },
@@ -52,7 +53,7 @@ describe("catalog schemas", () => {
 
   it("fill in the API's defaults", () => {
     const tool = ToolSpecSchema.parse({ name: "get", group: "x", description: "d", backend: "b", method: "GET", path: "/" });
-    expect(tool).toMatchObject({ mode: "rest", sse: null, query: null, headers: null, select: null, errors: [], enabled: true, input_schema: { type: "object", properties: {} } });
+    expect(tool).toMatchObject({ not_for: "", mode: "rest", sse: null, query: null, headers: null, select: null, errors: [], enabled: true, input_schema: { type: "object", properties: {} } });
     expect(BackendSpecSchema.parse({ name: "b", base_url: "https://x" })).toMatchObject({ auth: "obo", timeout_seconds: 30, api_key_header: "X-Api-Key" });
   });
 
