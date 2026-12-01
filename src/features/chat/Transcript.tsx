@@ -4,7 +4,8 @@ import { memo } from "react";
 import { GenericApproval } from "@/features/tool-ui/GenericApproval";
 import type { ActivityStep, AssistantItem, InterruptResponse, PendingInterrupt, Turn } from "@/lib/agent-server/agentTypes";
 import { ActivityGroup } from "./ActivityGroup";
-import { Markdown } from "./Markdown";
+import { ReferenceChips } from "./ContextChips";
+import { Markdown } from "@/ui/Markdown";
 import { ToolOutput } from "./ToolOutput";
 import type { AgentChat } from "./useAgentChat";
 import classes from "./Transcript.module.css";
@@ -59,13 +60,16 @@ const TurnView = memo(function TurnView({ turn, running, durationSeconds, ...int
   return (
     <Stack gap="md">
       {turn.user && (
-        <Group justify="flex-end">
-          <Paper className={classes.userBubble} px="md" py="xs">
-            <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
-              {turn.user.text}
-            </Text>
-          </Paper>
-        </Group>
+        <Stack gap={6}>
+          <Group justify="flex-end">
+            <Paper className={classes.userBubble} px="md" py="xs">
+              <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
+                {turn.user.text}
+              </Text>
+            </Paper>
+          </Group>
+          {turn.user.references && <ReferenceChips references={turn.user.references} />}
+        </Stack>
       )}
       <ActivityGroup steps={turn.steps} running={running} durationSeconds={durationSeconds} interrupts={interaction.interrupts} />
       {turn.assistant.map((item) => (

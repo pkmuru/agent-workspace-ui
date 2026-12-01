@@ -1,7 +1,8 @@
 import { ActionIcon, Alert, Anchor, Badge, Box, Button, Checkbox, Code, Collapse, Group, NumberInput, Paper, Radio, SegmentedControl, Select, SimpleGrid, Stack, Switch, TagsInput, Text, TextInput, Textarea, Tooltip } from "@mantine/core";
 import { IconAlertTriangle, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArgChips, JsonField, StateBadge, besideOthers, insertAtCursor } from "@/features/catalog/catalogUi";
+import { ArgChips, CATALOG_STATE_HINTS, JsonField, besideOthers, insertAtCursor } from "@/features/catalog/catalogUi";
+import { StateBadge } from "@/ui/entryUi";
 import { type CatalogEntry, HTTP_METHODS, TOOL_NAME_MAX } from "@/features/catalog/spec/catalogSchema";
 import { ANNOTATION_KEYS } from "@/features/catalog/spec/checks";
 import { fieldDomId } from "@/features/catalog/spec/fields";
@@ -82,7 +83,7 @@ export function BasicsSection({ spec, set, errorOf, isNew, canEdit, backends, on
           onChange={(v) => set("backend", v ?? "")} error={errorOf("backend")} disabled={!canEdit} styles={mono} nothingFoundMessage="No such backend" />
         {backend && (
           <Group gap="xs" wrap="nowrap">
-            <StateBadge state={backend.state} size="xs" />
+            <StateBadge hints={CATALOG_STATE_HINTS} state={backend.state} size="xs" />
             <Text size="xs" ff="monospace" c="dimmed" style={{ overflowWrap: "anywhere" }}>{backendUrl}</Text>
             <Anchor size="xs" component="button" type="button" onClick={() => onOpenBackend(backend.name)}>Open</Anchor>
           </Group>

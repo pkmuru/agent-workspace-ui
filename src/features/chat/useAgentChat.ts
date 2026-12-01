@@ -1,9 +1,11 @@
 import type { Client, Message } from "@langchain/langgraph-sdk";
 import { useStream } from "@langchain/langgraph-sdk/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ChatError, InterruptResponse, PendingInterrupt, TranscriptItem, Turn } from "@/lib/agent-server/agentTypes";
+import { z } from "zod";
+import type { ChatError, InterruptResponse, MessageReference, PendingInterrupt, TranscriptItem, Turn } from "@/lib/agent-server/agentTypes";
 import { toChatError } from "@/lib/agent-server/errors";
 import { normalizeInterrupts, resumeValue } from "./interrupts";
+import type { SkillSelection, StreamedSkills } from "./skillSelection";
 import { buildTranscript, createTranscriptCache, groupTurns, openToolCalls } from "./transcript";
 
 interface AgentState extends Record<string, unknown> {
@@ -17,6 +19,30 @@ export interface UseAgentChatOptions {
   threadId: string | null;
   /** Called once the server has created the thread for a new conversation. */
   onThreadId: (threadId: string) => void;
+}
+
+/** Extras that go with a message. */
+export interface SendOptions {
+  /** What the user pointed at ("/" menu): stored in the message's `additional_kwargs.references`. */
+  references?: MessageReference[];
+  /** The conversation's new skill selection; only when the user changed it. */
+  skillSelection?: SkillSelection;
+}
+
+/** The skills part of the state an agent with the skills middleware streams back. */
+const StreamedSkillsSchema = z.object({
+  skill_mode: z.enum(["defaults", "custom", "none"]),
+  skill_pins: z.record(z.string(), z.number()).nullish(),
+});
+
+/** The streamed skill state, or undefined when the agent sends none. */
+function streamedSkills(values: unknown): StreamedSkills | undefined {
+  const parsed = StreamedSkillsSchema.safeParse(values);
+  return parsed.success ? { mode: parsed.data.skill_mode, pins: parsed.data.skill_pins ?? {} } : undefined;
+}
+
+function sameSkills(a: StreamedSkills | undefined, b: StreamedSkills | undefined): boolean {
+  return a === b || (!!a && !!b && a.mode === b.mode && JSON.stringify(a.pins) === JSON.stringify(b.pins));
 }
 
 export interface AgentChat {
@@ -33,7 +59,9 @@ export interface AgentChat {
   interruptAnswers: Record<string, InterruptResponse>;
   /** True while the agent waits for the user; new messages are blocked until it is answered. */
   blockedByInterrupt: boolean;
-  send: (text: string) => Promise<void>;
+  send: (text: string, options?: SendOptions) => Promise<void>;
+  /** The conversation's skills as the agent streamed them; undefined when it sends none. */
+  skills?: StreamedSkills;
   /** Answer a tool that asked the user for input (e.g. the people picker). */
   respondToTool: (toolCallId: string, result: unknown) => Promise<void>;
   answerInterrupt: (id: string, response: InterruptResponse) => Promise<void>;
@@ -113,18 +141,26 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
   }, []);
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, options: SendOptions = {}) => {
       const { stream, running, interrupts, threadId } = latest.current;
       const content = text.trim();
       if (!content || running || interrupts.length > 0) return;
+      const { references, skillSelection } = options;
       // A stable id lets the server's copy replace the optimistic one (and makes retry idempotent).
-      const message = { id: newId(), type: "human" as const, content };
+      const message = {
+        id: newId(),
+        type: "human" as const,
+        content,
+        ...(references?.length ? { additional_kwargs: { references } } : {}),
+      };
+      // Sent only when the user changed it: the agent keeps the selection with the conversation.
+      const extra = skillSelection ? { skill_selection: skillSelection } : {};
       const isNewThread = !threadId;
       await run(() =>
         stream.submit(
-          { messages: [message] },
+          { messages: [message], ...extra },
           {
-            optimisticValues: (prev) => ({ ...prev, messages: [...(prev.messages ?? []), message] }),
+            optimisticValues: (prev) => ({ ...prev, ...extra, messages: [...(prev.messages ?? []), message] }),
             // Stored on the thread when this message creates it; the sidebar shows it.
             metadata: isNewThread ? { title: content.slice(0, TITLE_LENGTH) } : undefined,
           },
@@ -175,6 +211,14 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
 
   const error = stream.error && !isAbort(stream.error) ? toChatError(stream.error) : undefined;
 
+  // Same content keeps the same object, so the chips do not re-render on every streamed token.
+  const lastSkills = useRef<StreamedSkills | undefined>(undefined);
+  const skills = useMemo(() => {
+    const next = streamedSkills(stream.values);
+    if (!sameSkills(lastSkills.current, next)) lastSkills.current = next;
+    return lastSkills.current;
+  }, [stream.values]);
+
   return {
     transcript,
     turns,
@@ -186,6 +230,7 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
     interruptAnswers,
     blockedByInterrupt: interrupts.length > 0,
     send,
+    skills,
     respondToTool,
     answerInterrupt,
     retry,

@@ -15,6 +15,11 @@ export interface AgentPresentation {
   color: MantineColor;
   /** Starter prompts on an empty chat. */
   suggestions: { text: string; hint?: string; icon?: Icon }[];
+  /**
+   * The id this agent sends to the skills catalogue as agentId; set it only for agents whose
+   * server has the skills middleware.
+   */
+  skillsAgentId?: string;
 }
 
 export const agentPresentation: Record<string, AgentPresentation> = {

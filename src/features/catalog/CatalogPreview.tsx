@@ -8,7 +8,8 @@ import { type Section, sectionOf } from "@/features/catalog/spec/fields";
 import { notServedReason } from "@/features/catalog/spec/served";
 import { TEST_PANEL_ID, TestPanel } from "@/features/catalog/test-panel/TestPanel";
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
-import { StateBadge, WhoWhen } from "./catalogUi";
+import { StateBadge, WhoWhen } from "@/ui/entryUi";
+import { CATALOG_STATE_HINTS } from "./catalogUi";
 import { AgentView, BackendRequestPanel, ChecksPanel, NotServedNote, toolsUsing, UsedByPanel } from "./Inspector";
 import { useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason } from "./useCatalog";
 
@@ -80,7 +81,7 @@ function PreviewBody({ kind, name, test, go, canEdit }: { kind: CatalogKind; nam
   return (
     <Stack gap="sm">
       <Group gap="xs">
-        <StateBadge state={state} />
+        <StateBadge hints={CATALOG_STATE_HINTS} state={state} />
         {draft.enabled === false && <Badge size="sm" variant="outline" color="gray" radius="sm">off</Badge>}
         {kind === "tools" && draft.mode === "sse" && <Badge size="sm" variant="light" color="gray" radius="sm">SSE</Badge>}
       </Group>

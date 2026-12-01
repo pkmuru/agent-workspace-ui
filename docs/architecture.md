@@ -13,16 +13,17 @@ src/
   app/                       the shell: App.tsx (layout, pages), useRoute.ts (URL), sidebar/
   features/agents/           agent chooser, avatar, assistants hook
   features/threads/          threads hook and the chat row (ThreadLink, threadRow)
-  features/chat/             a conversation: ChatView, transcript, composer, useAgentChat
+  features/chat/             a conversation: ChatView, transcript, composer, useAgentChat, the "/" menu
   features/tool-ui/          tool name -> UI: registry.tsx, plus email/, people/, knowledge/
   features/projects/         project page, dialogs, hook, API calls and schema
   features/catalog/          the tool catalog; parts spec/ (pure logic), editor/, test-panel/
-  features/skills/           the Skills page
+  features/skills/           the Skills pages; parts editor/ and spec/ (pure logic)
   features/event-inspector/  the event inspector
   api/                       the HTTP client for our API (http.ts) and the TanStack Query client
   auth/, config/             sign-in (MSAL) and settings
-  ui/                        theme, brand.css, BrandMark, CodePreview, toast
-  lib/                       agent-server/ (LangGraph client, event log, types), format, leaveGuard
+  ui/                        theme, brand.css, BrandMark, CodePreview, toast, Markdown, CodeEditor
+                             (CodeMirror 6), DiffView, entryUi (StateBadge, WhoWhen, Panel, CopyIcon)
+  lib/                       agent-server/ (LangGraph client, event log, types), format, leaveGuard, diff
   assets/, test/             logos and fonts; test setup and the architecture test
 ```
 
@@ -32,7 +33,7 @@ src/
    `useThreads`). Code that ties features together goes in `app/`.
 2. Imports go one way: `app/` → `features/` → common folders (`api`, `auth`, `config`, `ui`, `lib`,
    `assets`, `test`). `main.tsx` imports only `app/` and the common folders.
-3. Features import each other only along `FEATURE_DEPS`: chat → agents, tool-ui;
+3. Features import each other only along `FEATURE_DEPS`: chat → agents, tool-ui, skills;
    threads → agents; projects → threads.
 4. A feature is one flat folder (no `hooks/`, `utils/` or `components/`). A big one is split by
    part, never by kind (`tool-ui/email`, `catalog/editor`). Tool folders never import each other.
@@ -71,8 +72,8 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   streaming stays with `useStream`.
 - `src/features/agents/`: the chooser (`AgentPicker`) and the assistants hook;
   `src/features/threads/`: the threads hook and the chat row (`ThreadLink`, `threadRow`).
-- `src/app/sidebar/` (the sidebar), `src/features/projects/` (project page, dialogs, `useProjects`)
-  and `src/features/skills/SkillsPage.tsx`. `useProjects` updates moves and deletes
+- `src/app/sidebar/` (the sidebar) and `src/features/projects/` (project page, dialogs, `useProjects`).
+  `useProjects` updates moves and deletes
   at once and reloads from the server if it refuses. Chats in projects are fetched by id
   (`/threads/search` with `ids`), since they can be older than the Recent page.
 - `src/features/catalog/`: the Tool catalog pages, loaded only when opened. They talk to our API
@@ -81,6 +82,23 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   server's template rules) in `spec/template.ts`. The OpenAPI import (`OpenApiImport.tsx`) lists a
   spec's endpoints and turns one into a tool draft: our API reads and converts the spec
   (`/api/catalog/openapi/operations`, `/api/catalog/openapi/tool`), and the draft is saved as usual.
+- `src/features/skills/`: the Skills pages, loaded only when opened, with the tool catalog's edit
+  rights. They copy the catalog's split: `skillsApi.ts` and `skillSchema.ts` (our API's
+  `/api/skills`), `useSkills.ts` (queries and actions), `skillsRoute.ts` (the page URLs), the
+  list, `NewSkillDialog.tsx`, `AgentDefaults.tsx`, the editor in `editor/` (files column, SKILL.md
+  pane in CodeMirror, inspector, Changes, History) and the pure checks, SKILL.md assembly and
+  bundle diff in `spec/`. Generic pieces the catalog uses too live in `ui/` and `lib/`.
+- The "/" menu in the composer (`src/features/chat/`): `slashQuery.ts` finds the `/query` before
+  the caret (pure); `contextSources.tsx` holds `CONTEXT_SOURCES`, one object per tab (Skills from
+  `usePublishedSkills` in `features/skills`, Contacts from `searchPeople`), each with its own
+  `useItems` hook; `ContextMenu.tsx` is the generic popover (it renders the active tab's list in a
+  child keyed by the tab) and `ContextChips.tsx` the chip row. A new tab (files, emails, …) is a
+  new object in `CONTEXT_SOURCES`; the menu does not change. Skills belong to the conversation:
+  `ChatView` keeps the change not sent yet and `skillSelection.ts` (pure) turns it and the
+  streamed `skill_mode` / `skill_pins` into the chips and the `skill_selection` run input, sent
+  only when changed. A contact belongs to one message: its name goes in the text and a reference
+  in `additional_kwargs.references`. `useAgentChat.send(text, { references, skillSelection })`
+  sends both; `useAgentChat` also returns the streamed `skills`.
 - `src/features/tool-ui/registry.tsx`: **tool name → UI**. To add a renderer for a tool, add an
   entry with `renderResult`. For a tool that asks the user, add `input.render` (calls
   `respond(result)`). To customise an approval, add `renderApproval`. What a tool shows the user is
@@ -90,7 +108,8 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   → "Search Drs").
 - URL: `?agent=<assistant id>&thread=<thread id>`; `?project=<id>` is a project page and
   `?agent=…&project=<id>` a new chat that is filed in that project once the server creates it;
-  `?catalog=…` is the tool catalog and `?skills` the Skills page (`app/useRoute.ts`).
+  `?catalog=…` is the tool catalog and `?skills…` the Skills pages (`app/useRoute.ts`, with
+  `features/skills/skillsRoute.ts`: `?skills`, `?skills=agents`, `?skills&name=…[&file=…|&tab=…]`).
   Conversations live on the Agent Server (`/threads/search`, newest first); which chat is in which
   project lives in our API.
 
@@ -129,7 +148,9 @@ conversation lengths and keeps browser find (Ctrl+F) working.
 npm test          # architecture rules (src/test/architecture.test.ts),
                   # transcript, interrupts, agent client, event log, projects API calls, sidebar grouping, route URLs,
                   # catalog: schemas, API and MCP calls (both 422 shapes), schema <-> property list,
-                  # templates / request preview (the MCP server's own cases), live checks, test errors
+                  # templates / request preview (the MCP server's own cases), live checks, test errors,
+                  # skills: API calls, route URLs, checks, SKILL.md, bundle diff, the editor's files column,
+                  # chat "/" menu: /query rules, skill_selection, send with references, the composer
 npm run build     # typecheck + production build (emits index.html and redirect.html)
 ```
 

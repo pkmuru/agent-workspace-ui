@@ -1,100 +1,14 @@
-import { ActionIcon, Badge, Box, Button, CopyButton, Group, Paper, Stack, Text, Textarea, Title, Tooltip, UnstyledButton } from "@mantine/core";
-import { IconCheck, IconChevronDown, IconChevronRight, IconCopy } from "@tabler/icons-react";
+import { Button, Group, Stack, Text, Textarea } from "@mantine/core";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { useAuth } from "@/auth/AuthContext";
-import type { CatalogState } from "@/features/catalog/spec/catalogSchema";
 import { fieldDomId } from "@/features/catalog/spec/fields";
-import { fullTime, relativeTime } from "@/lib/format";
+import type { StateHints } from "@/ui/entryUi";
 
-const STATE: Record<CatalogState, { label: string; color: string; hint: string }> = {
-  draft: { label: "Draft", color: "gray", hint: "Never published: the MCP server does not serve it." },
-  published: { label: "Published", color: "teal", hint: "The MCP server serves exactly this draft." },
-  changed: { label: "Changed", color: "orange", hint: "Published, and the draft has changes that are not published yet." },
+/** The catalog's state badge hints: what the MCP server serves. */
+export const CATALOG_STATE_HINTS: StateHints = {
+  draft: "Never published: the MCP server does not serve it.",
+  published: "The MCP server serves exactly this draft.",
+  changed: "Published, and the draft has changes that are not published yet.",
 };
-
-export function StateBadge({ state, size = "sm" }: { state: CatalogState; size?: "xs" | "sm" | "md" }) {
-  const s = STATE[state];
-  return (
-    <Tooltip label={s.hint} withArrow openDelay={300}>
-      <Badge color={s.color} variant={state === "published" ? "light" : "outline"} size={size} radius="sm" style={{ flexShrink: 0 }}>
-        {s.label}
-      </Badge>
-    </Tooltip>
-  );
-}
-
-/**
- * Who changed something: the display name the API recorded at the time, else "you" for the
- * signed-in user, else the Entra object id, shortened.
- */
-export function useWho() {
-  const { user } = useAuth();
-  return (oid: string | null | undefined, name?: string | null) => {
-    if (name?.trim()) return name.trim();
-    if (!oid) return "";
-    if (user.id && oid === user.id) return "you";
-    return oid.length > 12 ? `${oid.slice(0, 8)}…` : oid;
-  };
-}
-
-/** The tooltip of a change: the exact time, the display name and the Entra object id. */
-export function whoWhenDetail(by: string | null, name: string | null | undefined, at: string) {
-  return `${fullTime(at)}${by ? ` · ${name?.trim() ? `${name.trim()}, ` : ""}object id ${by}` : ""}`;
-}
-
-export function WhoWhen({ by, name, at, verb }: { by: string | null; name?: string | null; at: string | null; verb?: string }) {
-  const who = useWho();
-  if (!at) return null;
-  const person = who(by, name);
-  return (
-    <Tooltip label={whoWhenDetail(by, name, at)} withArrow openDelay={300}>
-      <Text span size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-        {verb ? `${verb} ` : ""}
-        {relativeTime(at)}
-        {person ? ` by ${person}` : ""}
-      </Text>
-    </Tooltip>
-  );
-}
-
-export function CopyIcon({ value, label = "Copy" }: { value: string; label?: string }) {
-  return (
-    <CopyButton value={value} timeout={1500}>
-      {({ copied, copy }) => (
-        <Tooltip label={copied ? "Copied" : label} withArrow>
-          <ActionIcon variant="subtle" color={copied ? "teal" : "gray"} size="sm" onClick={copy} aria-label={label}>
-            {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
-          </ActionIcon>
-        </Tooltip>
-      )}
-    </CopyButton>
-  );
-}
-
-/** A titled block of the inspector column; collapsible. */
-export function Panel({ title, right, children, defaultOpen = true, id }: { title: ReactNode; right?: ReactNode; children: ReactNode; defaultOpen?: boolean; id?: string }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <Paper withBorder radius="sm" id={id}>
-      <Group justify="space-between" wrap="nowrap" px="sm" py={8} gap="xs">
-        <UnstyledButton onClick={() => setOpen((o) => !o)} aria-expanded={open} style={{ flex: 1, minWidth: 0 }}>
-          <Group gap={6} wrap="nowrap">
-            {open ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
-            <Title order={4} fz="sm" fw={700}>
-              {title}
-            </Title>
-          </Group>
-        </UnstyledButton>
-        {right}
-      </Group>
-      {open && (
-        <Box px="sm" pb="sm">
-          {children}
-        </Box>
-      )}
-    </Paper>
-  );
-}
 
 /** Pretty JSON text of a value. */
 /**

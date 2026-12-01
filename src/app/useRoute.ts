@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type CatalogRoute, parseCatalogRoute, writeCatalogRoute } from "@/features/catalog/catalogRoute";
+import { emptySkillsRoute, type SkillsRoute, parseSkillsRoute, writeSkillsRoute } from "@/features/skills/skillsRoute";
 import { mayLeave } from "@/lib/leaveGuard";
 
 /**
@@ -10,7 +11,7 @@ import { mayLeave } from "@/lib/leaveGuard";
  *   /?project=<id>             a project's page
  *   /?agent=…&project=<id>     new chat in that project (kept after the thread is created)
  *   /?catalog=tools|backends…  the tool catalog (see features/catalog/catalogRoute.ts)
- *   /?skills                   the Skills page
+ *   /?skills…                  the Skills pages (see features/skills/skillsRoute.ts)
  */
 export interface Route {
   agentId: string | null;
@@ -19,29 +20,29 @@ export interface Route {
   projectId: string | null;
   /** The tool catalog pages; the other fields are null then. */
   catalog: CatalogRoute | null;
-  /** The Skills page; the other fields are null then. */
-  skills: boolean;
+  /** The Skills pages; the other fields are null then. */
+  skills: SkillsRoute | null;
   /** Changes whenever a different chat is opened; used as the chat view's key. */
   session: number;
 }
 
 export type Place = Omit<Route, "session">;
 
-const nowhere: Place = { agentId: null, threadId: null, projectId: null, catalog: null, skills: false };
+const nowhere: Place = { agentId: null, threadId: null, projectId: null, catalog: null, skills: null };
 
 /** The place a query string names. */
 export function readPlace(search: string): Place {
   const params = new URLSearchParams(search);
   const catalog = parseCatalogRoute(params);
   if (catalog) return { ...nowhere, catalog };
-  if (params.has("skills")) return { ...nowhere, skills: true };
+  const skills = parseSkillsRoute(params);
+  if (skills) return { ...nowhere, skills };
   return { ...nowhere, agentId: params.get("agent"), threadId: params.get("thread"), projectId: params.get("project") };
 }
 
 /** The query string for a place (without "?"); the inverse of readPlace. */
 export function placeSearch(place: Place): string {
-  // A bare "?skills" rather than "?skills=".
-  if (!place.catalog && place.skills) return "skills";
+  if (!place.catalog && place.skills) return writeSkillsRoute(place.skills);
   const params = new URLSearchParams();
   if (place.catalog) writeCatalogRoute(place.catalog, params);
   else {
@@ -78,8 +79,8 @@ export interface RouteActions {
    * the leave guard (filters as they are typed, a new entry that was just saved).
    */
   openCatalog: (catalog: CatalogRoute, mode?: "push" | "replace") => void;
-  /** The Skills page. */
-  openSkills: () => void;
+  /** A Skills page; "replace" as for openCatalog (filters, a skill just created). */
+  openSkills: (route?: SkillsRoute, mode?: "push" | "replace") => void;
 }
 
 export function useRoute(): [Route, RouteActions] {
@@ -122,7 +123,7 @@ export function useRoute(): [Route, RouteActions] {
       });
     }, []),
     openCatalog: useCallback((catalog: CatalogRoute, mode: "push" | "replace" = "push") => go({ ...nowhere, catalog }, mode), [go]),
-    openSkills: useCallback(() => go({ ...nowhere, skills: true }), [go]),
+    openSkills: useCallback((skills: SkillsRoute = emptySkillsRoute(), mode: "push" | "replace" = "push") => go({ ...nowhere, skills }, mode), [go]),
   };
 
   return [route, actions];

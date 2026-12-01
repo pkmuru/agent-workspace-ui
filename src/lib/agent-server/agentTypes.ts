@@ -28,10 +28,23 @@ export interface ToolCallView {
   declined: boolean;
 }
 
+/**
+ * Something the user pointed at in a message ("/" menu, e.g. a person), kept in the message's
+ * `additional_kwargs.references`. The model reads the message text; an agent may read these.
+ */
+export interface MessageReference {
+  kind: string;
+  id: string;
+  displayName: string;
+  email?: string;
+}
+
 export interface UserItem {
   kind: "user";
   id: string;
   text: string;
+  /** What the message pointed at, if anything. */
+  references?: MessageReference[];
 }
 
 export interface AssistantItem {

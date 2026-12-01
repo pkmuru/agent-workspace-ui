@@ -59,7 +59,7 @@ export function splitMarkdownBlocks(text: string): string[] {
   }
 }
 
-/** Assistant text. Raw HTML in the markdown is not rendered (react-markdown default). */
+/** Markdown text (assistant replies, skill previews). Raw HTML in the markdown is not rendered (react-markdown default). */
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
   const blocks = useMemo(() => splitMarkdownBlocks(text), [text]);
   return (

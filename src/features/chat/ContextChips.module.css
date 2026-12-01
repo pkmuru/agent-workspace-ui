@@ -1,0 +1,63 @@
+.row {
+  padding-bottom: 2px;
+}
+
+/* A change not sent yet. */
+.row[data-unsent] .pill,
+.row[data-unsent] .none {
+  font-style: italic;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* One of the agent's defaults, nothing chosen yet. */
+.pill[data-faint] {
+  opacity: 0.65;
+  background: transparent;
+  border: 1px dashed var(--mantine-color-default-border);
+}
+
+.pillButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  color: inherit;
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.avatar {
+  font-size: 8px;
+}
+
+.revision,
+.defaultLabel {
+  font-size: 10px;
+  color: var(--mantine-color-dimmed);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mantine-primary-color-filled);
+}
+
+.link {
+  font-size: inherit;
+  color: var(--mantine-primary-color-filled);
+  text-decoration: underline;
+}

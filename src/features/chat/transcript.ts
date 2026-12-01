@@ -1,5 +1,6 @@
 import type { Message } from "@langchain/langgraph-sdk";
-import type { ActivityStep, AssistantItem, PendingInterrupt, ToolCallStatus, ToolCallView, TranscriptItem, Turn, UserItem } from "@/lib/agent-server/agentTypes";
+import { z } from "zod";
+import type { ActivityStep, AssistantItem, MessageReference, PendingInterrupt, ToolCallStatus, ToolCallView, TranscriptItem, Turn, UserItem } from "@/lib/agent-server/agentTypes";
 import { isReasoningPart, textOf } from "@/lib/agent-server/messages";
 import type { OpenToolCall } from "./interrupts";
 
@@ -7,6 +8,16 @@ type ToolMessage = Extract<Message, { type: "tool" }>;
 type AIMessage = Extract<Message, { type: "ai" }>;
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
+
+const ReferencesSchema = z.object({
+  references: z.array(z.object({ kind: z.string(), id: z.string(), displayName: z.string(), email: z.string().optional() })).min(1),
+});
+
+/** The references a user message carries in `additional_kwargs.references` ("/" menu); undefined if none or malformed. */
+export function referencesOf(additionalKwargs: unknown): MessageReference[] | undefined {
+  const parsed = ReferencesSchema.safeParse(additionalKwargs);
+  return parsed.success ? parsed.data.references : undefined;
+}
 
 /** Text of one reasoning part, whichever provider shape it has. */
 function reasoningPartText(part: Record<string, unknown>): string {
@@ -122,7 +133,8 @@ function sameCall(a: ToolCallView, b: ToolCallView): boolean {
 
 function sameItem(a: TranscriptItem, b: TranscriptItem): boolean {
   if (a.kind !== b.kind || a.text !== b.text) return false;
-  if (a.kind === "user" || b.kind === "user") return true;
+  if (a.kind === "user" && b.kind === "user") return JSON.stringify(a.references) === JSON.stringify(b.references);
+  if (a.kind === "user" || b.kind === "user") return false;
   return (
     a.reasoning === b.reasoning &&
     a.toolCalls.length === b.toolCalls.length &&
@@ -159,7 +171,8 @@ export function buildTranscript(
   messages.forEach((m, index) => {
     const id = m.id ?? `message-${index}`;
     if (m.type === "human") {
-      items.push(reuse({ kind: "user", id, text: textOf(m.content) }));
+      const references = referencesOf(m.additional_kwargs);
+      items.push(reuse({ kind: "user", id, text: textOf(m.content), ...(references ? { references } : {}) }));
       return;
     }
     if (!isAI(m)) return;

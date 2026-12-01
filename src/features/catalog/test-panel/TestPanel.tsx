@@ -4,7 +4,8 @@ import { IconAlertCircle, IconCheck, IconPlayerPlay, IconPlayerStop, IconRefresh
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { config } from "@/config";
-import { CopyIcon, Panel, pretty } from "@/features/catalog/catalogUi";
+import { pretty } from "@/features/catalog/catalogUi";
+import { CopyIcon, Panel } from "@/ui/entryUi";
 import { RequestPreviewView } from "@/features/catalog/Inspector";
 import { type TestOutcome, runCatalogTest } from "@/features/catalog/mcpApi";
 import type { CatalogEntry, SseEvent, TestTrace } from "@/features/catalog/spec/catalogSchema";

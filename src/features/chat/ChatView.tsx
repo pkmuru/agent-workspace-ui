@@ -4,14 +4,18 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useAuth } from "@/auth/AuthContext";
 import { AgentAvatar } from "@/features/agents/AgentAvatar";
 import type { AgentInfo } from "@/features/agents/useAssistants";
+import { usePublishedSkills } from "@/features/skills/useSkills";
 import { ChatActionsContext } from "@/features/tool-ui/ChatActions";
 import { useAgentClient } from "@/lib/agent-server/AgentClientContext";
-import type { TranscriptItem } from "@/lib/agent-server/agentTypes";
+import type { MessageReference, TranscriptItem } from "@/lib/agent-server/agentTypes";
 import { Composer } from "./Composer";
+import type { SkillControls } from "./ContextChips";
+import { CONTEXT_SOURCES } from "./contextSources";
 import { EmptyState } from "./EmptyState";
+import { type SkillChange, selectionToSend, skillRow, toggleSkill, updateSkills } from "./skillSelection";
 import { lastTurnId } from "./transcript";
 import { Transcript } from "./Transcript";
-import { useAgentChat } from "./useAgentChat";
+import { type AgentChat, useAgentChat } from "./useAgentChat";
 
 interface ChatViewProps {
   agent: AgentInfo;
@@ -38,13 +42,17 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
     [chat.send, chat.running, getApiToken],
   );
 
+  // The "/" menu's tabs for this agent.
+  const sources = useMemo(() => CONTEXT_SOURCES.filter((s) => s.availableFor(agent)), [agent]);
+  const skills = useConversationSkills(agent, chat.skills);
+
   const { send } = chat;
   const onSend = useCallback(
-    (text: string) => {
+    (text: string, references: MessageReference[]) => {
       pinnedToBottom.current = true;
-      void send(text);
+      void send(text, { references, skillSelection: skills.takeSelection() });
     },
-    [send],
+    [send, skills.takeSelection],
   );
 
   // Follow new content only while the user is at the bottom.
@@ -115,7 +123,7 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
                 <Loader size="sm" aria-label="Loading conversation" />
               </Center>
             ) : empty && !chat.error ? (
-              <EmptyState agent={agent} onPick={(text) => void chat.send(text)} disabled={chat.running} />
+              <EmptyState agent={agent} onPick={(text) => onSend(text, [])} disabled={chat.running} />
             ) : (
               <Transcript chat={chat} durations={durations} />
             )}
@@ -128,12 +136,50 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
               blocked={chat.blockedByInterrupt}
               onSend={onSend}
               onStop={chat.stop}
+              agent={agent}
+              sources={sources}
+              skills={skills.controls}
             />
           </Box>
         </Box>
       </Stack>
     </ChatActionsContext.Provider>
   );
+}
+
+/**
+ * The conversation's skill chips: the user's change not sent yet, else the pins the agent
+ * streamed, else its defaults. `takeSelection` gives the `skill_selection` for the message being
+ * sent (or none) and marks the change sent; the agent's next streamed state replaces it.
+ */
+function useConversationSkills(agent: AgentInfo, streamed: AgentChat["skills"]) {
+  const published = usePublishedSkills(agent.skillsAgentId);
+  const [change, setChange] = useState<SkillChange | null>(null);
+  const row = useMemo(() => skillRow(change, streamed, published.data), [change, streamed, published.data]);
+
+  // The agent's answer replaces a change that went with a message.
+  useEffect(() => setChange((c) => (c?.sent ? null : c)), [streamed]);
+
+  const takeSelection = useCallback(() => {
+    const selection = selectionToSend(change, streamed);
+    setChange(change && selection ? { ...change, sent: true } : null);
+    return selection;
+  }, [change, streamed]);
+
+  const controls = useMemo<SkillControls | null>(
+    () =>
+      agent.skillsAgentId
+        ? {
+            row,
+            toggle: (name) => setChange({ selection: toggleSkill(row, name), sent: false }),
+            resetToDefaults: () => setChange({ selection: { mode: "defaults" }, sent: false }),
+            update: () => setChange({ selection: updateSkills(row), sent: false }),
+          }
+        : null,
+    [agent.skillsAgentId, row],
+  );
+
+  return { controls, takeSelection };
 }
 
 /**

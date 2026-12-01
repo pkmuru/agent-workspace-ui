@@ -3,7 +3,8 @@ import { IconAlertCircle, IconArrowDown, IconArrowUp, IconCheck, IconCopy, IconP
 import { type KeyboardEvent, useMemo } from "react";
 import type { CatalogEntry, CatalogKind } from "@/features/catalog/spec/catalogSchema";
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
-import { StateBadge, WhoWhen } from "./catalogUi";
+import { StateBadge, WhoWhen } from "@/ui/entryUi";
+import { CATALOG_STATE_HINTS } from "./catalogUi";
 import { useCatalogList, useReadOnlyReason } from "./useCatalog";
 import classes from "./catalog.module.css";
 
@@ -216,7 +217,7 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
                         <Table.Td><Text size="sm">{AUTH_LABEL[str(e.draft.auth)] ?? str(e.draft.auth)}</Text></Table.Td>
                       </>
                     )}
-                    <Table.Td><StateBadge state={e.state} /></Table.Td>
+                    <Table.Td><StateBadge hints={CATALOG_STATE_HINTS} state={e.state} /></Table.Td>
                     <Table.Td>
                       <Stack gap={0}>
                         <WhoWhen by={e.updatedBy} name={e.updatedByName} at={e.updatedAt} verb="saved" />

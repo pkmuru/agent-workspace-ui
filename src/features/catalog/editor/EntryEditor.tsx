@@ -5,11 +5,13 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ApiError } from "@/api/http";
 import { config } from "@/config";
 import { type CatalogRoute, emptyCatalogRoute } from "@/features/catalog/catalogRoute";
-import { JsonField, StateBadge, WhoWhen } from "@/features/catalog/catalogUi";
+import { CATALOG_STATE_HINTS, JsonField } from "@/features/catalog/catalogUi";
+import { StateBadge, WhoWhen } from "@/ui/entryUi";
 import { AgentView, BackendRequestPanel, ChecksPanel, NotServedNote, type ProblemItem, toolsUsing, UsedByPanel } from "@/features/catalog/Inspector";
 import type { CatalogEntry, CatalogKind, CatalogRevision } from "@/features/catalog/spec/catalogSchema";
 import { backendChecks, toolChecks } from "@/features/catalog/spec/checks";
-import { diffLines, specText, summarize } from "@/features/catalog/spec/diff";
+import { specText } from "@/features/catalog/spec/diff";
+import { diffLines, summarize } from "@/lib/diff";
 import { BACKEND_SECTIONS, type Section, SECTION_LABELS, TOOL_SECTIONS, focusField, sectionOf } from "@/features/catalog/spec/fields";
 import { sameJson } from "@/features/catalog/spec/schemaProperties";
 import { notServedReason } from "@/features/catalog/spec/served";
@@ -390,7 +392,7 @@ function EditorBody({ route, go, canEdit, entry, initial, takenNames, onSavedNew
             <Stack gap={2} style={{ minWidth: 0 }}>
               <Group gap="xs" wrap="nowrap">
                 <Text fw={700} fz="lg" ff="monospace" style={{ overflowWrap: "anywhere" }}>{name || `New ${LABEL[kind]}`}</Text>
-                {state ? <StateBadge state={state} /> : <Badge size="sm" variant="outline" color="gray" radius="sm">New</Badge>}
+                {state ? <StateBadge hints={CATALOG_STATE_HINTS} state={state} /> : <Badge size="sm" variant="outline" color="gray" radius="sm">New</Badge>}
                 {dirty && canEdit && (
                   <Tooltip label={`Not saved. ${MOD_KEY}+S saves the draft.`}>
                     <Badge size="sm" color="yellow" variant="light" radius="sm">Unsaved changes</Badge>

@@ -1,56 +1,15 @@
-import { Alert, Badge, Box, Button, Group, Paper, SegmentedControl, Skeleton, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { Alert, Badge, Box, Button, Group, SegmentedControl, Skeleton, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconHistory, IconRestore } from "@tabler/icons-react";
-import { Fragment, useMemo, useState } from "react";
-import { useWho, whoWhenDetail } from "@/features/catalog/catalogUi";
+import { useState } from "react";
 import { fullTime, relativeTime } from "@/lib/format";
 import type { CatalogKind, CatalogRevision } from "@/features/catalog/spec/catalogSchema";
-import { type DiffLine, diffLines, foldUnchanged, specText, summarize } from "@/features/catalog/spec/diff";
+import { specText } from "@/features/catalog/spec/diff";
 import { sameJson } from "@/features/catalog/spec/schemaProperties";
 import { useRevisions } from "@/features/catalog/useCatalog";
 import { CodePreview } from "@/ui/CodePreview";
+import { DiffView } from "@/ui/DiffView";
+import { useWho, whoWhenDetail } from "@/ui/entryUi";
 import classes from "@/features/catalog/catalog.module.css";
-
-function Line({ line }: { line: DiffLine }) {
-  const sign = line.kind === "add" ? "+" : line.kind === "del" ? "−" : " ";
-  return (
-    <div className={classes.diffLine} data-kind={line.kind}>
-      <span className={classes.diffNo}>{line.left ?? ""}</span>
-      <span className={classes.diffNo}>{line.right ?? ""}</span>
-      <span className={classes.diffSign} aria-hidden>{sign}</span>
-      <span className={classes.diffText}>{line.text || " "}</span>
-    </div>
-  );
-}
-
-/** Line diff of two specs as JSON; unchanged stretches folded. */
-export function DiffView({ before, after, beforeLabel, afterLabel }: { before: unknown; after: unknown; beforeLabel: string; afterLabel: string }) {
-  const lines = useMemo(() => diffLines(specText(before), specText(after)), [before, after]);
-  const blocks = useMemo(() => foldUnchanged(lines), [lines]);
-  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
-  const { added, removed } = summarize(lines);
-  return (
-    <Stack gap={6}>
-      <Group gap="sm">
-        <Text size="xs" c="dimmed"><span className={classes.legendDel}>−</span> {beforeLabel}</Text>
-        <Text size="xs" c="dimmed"><span className={classes.legendAdd}>+</span> {afterLabel}</Text>
-        <Text size="xs" c="dimmed">{added} added, {removed} removed</Text>
-      </Group>
-      <Paper withBorder radius="sm" className={classes.diff} role="table" aria-label={`Changes from ${beforeLabel} to ${afterLabel}`}>
-        {blocks.map((block, i) => (
-          <Fragment key={i}>
-            {block.kind === "lines" || open.has(i)
-              ? block.lines.map((line, j) => <Line key={j} line={line} />)
-              : (
-                <UnstyledButton className={classes.diffFold} onClick={() => setOpen((prev) => new Set(prev).add(i))}>
-                  {block.count} unchanged {block.count === 1 ? "line" : "lines"}: show
-                </UnstyledButton>
-              )}
-          </Fragment>
-        ))}
-      </Paper>
-    </Stack>
-  );
-}
 
 export function ChangesView({ draft, published, dirty, kindLabel }: { draft: Record<string, unknown>; published: Record<string, unknown> | null; dirty: boolean; kindLabel: string }) {
   if (!published) {
@@ -69,7 +28,7 @@ export function ChangesView({ draft, published, dirty, kindLabel }: { draft: Rec
   return (
     <Stack gap="sm">
       <Text size="sm">What publishing changes for the agents{dirty ? " (unsaved edits included; publishing saves them first)" : ""}:</Text>
-      <DiffView before={published} after={draft} beforeLabel="published" afterLabel={dirty ? "draft with unsaved edits" : "draft"} />
+      <DiffView before={specText(published)} after={specText(draft)} beforeLabel="published" afterLabel={dirty ? "draft with unsaved edits" : "draft"} />
     </Stack>
   );
 }
@@ -127,7 +86,7 @@ export function HistoryView({ kind, name, draft, published, revision, onSelect, 
           data={[{ label: "Diff against the draft", value: "diff" }, { label: "JSON", value: "json" }]} />
         {view === "json" ? <CodePreview text={specText(selected.spec)} maxLines={80} maxChars={30000} />
           : sameJson(selected.spec, draft) ? <Alert color="gray" variant="light">The draft is the same as version {selected.version}.</Alert>
-          : <DiffView before={selected.spec} after={draft} beforeLabel={`version ${selected.version}`} afterLabel="draft" />}
+          : <DiffView before={specText(selected.spec)} after={specText(draft)} beforeLabel={`version ${selected.version}`} afterLabel="draft" />}
       </Stack>
     </Box>
   );

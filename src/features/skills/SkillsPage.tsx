@@ -1,25 +1,39 @@
-import { Box, Center, Group, Stack, Text, ThemeIcon, Title } from "@mantine/core";
+import { Box, Group, Tabs, Text } from "@mantine/core";
 import { IconSparkles } from "@tabler/icons-react";
+import { SkillEditor } from "@/features/skills/editor/SkillEditor";
+import { AgentDefaults } from "./AgentDefaults";
+import { SkillsList } from "./SkillsList";
+import { emptySkillsRoute, type SkillsRoute } from "./skillsRoute";
+import type { Go } from "./skillsUi";
+import { useAgentDefaults, useSkillList } from "./useSkills";
+import classes from "./skills.module.css";
 
-/** Placeholder until skills exist in the API: says plainly that there is nothing here yet. */
-export function SkillsPage() {
+/** The Skills pages: the list, a skill's editor, or the Agent defaults, as the URL says. */
+export function SkillsPage({ route, go, canEdit, readOnlyReason }: { route: SkillsRoute; go: Go; canEdit: boolean; readOnlyReason: string }) {
+  const skills = useSkillList();
+  const agents = useAgentDefaults();
+  const count = (n: number | undefined) => (n === undefined ? "" : ` (${n})`);
+
+  let body;
+  if (route.view === "agents") body = <Box className={classes.scroll}><AgentDefaults canEdit={canEdit} readOnlyReason={readOnlyReason} /></Box>;
+  else if (route.name) body = <SkillEditor route={route} go={go} canEdit={canEdit} readOnlyReason={readOnlyReason} />;
+  else body = <Box className={classes.scroll}><SkillsList route={route} go={go} canEdit={canEdit} readOnlyReason={readOnlyReason} /></Box>;
+
   return (
-    <Box style={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      <Group gap={6} px="lg" py={12} wrap="nowrap" style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}>
-        <IconSparkles size={18} />
-        <Text fw={700}>Skills</Text>
+    <Box className={classes.page}>
+      <Group gap="lg" wrap="nowrap" align="flex-end" px="lg" pt={8} style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}>
+        <Group gap={6} pb={8} wrap="nowrap">
+          <IconSparkles size={18} />
+          <Text fw={700}>Skills</Text>
+        </Group>
+        <Tabs value={route.view} onChange={(v) => v && go({ ...emptySkillsRoute(), view: v as SkillsRoute["view"] })}>
+          <Tabs.List style={{ borderBottom: 0 }}>
+            <Tabs.Tab value="skills">Skills{count(skills.data?.length)}</Tabs.Tab>
+            <Tabs.Tab value="agents">Agent defaults{count(agents.data?.length)}</Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
       </Group>
-      <Center style={{ flex: 1 }} p="lg">
-        <Stack align="center" gap="sm" maw={420} ta="center">
-          <ThemeIcon size={48} radius="xl" variant="light" color="gray">
-            <IconSparkles size={24} />
-          </ThemeIcon>
-          <Title order={2} fz="lg">Skills are not available yet</Title>
-          <Text size="sm" c="dimmed">
-            Skills will let agents use reusable instructions and files. When they are ready, you will find and manage them here.
-          </Text>
-        </Stack>
-      </Center>
+      <Box style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>{body}</Box>
     </Box>
   );
 }

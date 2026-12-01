@@ -153,9 +153,22 @@ The Agent Server must also allow `Accept` and `Last-Event-ID`, and must **expose
   button opens the sidebar as a drawer.
 - **Projects**: each chat's "⋯" menu (**Move to project ▸**, **Remove from project**, delete), the
   project page, and the create / rename / delete dialogs.
-- **Skills** (`?skills`) is a placeholder until the API has skills.
+- **Skills**: see [Skills](#skills) below.
 - While the agent waits for the user (picker or approval), the composer is locked: the pending
   interrupt has to be answered (or cancelled) before the next message.
+- **"/" menu**: typing `/` at the start of the message or after a space (or the `/` button in the
+  composer) opens a menu above the message box, with tabs:
+  - **Skills** (only for agents with a `skillsAgentId`): the agent's published skills. A skill
+    belongs to the conversation: its chip stays for every following message, and the change is
+    sent once, with the next message, as `skill_selection`. A new chat shows the agent's defaults
+    as faint chips; after an answer the chips show the revisions the agent pinned, with a dot and
+    **Update to vN** when a newer one is published. Choosing a skill makes it available; the
+    model still decides whether to use it.
+  - **Contacts** (every agent): people from the directory. The person's name goes into the text
+    and the message carries a reference to them (`additional_kwargs.references`), shown as a chip
+    under the message in the transcript.
+
+  ↑ ↓ choose, Enter adds (or removes an added skill), Tab switches tabs, Esc closes.
 
 ## Tool catalog
 
@@ -206,3 +219,37 @@ place.
   **Changes** diffs the draft against what is published; **History** lists revisions, diffs one
   against the draft and restores it into the draft. After a publish the editor watches the MCP
   server's `/health` until it serves the new version: "Live on the MCP server".
+
+## Skills
+
+A skill is a set of instructions an agent loads when it needs them: a name, a description of when
+to use it, the instructions (SKILL.md, in markdown) and optional supporting text files. Admins
+write a draft in **Skills** (sidebar) and publish it as a numbered revision; agents fetch
+published revisions from our API (`/api/skills`). Edit rights are the tool catalog's: without
+them every page is readable and the edit controls show the API's reason.
+
+Every page has its own URL (`?skills`, `?skills=agents`, then `&name=`, `&file=`,
+`&tab=changes|history`, `&rev=`), so a link can be shared and a reload keeps the place.
+
+- **List**: search (name and description), state filter, sortable Name and Updated columns, the
+  published revision and the agents that have the skill as a default. A row opens the editor.
+- **New skill**: a name (checked as you type; it cannot change later), from the template or a
+  copy of an existing skill. It never overwrites a skill that exists.
+- **Editor**: the files column (SKILL.md, then the supporting files by folder; add, upload text
+  files, rename, delete; a dot marks unsaved ones), SKILL.md (description with its counter,
+  instructions in a markdown editor with Write / Split / Preview) and beside it **Checks** (what
+  blocks publishing, plus hints such as a linked file that is missing; each jumps to its place)
+  and **What the agent sees** (the catalogue line, the assembled SKILL.md, a token estimate).
+- **Saving and publishing**: Save draft (Ctrl/Cmd+S), a warning before leaving with unsaved
+  changes, Publish (saves first; says what changes, which agents have it by default and which
+  revision new conversations get), Duplicate, Unpublish, Delete (revisions stay, so running
+  conversations keep working). **Changes** diffs the draft against what is published;
+  **History** lists revisions (Live on the published one), diffs one against the draft or the
+  previous revision, renders it, and restores it into the draft, also for a deleted skill.
+- **Agent defaults**: per agent id, the skills new conversations start with, in order (← / →).
+  Rows come from the API plus every `skillsAgentId` in `src/config/agents.config.ts`; **Add agent
+  ID** adds one by hand. A skill that is not published is marked and left out until it is.
+
+In a chat, the **Skills** tab of the "/" menu (see [Using the app](#using-the-app)) lets the user
+choose the conversation's skills. It needs an agent whose server has the skills middleware, with
+its id set as `skillsAgentId` in `src/config/agents.config.ts`.

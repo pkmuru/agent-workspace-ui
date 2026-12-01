@@ -146,11 +146,31 @@ export function App() {
 
   const currentAgent = route.agentId ? agentsById.get(route.agentId) : undefined;
 
+  // The Skills pages share the tool catalog's edit rights, loading and error states.
+  const catalogPending = (
+    <Center h="100%">
+      <Loader aria-label="Loading" />
+    </Center>
+  );
+  const catalogUnavailable = catalogAccess.error && (
+    <Center h="100%" p="md">
+      <Alert color="orange" variant="light" icon={<IconAlertCircle size={18} />} title={route.skills ? "Skills aren't available" : "The tool catalog isn't available"} maw={520}>
+        <Stack gap="xs" align="flex-start">
+          <Text size="sm">{catalogAccess.error.message}</Text>
+          <Button size="xs" variant="light" onClick={() => void catalogAccess.refetch()}>
+            Try again
+          </Button>
+        </Stack>
+      </Alert>
+    </Center>
+  );
+
   let main: React.ReactNode;
   if (route.skills) {
-    main = (
-      <Suspense fallback={<Center h="100%"><Loader aria-label="Loading" /></Center>}>
-        <SkillsPage />
+    main = catalogAccess.isPending ? catalogPending : catalogAccess.error ? catalogUnavailable : (
+      <Suspense fallback={catalogPending}>
+        <SkillsPage route={route.skills} go={go.openSkills} canEdit={catalogAccess.data.canEdit}
+          readOnlyReason={catalogAccess.data.reason || "You may not edit skills."} />
       </Suspense>
     );
   } else if (route.catalog) {
@@ -158,18 +178,7 @@ export function App() {
       <Center h="100%">
         <Loader aria-label="Loading the tool catalog" />
       </Center>
-    ) : catalogAccess.error ? (
-      <Center h="100%" p="md">
-        <Alert color="orange" variant="light" icon={<IconAlertCircle size={18} />} title="The tool catalog isn't available" maw={520}>
-          <Stack gap="xs" align="flex-start">
-            <Text size="sm">{catalogAccess.error.message}</Text>
-            <Button size="xs" variant="light" onClick={() => void catalogAccess.refetch()}>
-              Try again
-            </Button>
-          </Stack>
-        </Alert>
-      </Center>
-    ) : (
+    ) : catalogAccess.error ? catalogUnavailable : (
       <Suspense fallback={<Center h="100%"><Loader aria-label="Loading the tool catalog" /></Center>}>
         <CatalogPage route={route.catalog} go={go.openCatalog} canEdit={catalogAccess.data.canEdit} />
       </Suspense>
@@ -276,7 +285,7 @@ export function App() {
             },
           } : undefined}
           skills={{
-            open: route.skills,
+            open: route.skills !== null,
             onOpen: () => {
               go.openSkills();
               nav.close();

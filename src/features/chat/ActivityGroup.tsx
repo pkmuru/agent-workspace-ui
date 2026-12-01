@@ -4,7 +4,7 @@ import { IconBan, IconBulb, IconChevronRight, IconCircleCheck, IconCircleX, Icon
 import { type ReactNode, memo, useId } from "react";
 import { toolPresentation } from "@/features/tool-ui/presentation";
 import type { ActivityStep, PendingInterrupt, ToolCallView } from "@/lib/agent-server/agentTypes";
-import { Markdown } from "./Markdown";
+import { Markdown } from "@/ui/Markdown";
 import { ToolCallDetails } from "./ToolCallDetails";
 import classes from "./ActivityGroup.module.css";
 

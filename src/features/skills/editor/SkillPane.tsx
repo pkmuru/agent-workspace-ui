@@ -1,0 +1,87 @@
+import { Box, Group, SegmentedControl, Stack, Text, Textarea, TextInput } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import { useState } from "react";
+import { LIMITS } from "@/features/skills/spec/skillChecks";
+import type { SkillSpec } from "@/features/skills/skillSchema";
+import { CodeEditor } from "@/ui/CodeEditor";
+import { Markdown } from "@/ui/Markdown";
+import classes from "@/features/skills/skills.module.css";
+
+/** The DOM id of a SKILL.md field, to jump to it from a check. */
+export const fieldDomId = (field: "description" | "instructions") => `skill-field-${field}`;
+
+type Mode = "write" | "split" | "preview";
+
+/** Markdown text in CodeMirror, with Write / Split / Preview (Split on wide screens, Write below ~1,100px). */
+function MarkdownText({ value, onChange, readOnly, ariaLabel, label, preview = true }: {
+  value: string;
+  onChange: (value: string) => void;
+  readOnly: boolean;
+  ariaLabel: string;
+  label?: string;
+  /** False for files that are not markdown: no Preview. */
+  preview?: boolean;
+}) {
+  const wide = useMediaQuery("(min-width: 1100px)", true);
+  const [chosen, setChosen] = useState<Mode | null>(null);
+  const mode: Mode = !preview ? "write" : (chosen ?? (wide ? "split" : "write"));
+  const editor = <CodeEditor value={value} onChange={onChange} readOnly={readOnly} ariaLabel={ariaLabel} minHeight={320} />;
+  const rendered = <Box className={classes.preview}>{value.trim() ? <Markdown text={value} /> : <Text size="sm" c="dimmed">Nothing to preview.</Text>}</Box>;
+  return (
+    <Stack gap={6}>
+      <Group justify="space-between" wrap="nowrap">
+        {label ? <Text size="sm" fw={500}>{label}</Text> : <span />}
+        {preview && (
+          <SegmentedControl size="xs" value={mode} onChange={(v) => setChosen(v as Mode)} aria-label="View"
+            data={[{ label: "Write", value: "write" }, { label: "Split", value: "split" }, { label: "Preview", value: "preview" }]} />
+        )}
+      </Group>
+      {mode === "write" ? editor : mode === "preview" ? rendered : <Box className={classes.split}>{editor}{rendered}</Box>}
+    </Stack>
+  );
+}
+
+/** SKILL.md: the name (fixed), the description with its counter, and the instructions. */
+export function SkillMdPane({ spec, canEdit, errorOf, onDescription, onInstructions }: {
+  spec: SkillSpec;
+  canEdit: boolean;
+  errorOf: (field: string) => string | undefined;
+  onDescription: (value: string) => void;
+  onInstructions: (value: string) => void;
+}) {
+  const length = spec.description.length;
+  return (
+    <Stack gap="md">
+      <TextInput label="Name" value={spec.name} readOnly ff="monospace" description="Fixed once the skill exists." />
+      <Textarea id={fieldDomId("description")} label="Description" value={spec.description} readOnly={!canEdit}
+        onChange={(e) => onDescription(e.currentTarget.value)} autosize minRows={2} maxRows={8} error={errorOf("description")}
+        description="What the skill does and when to use it. Every conversation sees this line; the agent chooses the skill by it."
+        inputWrapperOrder={["label", "description", "input", "error"]} />
+      <Text size="xs" c={length > LIMITS.description ? "red" : "dimmed"} mt={-12} ta="right">
+        {length.toLocaleString()} / {LIMITS.description.toLocaleString()}
+      </Text>
+      <Box id={fieldDomId("instructions")}>
+        <MarkdownText label="Instructions" value={spec.instructions} onChange={onInstructions} readOnly={!canEdit} ariaLabel="Instructions" />
+        {errorOf("instructions") && <Text size="xs" c="red" mt={4}>{errorOf("instructions")}</Text>}
+      </Box>
+    </Stack>
+  );
+}
+
+/** A supporting file: its path, then its text (with Preview when it is markdown). */
+export function FilePane({ path, text, canEdit, error, onChange }: {
+  path: string;
+  text: string;
+  canEdit: boolean;
+  error?: string;
+  onChange: (text: string) => void;
+}) {
+  return (
+    <Stack gap="sm">
+      <Text ff="monospace" fw={700} style={{ overflowWrap: "anywhere" }}>{path}</Text>
+      <Text size="xs" c="dimmed">{text.length.toLocaleString()} / {LIMITS.text.toLocaleString()} characters</Text>
+      <MarkdownText value={text} onChange={onChange} readOnly={!canEdit} ariaLabel={`Text of ${path}`} preview={/\.(md|markdown)$/i.test(path)} />
+      {error && <Text size="xs" c="red">{error}</Text>}
+    </Stack>
+  );
+}

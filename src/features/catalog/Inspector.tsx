@@ -6,7 +6,8 @@ import { type Section, SECTION_LABELS } from "@/features/catalog/spec/fields";
 import type { NotServed } from "@/features/catalog/spec/served";
 import { buildRequest, type RequestPreview } from "@/features/catalog/spec/template";
 import { CodePreview } from "@/ui/CodePreview";
-import { CopyIcon, Panel, pretty, StateBadge } from "./catalogUi";
+import { CopyIcon, Panel, StateBadge } from "@/ui/entryUi";
+import { CATALOG_STATE_HINTS, pretty } from "./catalogUi";
 import classes from "./catalog.module.css";
 
 /** A check, a problem the server returned, or one from the last test run. */
@@ -165,7 +166,7 @@ export function UsedByPanel({ tools, onOpen }: { tools: readonly CatalogEntry[];
           {tools.map((t) => (
             <Group key={t.name} gap="xs" wrap="nowrap">
               <Anchor component="button" type="button" ff="monospace" size="sm" onClick={() => onOpen(t.name)}>{t.name}</Anchor>
-              <StateBadge state={t.state} size="xs" />
+              <StateBadge hints={CATALOG_STATE_HINTS} state={t.state} size="xs" />
             </Group>
           ))}
         </Stack>

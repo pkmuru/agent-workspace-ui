@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { emptySkillsRoute, parseSkillsRoute, sameSkill, type SkillsRoute, writeSkillsRoute } from "./skillsRoute";
+
+const parse = (search: string) => parseSkillsRoute(new URLSearchParams(search));
+const list = emptySkillsRoute();
+
+describe("skills route", () => {
+  it("is not a Skills page without ?skills", () => {
+    expect(parse("?catalog=tools")).toBeNull();
+    expect(parse("")).toBeNull();
+  });
+
+  it.each<[string, SkillsRoute]>([
+    ["skills", list],
+    ["skills&q=kyc&state=changed&sort=-updated", { ...list, q: "kyc", state: "changed", sort: "-updated" }],
+    ["skills=agents", { ...list, view: "agents" }],
+    ["skills&name=contacts", { ...list, name: "contacts" }],
+    ["skills&name=contacts&file=references%2Fapi.md", { ...list, name: "contacts", file: "references/api.md" }],
+    ["skills&name=contacts&tab=changes", { ...list, name: "contacts", tab: "changes" }],
+    ["skills&name=contacts&tab=history&rev=2", { ...list, name: "contacts", tab: "history", revision: 2 }],
+  ])("reads and writes ?%s", (search, route) => {
+    expect(parse(`?${search}`)).toEqual(route);
+    expect(writeSkillsRoute(route)).toBe(search);
+  });
+
+  it("ignores an unknown tab and a bad revision", () => {
+    expect(parse("?skills&name=a&tab=nope&rev=x")).toEqual({ ...list, name: "a" });
+  });
+
+  it("drops the list filters in the editor, and the file outside the Edit tab", () => {
+    expect(writeSkillsRoute({ ...list, name: "a", q: "x", state: "draft" })).toBe("skills&name=a");
+    expect(writeSkillsRoute({ ...list, name: "a", tab: "changes", file: "f.md" })).toBe("skills&name=a&tab=changes");
+  });
+
+  it("treats files and tabs of one skill as the same place", () => {
+    const here = { ...list, name: "a" };
+    expect(sameSkill(here, { ...here, file: "f.md" })).toBe(true);
+    expect(sameSkill(here, { ...here, tab: "history" })).toBe(true);
+    expect(sameSkill(here, { ...list, name: "b" })).toBe(false);
+    expect(sameSkill(here, list)).toBe(false);
+    expect(sameSkill(here, null)).toBe(false);
+  });
+});

@@ -23,6 +23,17 @@ describe("buildTranscript", () => {
     expect(first).toMatchObject({ status: "complete", args: { limit: 3 }, result: { emails: [] } });
   });
 
+  it("keeps a user message's references, and drops a malformed list", () => {
+    const jane = { kind: "person", id: "u123", displayName: "Jane Smith", email: "jane.smith@example.com" };
+    const msgs: Message[] = [
+      { id: "h1", type: "human", content: "Email Jane Smith", additional_kwargs: { references: [jane] } },
+      { id: "h2", type: "human", content: "plain", additional_kwargs: { references: [jane, { kind: "person" }] } },
+    ];
+    const items = buildTranscript(msgs, { running: false, interrupts: [] });
+    expect(items[0]).toEqual({ kind: "user", id: "h1", text: "Email Jane Smith", references: [jane] });
+    expect(items[1]).toEqual({ kind: "user", id: "h2", text: "plain" });
+  });
+
   it("joins text content blocks", () => {
     const items = buildTranscript(messages, { running: false, interrupts: [] });
     expect(items[2].kind === "assistant" && items[2].text).toBe("Pick one");
