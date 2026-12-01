@@ -1,8 +1,10 @@
 import { Badge, Box, Button, CopyButton, Group, Stack, Text, ThemeIcon, UnstyledButton } from "@mantine/core";
 import { IconAlertTriangle, IconCircleCheck, IconCircleX } from "@tabler/icons-react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { agentDescription } from "@/features/skills/spec/agentDescription";
 import { fileOfField, type SkillCheck } from "@/features/skills/spec/skillChecks";
 import { catalogueLine, estimateTokens, skillMarkdown } from "@/features/skills/spec/skillMarkdown";
+import { loadTokenCounter, type TokenCounter } from "@/features/skills/spec/tokenCount";
 import type { CatalogTool, SkillSpec } from "@/features/skills/skillSchema";
 import { CodePreview } from "@/ui/CodePreview";
 import { Panel } from "@/ui/entryUi";
@@ -65,15 +67,42 @@ function ChecksPanel({ items, canEdit, onJump, onLink }: { items: SkillCheck[]; 
   );
 }
 
+/** The model's token counter once it has loaded; undefined before that, and when it cannot be loaded. */
+function useTokenCounter(): TokenCounter | undefined {
+  const [counter, setCounter] = useState<TokenCounter>();
+  useEffect(() => {
+    let mounted = true;
+    // A function in state has to be wrapped, or React would call it as an updater.
+    loadTokenCounter().then((loaded) => { if (mounted) setCounter(() => loaded); }, () => undefined);
+    return () => { mounted = false; };
+  }, []);
+  return counter;
+}
+
+const TOKENS_HELP = "Tokens are what the model reads and what its context is measured in. Counted with OpenAI's tokenizer (tiktoken, o200k_base).";
+
 /** What an agent gets: the catalogue line in every conversation, the tools linked, and SKILL.md when it uses the skill. */
 function AgentView({ spec, catalogTools }: { spec: SkillSpec; catalogTools: CatalogTool[] | undefined }) {
   const line = catalogueLine(spec);
   const markdown = skillMarkdown(spec);
   const files = Object.keys(spec.files).length;
+  const exact = useTokenCounter();
+  // Deferred, so counting a long skill never holds up typing: the numbers follow a moment later.
+  const counted = useDeferredValue(spec);
+  const tokens = useMemo(() => {
+    const count = exact ?? estimateTokens;
+    return {
+      line: count(catalogueLine(counted)),
+      markdown: count(skillMarkdown(counted)),
+      files: Object.values(counted.files).reduce((sum, text) => sum + count(text), 0),
+    };
+  }, [exact, counted]);
+  // Until the tokenizer has loaded the numbers are estimates, and say so.
+  const shown = (count: number) => `${exact ? "" : "≈ "}${count.toLocaleString()}`;
   return (
     <Panel title="What the agent sees">
       <Stack gap="xs">
-        <Text size="xs" c="dimmed">In every conversation, in the list of skills:</Text>
+        <Text size="xs" c="dimmed" title={TOKENS_HELP}>In every conversation, in the list of skills ({shown(tokens.line)} tokens):</Text>
         <Text size="sm" ff="monospace" style={{ overflowWrap: "anywhere" }}>{line}</Text>
         {spec.tools.length > 0 && (
           <>
@@ -94,7 +123,11 @@ function AgentView({ spec, catalogTools }: { spec: SkillSpec; catalogTools: Cata
         <Text size="xs" c="dimmed">When it uses the skill, SKILL.md{files ? `, and the ${files === 1 ? "file" : `${files} files`} when it reads them` : ""}:</Text>
         <CodePreview text={markdown} maxLines={16} />
         <Group justify="space-between" wrap="nowrap">
-          <Text size="xs" c="dimmed">≈ {estimateTokens(markdown).toLocaleString()} tokens loaded (estimate)</Text>
+          <Text size="xs" c="dimmed" title={TOKENS_HELP}>
+            {shown(tokens.markdown)} tokens loaded
+            {files > 0 && `, ${shown(tokens.files)} more in the ${files === 1 ? "file" : "files"}`}
+            {!exact && " (estimate)"}
+          </Text>
           <CopyButton value={markdown} timeout={1500}>
             {({ copied, copy }) => <Button size="compact-xs" variant="light" color={copied ? "teal" : undefined} onClick={copy}>{copied ? "Copied" : "Copy SKILL.md"}</Button>}
           </CopyButton>

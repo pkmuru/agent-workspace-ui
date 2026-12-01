@@ -19,7 +19,10 @@ export function catalogueLine(spec: Pick<SkillSpec, "name" | "description">): st
   return `${spec.name}: ${spec.description}`;
 }
 
-/** A rough token count: about one token per 4 characters. An estimate, not the model's tokenizer. */
+/**
+ * A rough token count: about one token per 4 characters. Shown only until the model's tokenizer
+ * has loaded (spec/tokenCount.ts), which gives the exact number.
+ */
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
