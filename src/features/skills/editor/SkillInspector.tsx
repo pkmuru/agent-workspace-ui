@@ -2,7 +2,7 @@ import { Badge, Box, Button, CopyButton, Group, Stack, Text, ThemeIcon, Unstyled
 import { IconAlertTriangle, IconCircleCheck, IconCircleX } from "@tabler/icons-react";
 import { fileOfField, type SkillCheck } from "@/features/skills/spec/skillChecks";
 import { catalogueLine, estimateTokens, skillMarkdown } from "@/features/skills/spec/skillMarkdown";
-import type { SkillSpec } from "@/features/skills/skillSchema";
+import type { CatalogTool, SkillSpec } from "@/features/skills/skillSchema";
 import { CodePreview } from "@/ui/CodePreview";
 import { Panel } from "@/ui/entryUi";
 import classes from "@/features/skills/skills.module.css";
@@ -14,8 +14,8 @@ function placeOf(field: string): string {
   return field ? `SKILL.md › ${field}` : "SKILL.md";
 }
 
-/** Every problem, clickable: it opens the file or field it is about. */
-function ChecksPanel({ items, onJump }: { items: SkillCheck[]; onJump: (field: string) => void }) {
+/** Every problem, clickable: it opens the file or field it is about. A hint may offer "Link it". */
+function ChecksPanel({ items, canEdit, onJump, onLink }: { items: SkillCheck[]; canEdit: boolean; onJump: (field: string) => void; onLink: (tool: string) => void }) {
   const errors = items.filter((i) => i.level === "error").length;
   const hints = items.length - errors;
   const summary = items.length === 0
@@ -36,20 +36,23 @@ function ChecksPanel({ items, onJump }: { items: SkillCheck[]; onJump: (field: s
       ) : (
         <Stack gap={2}>
           {items.map((item) => (
-            <UnstyledButton key={item.id} onClick={() => onJump(item.field)} px={4} py={3} className={classes.problem} style={{ borderRadius: 4 }}
-              aria-label={`Go to ${placeOf(item.field)}: ${item.message}`}>
-              <Group gap={6} wrap="nowrap" align="flex-start">
-                <Box mt={2} c={item.level === "error" ? "red.7" : "yellow.7"} style={{ flexShrink: 0 }}>
-                  {item.level === "error" ? <IconCircleX size={15} /> : <IconAlertTriangle size={15} />}
-                </Box>
-                <Box style={{ minWidth: 0 }}>
-                  <Text size="sm" style={{ overflowWrap: "anywhere" }}>{item.message}</Text>
-                  <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
-                    {placeOf(item.field)}
-                  </Text>
-                </Box>
-              </Group>
-            </UnstyledButton>
+            <Group key={item.id} gap={4} wrap="nowrap" align="flex-start">
+              <UnstyledButton onClick={() => onJump(item.field)} px={4} py={3} className={classes.problem} style={{ borderRadius: 4, flex: 1 }}
+                aria-label={`Go to ${placeOf(item.field)}: ${item.message}`}>
+                <Group gap={6} wrap="nowrap" align="flex-start">
+                  <Box mt={2} c={item.level === "error" ? "red.7" : "yellow.7"} style={{ flexShrink: 0 }}>
+                    {item.level === "error" ? <IconCircleX size={15} /> : <IconAlertTriangle size={15} />}
+                  </Box>
+                  <Box style={{ minWidth: 0 }}>
+                    <Text size="sm" style={{ overflowWrap: "anywhere" }}>{item.message}</Text>
+                    <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+                      {placeOf(item.field)}
+                    </Text>
+                  </Box>
+                </Group>
+              </UnstyledButton>
+              {item.link && canEdit && <Button size="compact-xs" variant="light" mt={3} onClick={() => onLink(item.link!)}>Link it</Button>}
+            </Group>
           ))}
         </Stack>
       )}
@@ -57,8 +60,8 @@ function ChecksPanel({ items, onJump }: { items: SkillCheck[]; onJump: (field: s
   );
 }
 
-/** What an agent gets: the catalogue line in every conversation, and SKILL.md when it uses the skill. */
-function AgentView({ spec }: { spec: SkillSpec }) {
+/** What an agent gets: the catalogue line in every conversation, the tools linked, and SKILL.md when it uses the skill. */
+function AgentView({ spec, catalogTools }: { spec: SkillSpec; catalogTools: CatalogTool[] | undefined }) {
   const line = catalogueLine(spec);
   const markdown = skillMarkdown(spec);
   const files = Object.keys(spec.files).length;
@@ -67,6 +70,22 @@ function AgentView({ spec }: { spec: SkillSpec }) {
       <Stack gap="xs">
         <Text size="xs" c="dimmed">In every conversation, in the list of skills:</Text>
         <Text size="sm" ff="monospace" style={{ overflowWrap: "anywhere" }}>{line}</Text>
+        {spec.tools.length > 0 && (
+          <>
+            <Text size="xs" c="dimmed">The tools it uses:</Text>
+            <Stack gap={2}>
+              {spec.tools.map((tool) => {
+                const entry = catalogTools?.find((t) => t.name === tool);
+                return (
+                  <Text key={tool} size="xs" style={{ overflowWrap: "anywhere" }}>
+                    <Text span ff="monospace" size="xs" fw={600}>{tool}</Text>{" "}
+                    <Text span c="dimmed" size="xs">{entry ? entry.description : catalogTools ? "not in the tool catalog" : ""}</Text>
+                  </Text>
+                );
+              })}
+            </Stack>
+          </>
+        )}
         <Text size="xs" c="dimmed">When it uses the skill, SKILL.md{files ? `, and the ${files === 1 ? "file" : `${files} files`} when it reads them` : ""}:</Text>
         <CodePreview text={markdown} maxLines={16} />
         <Group justify="space-between" wrap="nowrap">
@@ -81,11 +100,20 @@ function AgentView({ spec }: { spec: SkillSpec }) {
 }
 
 /** The editor's right column: Checks (the local checks and what the server refused), then what the agent sees. */
-export function SkillInspector({ spec, items, onJump }: { spec: SkillSpec; items: SkillCheck[]; onJump: (field: string) => void }) {
+export function SkillInspector({ spec, items, catalogTools, canEdit, onJump, onLink }: {
+  spec: SkillSpec;
+  items: SkillCheck[];
+  /** The tool catalog's tools; undefined until loaded. */
+  catalogTools: CatalogTool[] | undefined;
+  canEdit: boolean;
+  onJump: (field: string) => void;
+  /** Links a tool the instructions mention ("Link it"). */
+  onLink: (tool: string) => void;
+}) {
   return (
     <Stack gap="sm">
-      <ChecksPanel items={items} onJump={onJump} />
-      <AgentView spec={spec} />
+      <ChecksPanel items={items} canEdit={canEdit} onJump={onJump} onLink={onLink} />
+      <AgentView spec={spec} catalogTools={catalogTools} />
     </Stack>
   );
 }

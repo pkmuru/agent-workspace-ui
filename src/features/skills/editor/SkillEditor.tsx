@@ -7,9 +7,9 @@ import { NewSkillDialog } from "@/features/skills/NewSkillDialog";
 import { skillChecks } from "@/features/skills/spec/skillChecks";
 import { bundleSummary, sameBundle } from "@/features/skills/spec/skillDiff";
 import type { SkillEntry } from "@/features/skills/skillSchema";
-import { emptySkillsRoute } from "@/features/skills/skillsRoute";
+import { emptySkillsRoute, type SkillsRoute } from "@/features/skills/skillsRoute";
 import { ConfirmDialog, type SkillPageProps } from "@/features/skills/skillsUi";
-import { isFullEntry, useAgentDefaults, useRevisions, useSkill } from "@/features/skills/useSkills";
+import { isFullEntry, useAgentDefaults, useCatalogTools, useRevisions, useSkill, useSkillList } from "@/features/skills/useSkills";
 import { SkillChanges } from "./BundleDiff";
 import { DeletedSkill } from "./DeletedSkill";
 import { EditorHeader } from "./EditorHeader";
@@ -24,6 +24,7 @@ import classes from "@/features/skills/skills.module.css";
  * The skill editor, a full page. This file loads the skill and puts the parts together:
  *   EditorHeader       name, state, Save draft / Publish… / ⋯, and the tabs
  *   EditTab            files column, SKILL.md or a file, Checks and "What the agent sees"
+ *   ReferencesDrawer   tools, skills and files to insert (Ctrl/Cmd+K), with "/" in the text
  *   SkillChanges       the Changes tab (BundleDiff.tsx)
  *   SkillHistory       the History tab
  *   useEditorActions   save, publish, unpublish, delete, restore, with their toasts
@@ -73,6 +74,8 @@ function EditorBody({ route, go, canEdit, readOnlyReason, entry }: SkillPageProp
   const { spec, dirty, saved, reset } = editor;
   const revisions = useRevisions(entry.name);
   const agents = useAgentDefaults();
+  const catalogTools = useCatalogTools();
+  const skills = useSkillList();
   const [duplicating, setDuplicating] = useState(false);
   const { name, published } = entry;
 
@@ -83,15 +86,19 @@ function EditorBody({ route, go, canEdit, readOnlyReason, entry }: SkillPageProp
     if (!dirty && !sameBundle(entry.draft, saved)) reset(entry.draft);
   }, [entry, dirty, saved, reset]);
 
+  const known = useMemo(() => ({ tools: catalogTools.data, skills: skills.data }), [catalogTools.data, skills.data]);
+
   // What the server refused on the last save or publish, then the local checks.
   const items = useMemo(() => [
     ...editor.serverProblems.map((p, i) => ({ id: `server:${i}`, level: "error" as const, field: p.field, message: p.message })),
-    ...skillChecks(spec),
-  ], [editor.serverProblems, spec]);
+    ...skillChecks(spec, known),
+  ], [editor.serverProblems, spec, known]);
 
-  const { openFile, openPath, jump } = useOpenFile(route, go, spec);
-  const act = useEditorActions({ entry, editor, route, go, canEdit, items, jump });
-  useHotkeys([["mod+S", () => void act.save()]], [], true);
+  const nav = useOpenFile(route, go, spec);
+  const act = useEditorActions({ entry, editor, route, go, canEdit, items, jump: nav.jump });
+  const openRefs = (refs: SkillsRoute["refs"]) => go({ ...route, tab: "edit", refs }, "replace");
+  // Also while typing in the editor: CodeMirror binds neither key.
+  useHotkeys([["mod+S", () => void act.save()], ["mod+K", () => openRefs(route.refs ?? "tools")]], [], true);
 
   const changes = useMemo(() => (published ? bundleSummary(published, spec) : null), [published, spec]);
   const agentIds = (agents.data ?? []).filter((r) => r.skills.includes(name)).map((r) => r.agentId);
@@ -105,7 +112,10 @@ function EditorBody({ route, go, canEdit, readOnlyReason, entry }: SkillPageProp
         onSave={() => void act.save()} onPublish={() => void act.startPublish()} onDuplicate={() => setDuplicating(true)}
         onUnpublish={() => act.setConfirm("unpublish")} onDelete={() => act.setConfirm("delete")} />
 
-      {route.tab === "edit" && <EditTab editor={editor} items={items} openFile={openFile} openPath={openPath} jump={jump} canEdit={canEdit} />}
+      {route.tab === "edit" && (
+        <EditTab editor={editor} items={items} nav={nav} canEdit={canEdit} readOnlyReason={readOnlyReason}
+          refs={route.refs} onRefs={openRefs} known={known} toolsError={catalogTools.error?.message} />
+      )}
       {route.tab === "changes" && (
         <Box className={classes.scroll} p="lg">
           <SkillChanges draft={spec} published={published} dirty={dirty} />

@@ -143,6 +143,16 @@
   background: var(--mantine-color-default-hover);
 }
 
+/* The References drawer's rows: the highlighted one (↑ ↓ or the mouse) is shaded. */
+.refRow {
+  padding: 6px 8px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.refRow[data-active] {
+  background: var(--mantine-color-default-hover);
+}
+
 /* History: the revisions beside the chosen one, as in the tool catalog. */
 .history {
   flex: 1;

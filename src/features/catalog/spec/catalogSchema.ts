@@ -96,6 +96,17 @@ export type CatalogEntry = z.infer<typeof CatalogEntrySchema>;
 
 export const CatalogEntryListSchema = z.object({ items: z.array(CatalogEntrySchema) });
 
+/** A skill as the catalog sees it (GET /api/skills): its state and the tools it links. */
+export const SkillLinkSchema = z.object({
+  name: z.string(),
+  state: z.enum(["draft", "published", "changed"]),
+  tools: z.array(z.string()).default([]),
+});
+export type SkillLink = z.infer<typeof SkillLinkSchema>;
+
+/** GET /api/skills, reduced to SkillLink. */
+export const SkillLinkListSchema = z.object({ items: z.array(SkillLinkSchema) });
+
 export const CatalogRevisionSchema = z.object({
   version: z.number().int(),
   spec: z.record(z.string(), Json),

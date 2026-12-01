@@ -1,20 +1,30 @@
 import { Box } from "@mantine/core";
 import { useCallback, useEffect, useRef } from "react";
-import { fileOfField, type SkillCheck } from "@/features/skills/spec/skillChecks";
+import { fileOfField, type KnownNames, type SkillCheck } from "@/features/skills/spec/skillChecks";
+import { linkProblem, type ReferenceData, type ReferenceKind, referenceInsert } from "@/features/skills/spec/skillReferences";
 import type { SkillSpec } from "@/features/skills/skillSchema";
 import type { SkillsRoute } from "@/features/skills/skillsRoute";
 import type { Go } from "@/features/skills/skillsUi";
+import type { CodeEditorHandle } from "@/ui/CodeEditor";
+import { referenceCompletions } from "./referenceCompletions";
+import { ReferencesDrawer } from "./ReferencesDrawer";
 import { SkillFiles } from "./SkillFiles";
 import { SkillInspector } from "./SkillInspector";
 import { FilePane, fieldDomId, SkillMdPane } from "./SkillPane";
 import { SKILL_MD, type SkillEditor } from "./useSkillEditor";
 import classes from "@/features/skills/skills.module.css";
 
-/**
- * Which file the Edit tab shows (from the URL), how to open another, and `jump`: open the file or
- * field a check is about and put the cursor in it.
- */
-export function useOpenFile(route: SkillsRoute, go: Go, spec: SkillSpec) {
+/** Which file the Edit tab shows, how to open another, and how to go to what a check is about. */
+export interface FileNav {
+  /** SKILL_MD or a supporting file's path (from the URL). */
+  openFile: string;
+  openPath: (path: string) => void;
+  /** Opens the file or field a check is about and puts the cursor in it. */
+  jump: (field: string) => void;
+}
+
+/** The Edit tab's FileNav, kept in the URL. */
+export function useOpenFile(route: SkillsRoute, go: Go, spec: SkillSpec): FileNav {
   const openFile = route.file && route.file in spec.files ? route.file : SKILL_MD;
   const openPath = useCallback((path: string) => go({ ...route, tab: "edit", file: path === SKILL_MD ? null : path }, "replace"), [go, route]);
 
@@ -30,27 +40,53 @@ export function useOpenFile(route: SkillsRoute, go: Go, spec: SkillSpec) {
     const field = pendingFocus.current;
     if (!field || route.tab !== "edit") return;
     pendingFocus.current = null;
-    if (field !== "description" && field !== "instructions") return;
+    if (field !== "description" && field !== "instructions" && field !== "tools") return;
     const element = document.getElementById(fieldDomId(field));
     element?.scrollIntoView({ block: "center" });
-    (element?.matches("textarea") ? element : element?.querySelector<HTMLElement>(".cm-content, textarea"))?.focus();
+    (element?.matches("textarea") ? element : element?.querySelector<HTMLElement>(".cm-content, textarea, button"))?.focus();
   });
 
   return { openFile, openPath, jump };
 }
 
-/** The Edit tab: the files column, the open file (SKILL.md or a supporting file), and the inspector. */
-export function EditTab({ editor, items, openFile, openPath, jump, canEdit }: {
+/**
+ * The Edit tab: the files column, the open file (SKILL.md or a supporting file), and the inspector;
+ * the References drawer over the inspector when it is open.
+ */
+export function EditTab({ editor, items, nav, canEdit, readOnlyReason, refs, onRefs, known, toolsError }: {
   editor: SkillEditor;
   /** The checks and the server's problems, errors first. */
   items: SkillCheck[];
-  openFile: string;
-  openPath: (path: string) => void;
-  jump: (field: string) => void;
+  nav: FileNav;
   canEdit: boolean;
+  readOnlyReason: string;
+  /** The References drawer's tab; null when it is closed. */
+  refs: ReferenceKind | null;
+  onRefs: (tab: ReferenceKind | null) => void;
+  /** The tool catalog's tools and every skill, as the checks get them; undefined until loaded. */
+  known: KnownNames;
+  /** Why the tool catalog didn't load, if it failed. */
+  toolsError?: string;
 }) {
   const { spec } = editor;
+  const { openFile, openPath, jump } = nav;
   const errorOf = (field: string) => items.find((i) => i.level === "error" && i.field === field)?.message;
+
+  // The open text (instructions or a file): the drawer's Insert and "/" both go through it.
+  const textRef = useRef<CodeEditorHandle>(null);
+  const data: ReferenceData = { spec, tools: known.tools, skills: known.skills };
+  /** Links a tool if need be, and returns the text to insert. */
+  const choose = (kind: ReferenceKind, name: string) => {
+    const { text, tools } = referenceInsert(kind, name, spec.tools);
+    if (tools !== spec.tools) editor.setTools(tools);
+    return text;
+  };
+  const insert = (kind: ReferenceKind, name: string) => textRef.current?.insertText(choose(kind, name));
+  const completions = canEdit ? referenceCompletions({ data: () => data, choose, browse: onRefs }) : undefined;
+  const link = (tool: string) => {
+    if (!linkProblem(tool, spec.tools)) editor.setTools([...spec.tools, tool]);
+  };
+
   return (
     <Box className={classes.editor}>
       <Box className={classes.files}>
@@ -70,12 +106,16 @@ export function EditTab({ editor, items, openFile, openPath, jump, canEdit }: {
       </Box>
       <Box className={classes.main}>
         {openFile === SKILL_MD
-          ? <SkillMdPane spec={spec} canEdit={canEdit} errorOf={errorOf} onDescription={(v) => editor.set("description", v)} onInstructions={(v) => editor.set("instructions", v)} />
-          : <FilePane key={openFile} path={openFile} text={spec.files[openFile]} canEdit={canEdit} error={errorOf(`files.${openFile}`)} onChange={(text) => editor.setFile(openFile, text)} />}
+          ? <SkillMdPane spec={spec} canEdit={canEdit} errorOf={errorOf} onDescription={(v) => editor.set("description", v)} onInstructions={(v) => editor.set("instructions", v)}
+              onTools={editor.setTools} onReferences={() => onRefs(refs ?? "tools")} textRef={textRef} completions={completions} />
+          : <FilePane key={openFile} path={openFile} text={spec.files[openFile]} canEdit={canEdit} error={errorOf(`files.${openFile}`)} onChange={(text) => editor.setFile(openFile, text)}
+              textRef={textRef} completions={completions} />}
       </Box>
       <Box className={classes.inspector}>
-        <SkillInspector spec={spec} items={items} onJump={jump} />
+        <SkillInspector spec={spec} items={items} catalogTools={known.tools} canEdit={canEdit} onJump={jump} onLink={link} />
       </Box>
+      <ReferencesDrawer tab={refs} onTab={onRefs} onClose={() => onRefs(null)} data={data} toolsError={toolsError}
+        canEdit={canEdit} readOnlyReason={readOnlyReason} onInsert={insert} onTools={editor.setTools} />
     </Box>
   );
 }

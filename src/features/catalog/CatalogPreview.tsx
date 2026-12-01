@@ -10,8 +10,8 @@ import { TEST_PANEL_ID, TestPanel } from "@/features/catalog/test-panel/TestPane
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
 import { StateBadge, WhoWhen } from "@/ui/entryUi";
 import { CATALOG_STATE_HINTS } from "./catalogUi";
-import { AgentView, BackendRequestPanel, ChecksPanel, NotServedNote, toolsUsing, UsedByPanel } from "./Inspector";
-import { useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason } from "./useCatalog";
+import { AgentView, BackendRequestPanel, ChecksPanel, NotServedNote, skillsLinking, toolsUsing, UsedByPanel, UsedBySkillsPanel } from "./Inspector";
+import { useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason, useSkillLinks } from "./useCatalog";
 
 /*
  * The lists' preview drawer: a click on a row shows the entry here, as the editor's right-hand
@@ -29,7 +29,7 @@ const ignore = () => {};
 const LABEL: Record<CatalogKind, string> = { tools: "tool", backends: "backend" };
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
-export function CatalogPreview({ route, go, canEdit }: { route: CatalogRoute; go: Go; canEdit: boolean }) {
+export function CatalogPreview({ route, go, canEdit, openSkill }: { route: CatalogRoute; go: Go; canEdit: boolean; openSkill: (name: string) => void }) {
   // While the drawer slides out, it keeps showing the entry it had.
   const shown = useRef(route.preview);
   if (route.preview) shown.current = route.preview;
@@ -39,13 +39,14 @@ export function CatalogPreview({ route, go, canEdit }: { route: CatalogRoute; go
     <Drawer opened={!!route.preview} onClose={() => go({ ...route, preview: null, test: false }, "replace")}
       position="right" size="lg" padding="md" shadow="xl" withOverlay={false} trapFocus={false} lockScroll={false}
       title={<Text span ff="monospace" fw={700} style={{ overflowWrap: "anywhere" }}>{name}</Text>}>
-      {name && <PreviewBody key={`${route.kind}:${name}`} kind={route.kind} name={name} test={route.test} go={go} canEdit={canEdit} />}
+      {name && <PreviewBody key={`${route.kind}:${name}`} kind={route.kind} name={name} test={route.test} go={go} canEdit={canEdit} openSkill={openSkill} />}
     </Drawer>
   );
 }
 
-function PreviewBody({ kind, name, test, go, canEdit }: { kind: CatalogKind; name: string; test: boolean; go: Go; canEdit: boolean }) {
+function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: CatalogKind; name: string; test: boolean; go: Go; canEdit: boolean; openSkill: (name: string) => void }) {
   const entry = useCatalogEntry(kind, name);
+  const skillLinks = useSkillLinks(kind === "tools");
   const backends = useCatalogList("backends");
   const tools = useCatalogList("tools");
   const readOnly = useReadOnlyReason();
@@ -116,6 +117,7 @@ function PreviewBody({ kind, name, test, go, canEdit }: { kind: CatalogKind; nam
       {kind === "tools" ? (
         <>
           <AgentView spec={draft} />
+          <UsedBySkillsPanel skills={skillLinks.data && skillsLinking(skillLinks.data, name)} error={skillLinks.error?.message} onOpen={openSkill} />
           {/* Try select's "Use" needs the editor, so canEdit is false here. */}
           <TestPanel draft={draft} published={published} backends={backends.data ?? []} canEdit={false} focusOnMount={test}
             onUseSelect={ignore} onJump={jump} onOpenBackend={previewBackend} onFieldProblems={ignore} />

@@ -11,11 +11,13 @@ import * as api from "./skillsApi";
 
 const KEY = {
   list: ["skills", "list"],
+  deleted: ["skills", "deleted"],
   skill: (name: string) => ["skills", "skill", name],
   revisions: (name: string) => ["skills", "revisions", name],
   revision: (name: string, version: number) => ["skills", "revision", name, version],
   agents: ["skills", "agents"],
   published: (agentId: string) => ["skills", "published", agentId],
+  catalogTools: ["skills", "catalog-tools"],
 };
 
 /** Every skill (summaries). */
@@ -24,6 +26,16 @@ export function useSkillList() {
   return useQuery({
     queryKey: KEY.list,
     queryFn: ({ signal }) => api.listSkills(getApiToken, signal),
+    staleTime: 10_000,
+  });
+}
+
+/** Deleted skills that can be restored. */
+export function useDeletedSkills() {
+  const { getApiToken } = useAuth();
+  return useQuery({
+    queryKey: KEY.deleted,
+    queryFn: ({ signal }) => api.listDeletedSkills(getApiToken, signal),
     staleTime: 10_000,
   });
 }
@@ -88,6 +100,16 @@ export function usePublishedSkills(agentId: string | undefined) {
   });
 }
 
+/** The tool catalog's tools, to link them to a skill and check the links. */
+export function useCatalogTools() {
+  const { getApiToken } = useAuth();
+  return useQuery({
+    queryKey: KEY.catalogTools,
+    queryFn: ({ signal }) => api.listCatalogTools(getApiToken, signal),
+    staleTime: 60_000,
+  });
+}
+
 /** Changing actions; each resolves with the server's answer (or rejects with an ApiError). */
 export function useSkillActions() {
   const { getApiToken } = useAuth();
@@ -103,13 +125,17 @@ export function useSkillActions() {
     [queryClient],
   );
   const settleAgents = useCallback(() => void queryClient.invalidateQueries({ queryKey: KEY.agents }), [queryClient]);
+  const settleDeleted = () => void queryClient.invalidateQueries({ queryKey: KEY.deleted });
 
   const save = useMutation({ mutationFn: (spec: SkillSpec) => api.saveSkill(spec, getApiToken), onSuccess: settle });
   const publish = useMutation({ mutationFn: (name: string) => api.publishSkill(name, getApiToken), onSuccess: settle });
   const unpublish = useMutation({ mutationFn: (name: string) => api.unpublishSkill(name, getApiToken), onSuccess: settle });
   const restore = useMutation({
     mutationFn: ({ name, version }: { name: string; version: number }) => api.restoreRevision(name, version, getApiToken),
-    onSuccess: settle,
+    onSuccess: (entry) => {
+      settleDeleted();
+      return settle(entry);
+    },
   });
   const remove = useMutation({
     mutationFn: (name: string) => api.deleteSkill(name, getApiToken),
@@ -118,6 +144,7 @@ export function useSkillActions() {
       queryClient.setQueryData<SkillSummary[]>(KEY.list, (list) => list?.filter((s) => s.name !== name));
       void queryClient.invalidateQueries({ queryKey: KEY.list });
       void queryClient.invalidateQueries({ queryKey: KEY.revisions(name) });
+      settleDeleted();
     },
   });
   const saveAgent = useMutation({

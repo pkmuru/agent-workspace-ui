@@ -10,6 +10,7 @@ import {
   listEntries,
   listOpenApiOperations,
   listRevisions,
+  listSkillLinks,
   publishEntry,
   restoreRevision,
   saveDraft,
@@ -90,6 +91,16 @@ describe("catalog API client", () => {
     );
     expect((await listRevisions("tools", "orders_get", token))[0]).toMatchObject({ version: 2, publishedByName: "" });
     expect((await getPublished(token)).version).toBe("abc123");
+  });
+
+  it("reads every skill's linked tools from GET /api/skills", async () => {
+    const skill = { name: "contacts", description: "Find people.", state: "published", publishedRevision: 2, tools: ["orders_get"], updatedBy: "oid-1" };
+    const { call } = stubFetch(json({ items: [skill, { ...skill, name: "old", state: "draft", tools: undefined }] }));
+    expect(await listSkillLinks(token)).toEqual([
+      { name: "contacts", state: "published", tools: ["orders_get"] },
+      { name: "old", state: "draft", tools: [] },
+    ]);
+    expect(call(0).url).toMatch(/\/api\/skills$/);
   });
 
   it("puts the publish problems ({field, message}) on the error", async () => {

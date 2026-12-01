@@ -1,12 +1,13 @@
 import { ActionIcon, Alert, Box, Button, Group, Paper, Select, Skeleton, Stack, Table, Text, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
-import { IconAlertCircle, IconArrowDown, IconArrowUp, IconPlus, IconSearch, IconSparkles, IconX } from "@tabler/icons-react";
+import { IconAlertCircle, IconArrowDown, IconArrowUp, IconPlus, IconSearch, IconSparkles, IconTrash, IconX } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { StateBadge, WhoWhen } from "@/ui/entryUi";
+import { matchesSearch } from "@/features/skills/spec/skillReferences";
 import { NewSkillDialog } from "./NewSkillDialog";
-import type { SkillSummary } from "./skillSchema";
+import type { DeletedSkill, SkillSummary } from "./skillSchema";
 import { emptySkillsRoute, type SkillsRoute } from "./skillsRoute";
 import { type Go, ReadOnlyNote, SKILL_STATE_HINTS } from "./skillsUi";
-import { useAgentDefaults, useSkillList } from "./useSkills";
+import { useAgentDefaults, useDeletedSkills, useSkillList } from "./useSkills";
 import classes from "./skills.module.css";
 
 const STATES = [
@@ -19,6 +20,7 @@ const STATES = [
 export function filterSkills(skills: SkillSummary[], route: SkillsRoute): SkillSummary[] {
   const q = route.q.trim().toLowerCase();
   const out = skills.filter((s) => (!route.state || s.state === route.state)
+    && (!route.tool || s.tools.includes(route.tool))
     && (!q || s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q)));
   const sort = route.sort ?? "name";
   const desc = sort.startsWith("-");
@@ -28,6 +30,35 @@ export function filterSkills(skills: SkillSummary[], route: SkillsRoute): SkillS
     return (desc ? -c : c) || a.name.localeCompare(b.name);
   });
   return out;
+}
+
+/** Deleted skills (the list's state=deleted): a row opens the skill's History, to restore a revision. */
+function DeletedTable({ items, onOpen }: { items: DeletedSkill[]; onOpen: (name: string) => void }) {
+  return (
+    <Paper withBorder radius="sm" style={{ overflowX: "auto" }}>
+      <Table verticalSpacing={8} highlightOnHover={false} miw={720}>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Name</Table.Th>
+            <Table.Th>Description</Table.Th>
+            <Table.Th>Last revision</Table.Th>
+            <Table.Th>Published</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {items.map((s) => (
+            <Table.Tr key={s.name} className={classes.row} tabIndex={0} aria-label={`Open ${s.name}`}
+              onClick={() => onOpen(s.name)} onKeyDown={(e) => e.key === "Enter" && onOpen(s.name)}>
+              <Table.Td><Text ff="monospace" fw={700} size="sm" c="dimmed">{s.name}</Text></Table.Td>
+              <Table.Td style={{ maxWidth: 360 }}><Text size="sm" c="dimmed" lineClamp={1}>{s.description || "–"}</Text></Table.Td>
+              <Table.Td><Text size="sm">v{s.lastRevision} · deleted</Text></Table.Td>
+              <Table.Td><WhoWhen by={null} name={s.publishedByName} at={s.publishedAt} verb="published" /></Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Paper>
+  );
 }
 
 function SortHeader({ label, sortKey, route, go }: { label: string; sortKey: "name" | "updated"; route: SkillsRoute; go: Go }) {
@@ -65,9 +96,14 @@ function EmptyCatalogue({ canEdit, readOnlyReason, onNew }: { canEdit: boolean; 
 export function SkillsList({ route, go, canEdit, readOnlyReason }: { route: SkillsRoute; go: Go; canEdit: boolean; readOnlyReason: string }) {
   const list = useSkillList();
   const agents = useAgentDefaults();
+  const deleted = useDeletedSkills();
   const [creating, setCreating] = useState(false);
   const skills = list.data ?? [];
   const shown = useMemo(() => filterSkills(skills, route), [skills, route]);
+  const linkedTools = useMemo(() => [...new Set(skills.flatMap((s) => s.tools))].sort(), [skills]);
+  const deletedCount = deleted.data?.length ?? 0;
+  const showDeleted = route.state === "deleted";
+  const shownDeleted = (deleted.data ?? []).filter((s) => matchesSearch(s, route.q));
   const defaultFor = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const row of agents.data ?? []) for (const name of row.skills) map.set(name, [...(map.get(name) ?? []), row.agentId]);
@@ -96,7 +132,7 @@ export function SkillsList({ route, go, canEdit, readOnlyReason }: { route: Skil
       </Box>
     );
   }
-  if (skills.length === 0) {
+  if (skills.length === 0 && deletedCount === 0 && !showDeleted) {
     return <Box p="lg"><EmptyCatalogue canEdit={canEdit} readOnlyReason={readOnlyReason} onNew={() => setCreating(true)} />{dialog}</Box>;
   }
 
@@ -107,29 +143,40 @@ export function SkillsList({ route, go, canEdit, readOnlyReason }: { route: Skil
           <TextInput placeholder="Search name or description" leftSection={<IconSearch size={16} />} w={280} aria-label="Search skills"
             value={route.q} onChange={(e) => go({ ...route, q: e.currentTarget.value }, "replace")}
             rightSection={route.q ? <ActionIcon variant="subtle" color="gray" size="sm" onClick={() => go({ ...route, q: "" }, "replace")} aria-label="Clear search"><IconX size={14} /></ActionIcon> : undefined} />
-          <Select placeholder="Any state" data={STATES} value={route.state} onChange={(v) => go({ ...route, state: v }, "replace")} clearable w={150} aria-label="Filter by state" />
+          <Select placeholder="Any state" data={STATES} value={showDeleted ? null : route.state} onChange={(v) => go({ ...route, state: v }, "replace")} clearable w={150} aria-label="Filter by state" />
+          <Select placeholder="Uses tool" data={linkedTools} value={route.tool} onChange={(v) => go({ ...route, tool: v }, "replace")} searchable clearable w={200}
+            aria-label="Filter by tool" nothingFoundMessage="No skill links that tool" />
+          {(deletedCount > 0 || showDeleted) && (
+            <Button variant={showDeleted ? "light" : "default"} leftSection={<IconTrash size={16} />} aria-pressed={showDeleted}
+              onClick={() => go({ ...route, state: showDeleted ? null : "deleted" }, "replace")}>
+              Deleted ({deletedCount})
+            </Button>
+          )}
         </Group>
         <Tooltip label={readOnlyReason} disabled={canEdit}>
           <Button leftSection={<IconPlus size={16} />} onClick={() => setCreating(true)} disabled={!canEdit}>New skill</Button>
         </Tooltip>
       </Group>
 
-      {shown.length === 0 ? (
+      {(showDeleted ? shownDeleted : shown).length === 0 ? (
         <Alert color="gray" variant="light" maw={560}>
           <Group gap="sm">
             <Text size="sm">No skill matches.</Text>
             <Button size="compact-sm" variant="light" onClick={() => go(emptySkillsRoute(), "replace")}>Clear filters</Button>
           </Group>
         </Alert>
+      ) : showDeleted ? (
+        <DeletedTable items={shownDeleted} onOpen={open} />
       ) : (
         <Paper withBorder radius="sm" style={{ overflowX: "auto" }}>
-          <Table verticalSpacing={8} highlightOnHover={false} miw={820}>
+          <Table verticalSpacing={8} highlightOnHover={false} miw={880}>
             <Table.Thead>
               <Table.Tr>
                 <SortHeader label="Name" sortKey="name" route={route} go={go} />
                 <Table.Th>Description</Table.Th>
                 <Table.Th>State</Table.Th>
                 <Table.Th>Rev</Table.Th>
+                <Table.Th>Tools</Table.Th>
                 <Table.Th>Default for</Table.Th>
                 <SortHeader label="Updated" sortKey="updated" route={route} go={go} />
               </Table.Tr>
@@ -145,6 +192,11 @@ export function SkillsList({ route, go, canEdit, readOnlyReason }: { route: Skil
                     <Table.Td><StateBadge state={s.state} hints={SKILL_STATE_HINTS} /></Table.Td>
                     <Table.Td><Text size="sm">{s.publishedRevision ? `v${s.publishedRevision}` : "–"}</Text></Table.Td>
                     <Table.Td>
+                      <Tooltip label={s.tools.join(", ")} disabled={s.tools.length === 0}>
+                        <Text size="sm" c={s.tools.length ? undefined : "dimmed"}>{s.tools.length || "–"}</Text>
+                      </Tooltip>
+                    </Table.Td>
+                    <Table.Td>
                       {agentIds.length === 0 ? <Text size="sm" c="dimmed">–</Text> : (
                         <Tooltip label={agentIds.join(", ")} disabled={agentIds.length < 2}>
                           <Text size="sm" ff="monospace">{agentIds[0]}{agentIds.length > 1 ? ` +${agentIds.length - 1}` : ""}</Text>
@@ -159,7 +211,7 @@ export function SkillsList({ route, go, canEdit, readOnlyReason }: { route: Skil
           </Table>
         </Paper>
       )}
-      <Text size="xs" c="dimmed">{shown.length} of {skills.length}</Text>
+      <Text size="xs" c="dimmed">{showDeleted ? `${shownDeleted.length} of ${deletedCount} deleted` : `${shown.length} of ${skills.length}`}</Text>
       {dialog}
     </Stack>
   );

@@ -16,6 +16,8 @@ export interface SkillEditor {
   /** SKILL.md and the file paths whose text differs from the saved draft. */
   dirtyFiles: ReadonlySet<string>;
   set: (key: "description" | "instructions", value: string) => void;
+  /** Replaces the linked tools. */
+  setTools: (tools: string[]) => void;
   setFile: (path: string, text: string) => void;
   renameFile: (from: string, to: string) => void;
   deleteFile: (path: string) => void;
@@ -38,6 +40,10 @@ export function useSkillEditor(initial: SkillSpec): SkillEditor {
   const set = useCallback((key: "description" | "instructions", value: string) => {
     setSpec((prev) => ({ ...prev, [key]: value }));
     clearProblems(key);
+  }, []);
+  const setTools = useCallback((tools: string[]) => {
+    setSpec((prev) => ({ ...prev, tools }));
+    clearProblems("tools");
   }, []);
   const setFile = useCallback((path: string, text: string) => {
     setSpec((prev) => ({ ...prev, files: { ...prev.files, [path]: text } }));
@@ -67,12 +73,12 @@ export function useSkillEditor(initial: SkillSpec): SkillEditor {
   const dirty = useMemo(() => !sameBundle(spec, saved), [spec, saved]);
   const dirtyFiles = useMemo(() => {
     const out = new Set<string>();
-    if (spec.description !== saved.description || spec.instructions !== saved.instructions) out.add(SKILL_MD);
+    if (spec.description !== saved.description || spec.instructions !== saved.instructions || spec.tools.join() !== saved.tools.join()) out.add(SKILL_MD);
     for (const [path, text] of Object.entries(spec.files)) if (saved.files[path] !== text) out.add(path);
     return out;
   }, [spec, saved]);
 
-  return { spec, saved, dirty, dirtyFiles, set, setFile, renameFile, deleteFile, reset, serverProblems, setServerProblems };
+  return { spec, saved, dirty, dirtyFiles, set, setTools, setFile, renameFile, deleteFile, reset, serverProblems, setServerProblems };
 }
 
 /**

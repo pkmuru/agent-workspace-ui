@@ -228,18 +228,25 @@ write a draft in **Skills** (sidebar) and publish it as a numbered revision; age
 published revisions from our API (`/api/skills`). Edit rights are the tool catalog's: without
 them every page is readable and the edit controls show the API's reason.
 
-Every page has its own URL (`?skills`, `?skills=agents`, then `&name=`, `&file=`,
+Every page has its own URL (`?skills`, `?skills=agents`, then `&name=`, `&file=`, `&refs=`,
 `&tab=changes|history`, `&rev=`), so a link can be shared and a reload keeps the place.
 
-- **List**: search (name and description), state filter, sortable Name and Updated columns, the
-  published revision and the agents that have the skill as a default. A row opens the editor.
+- **List**: search (name and description), state and **Uses tool** filters, sortable Name and
+  Updated columns, the published revision, the linked tools and the agents that have the skill as
+  a default. A row opens the editor. **Deleted (n)** lists deleted skills that were published
+  once; a row opens the skill's History, to restore a revision.
 - **New skill**: a name (checked as you type; it cannot change later), from the template or a
   copy of an existing skill. It never overwrites a skill that exists.
 - **Editor**: the files column (SKILL.md, then the supporting files by folder; add, upload text
   files, rename, delete; a dot marks unsaved ones), SKILL.md (description with its counter,
   instructions in a markdown editor with Write / Split / Preview) and beside it **Checks** (what
   blocks publishing, plus hints such as a linked file that is missing; each jumps to its place)
-  and **What the agent sees** (the catalogue line, the assembled SKILL.md, a token estimate).
+  and **What the agent sees** (the catalogue line, the linked tools, the assembled SKILL.md, a
+  token estimate).
+- **References** (the button under Description, or Ctrl/Cmd+K): a drawer with the tool catalog's
+  tools, the other skills and this skill's files. **Insert** puts one at the cursor (a tool is
+  linked too); the editor stays usable while it is open. Typing `/` at the start of a line or
+  after a space offers the same lists at the cursor.
 - **Saving and publishing**: Save draft (Ctrl/Cmd+S), a warning before leaving with unsaved
   changes, Publish (saves first; says what changes, which agents have it by default and which
   revision new conversations get), Duplicate, Unpublish, Delete (revisions stay, so running
@@ -249,6 +256,14 @@ Every page has its own URL (`?skills`, `?skills=agents`, then `&name=`, `&file=`
 - **Agent defaults**: per agent id, the skills new conversations start with, in order (← / →).
   Rows come from the API plus every `skillsAgentId` in `src/config/agents.config.ts`; **Add agent
   ID** adds one by hand. A skill that is not published is marked and left out until it is.
+
+A skill lists the tools it uses (**Tools**, under Description), by the names the agent sees: a
+catalog tool (`contacts_search`) or one of the MCP server's own tools (**Add a tool by name**).
+The list is informational: the API checks only the names' format, not the tool catalog, and the
+agent still gets its tools as before. Checks hint at a linked tool that is not published or is
+disabled, and at a catalog tool the instructions mention but don't link. The link shows both
+ways: the skills list has a Tools column and filter, and a tool in the catalog shows **Used by
+skills**, also in the warning before it is unpublished or deleted.
 
 In a chat, the **Skills** tab of the "/" menu (see [Using the app](#using-the-app)) lets the user
 choose the conversation's skills. It needs an agent whose server has the skills middleware, with

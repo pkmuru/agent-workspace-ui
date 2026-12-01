@@ -13,9 +13,13 @@ describe("skills route", () => {
   it.each<[string, SkillsRoute]>([
     ["skills", list],
     ["skills&q=kyc&state=changed&sort=-updated", { ...list, q: "kyc", state: "changed", sort: "-updated" }],
+    ["skills&state=deleted", { ...list, state: "deleted" }],
+    ["skills&tool=contacts_search", { ...list, tool: "contacts_search" }],
     ["skills=agents", { ...list, view: "agents" }],
     ["skills&name=contacts", { ...list, name: "contacts" }],
     ["skills&name=contacts&file=references%2Fapi.md", { ...list, name: "contacts", file: "references/api.md" }],
+    ["skills&name=contacts&file=f.md&refs=tools", { ...list, name: "contacts", file: "f.md", refs: "tools" }],
+    ["skills&name=contacts&refs=files", { ...list, name: "contacts", refs: "files" }],
     ["skills&name=contacts&tab=changes", { ...list, name: "contacts", tab: "changes" }],
     ["skills&name=contacts&tab=history&rev=2", { ...list, name: "contacts", tab: "history", revision: 2 }],
   ])("reads and writes ?%s", (search, route) => {
@@ -24,12 +28,12 @@ describe("skills route", () => {
   });
 
   it("ignores an unknown tab and a bad revision", () => {
-    expect(parse("?skills&name=a&tab=nope&rev=x")).toEqual({ ...list, name: "a" });
+    expect(parse("?skills&name=a&tab=nope&rev=x&refs=nope")).toEqual({ ...list, name: "a" });
   });
 
   it("drops the list filters in the editor, and the file outside the Edit tab", () => {
     expect(writeSkillsRoute({ ...list, name: "a", q: "x", state: "draft" })).toBe("skills&name=a");
-    expect(writeSkillsRoute({ ...list, name: "a", tab: "changes", file: "f.md" })).toBe("skills&name=a&tab=changes");
+    expect(writeSkillsRoute({ ...list, name: "a", tab: "changes", file: "f.md", refs: "tools" })).toBe("skills&name=a&tab=changes");
   });
 
   it("treats files and tabs of one skill as the same place", () => {

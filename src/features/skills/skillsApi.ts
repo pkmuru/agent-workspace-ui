@@ -3,6 +3,10 @@ import {
   type AgentSkillDefaults,
   AgentSkillDefaultsListSchema,
   AgentSkillDefaultsSchema,
+  type CatalogTool,
+  CatalogToolListSchema,
+  type DeletedSkill,
+  DeletedSkillListSchema,
   type PublishedSkills,
   PublishedSkillsSchema,
   type SkillEntry,
@@ -34,6 +38,11 @@ const agentPath = (agentId: string) => `/api/skills/agents/${encodeURIComponent(
 /** Every skill, by name, without instructions or files. */
 export async function listSkills(getToken: GetToken, signal?: AbortSignal): Promise<SkillSummary[]> {
   return SkillListSchema.parse(await apiFetch<unknown>("/api/skills", getToken, { signal })).items;
+}
+
+/** Deleted skills that were published once, by name (a never-published skill leaves nothing). */
+export async function listDeletedSkills(getToken: GetToken, signal?: AbortSignal): Promise<DeletedSkill[]> {
+  return DeletedSkillListSchema.parse(await apiFetch<unknown>("/api/skills/deleted", getToken, { signal })).items;
 }
 
 /** One skill with its draft and published bundle; 404 rejects with "Skill not found.". */
@@ -95,4 +104,10 @@ export async function deleteAgentDefaults(agentId: string, getToken: GetToken): 
 export async function getPublishedSkills(agentId: string, getToken: GetToken, signal?: AbortSignal): Promise<PublishedSkills> {
   const params = new URLSearchParams({ agentId });
   return PublishedSkillsSchema.parse(await apiFetch<unknown>(`/api/skills/published?${params}`, getToken, { signal }));
+}
+
+/** The tool catalog's tools (name, description, enabled, state), for linking them to skills. */
+export async function listCatalogTools(getToken: GetToken, signal?: AbortSignal): Promise<CatalogTool[]> {
+  const { items } = CatalogToolListSchema.parse(await apiFetch<unknown>("/api/catalog/tools", getToken, { signal }));
+  return items.map(({ name, state, draft, published }) => ({ name, state, ...(published ?? draft) }));
 }

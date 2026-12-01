@@ -7,6 +7,8 @@ import {
   getRevision,
   getSkill,
   listAgentDefaults,
+  listCatalogTools,
+  listDeletedSkills,
   listRevisions,
   listSkills,
   publishSkill,
@@ -17,12 +19,13 @@ import {
 } from "./skillsApi";
 
 const token = async () => "token-abc";
-const spec = { name: "contacts", description: "Find people.", instructions: "# Contacts", files: { "references/api.md": "# API" } };
+const spec = { name: "contacts", description: "Find people.", instructions: "# Contacts", files: { "references/api.md": "# API" }, tools: ["contacts_search"] };
 const summary = {
   name: "contacts",
   description: "Find people.",
   state: "draft",
   publishedRevision: null,
+  tools: ["contacts_search"],
   updatedBy: "oid-1",
   updatedByName: "Anna Admin",
   updatedAt: "2026-11-27T10:00:00Z",
@@ -57,6 +60,13 @@ describe("skills API client", () => {
     expect(call(0).headers.get("Authorization")).toBe("Bearer token-abc");
     expect(await getSkill("contacts", token)).toEqual(entry);
     expect(call(1).url).toMatch(/\/api\/skills\/contacts$/);
+  });
+
+  it("lists deleted skills", async () => {
+    const deleted = { name: "old-kyc", description: "KYC.", lastRevision: 3, publishedByName: "Anna Admin", publishedAt: "2026-11-27T11:00:00Z" };
+    const { call } = stubFetch(json({ items: [deleted] }));
+    expect(await listDeletedSkills(token)).toEqual([deleted]);
+    expect(call(0).url).toMatch(/\/api\/skills\/deleted$/);
   });
 
   it("saves the draft with PUT and the spec as body", async () => {
@@ -106,6 +116,20 @@ describe("skills API client", () => {
     const { call } = stubFetch(json(published));
     expect(await getPublishedSkills("workspace agent", token)).toEqual(published);
     expect(call(0).url).toMatch(/\/api\/skills\/published\?agentId=workspace\+agent$/);
+  });
+
+  it("lists the catalog's tools, from what is published or else the draft", async () => {
+    const tool = (name: string, state: string, draft: object, published: object | null) =>
+      ({ name, state, draft: { group: "x", ...draft }, published: published && { group: "x", ...published }, updatedBy: "oid-1" });
+    const { call } = stubFetch(json({ items: [
+      tool("contacts_search", "changed", { description: "New text", enabled: true }, { description: "Search people.", enabled: false }),
+      tool("orders_get", "draft", { description: "Get one order." }, null),
+    ] }));
+    expect(await listCatalogTools(token)).toEqual([
+      { name: "contacts_search", state: "changed", description: "Search people.", enabled: false },
+      { name: "orders_get", state: "draft", description: "Get one order.", enabled: true },
+    ]);
+    expect(call(0).url).toMatch(/\/api\/catalog\/tools$/);
   });
 
   it("rejects with the API's reason and problems", async () => {

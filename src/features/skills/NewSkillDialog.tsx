@@ -29,6 +29,7 @@ export function templateSkill(name: string): SkillSpec {
       "",
     ].join("\n"),
     files: {},
+    tools: [],
   };
 }
 

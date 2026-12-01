@@ -7,7 +7,7 @@ import { config } from "@/config";
 import { type CatalogRoute, emptyCatalogRoute } from "@/features/catalog/catalogRoute";
 import { CATALOG_STATE_HINTS, JsonField } from "@/features/catalog/catalogUi";
 import { StateBadge, WhoWhen } from "@/ui/entryUi";
-import { AgentView, BackendRequestPanel, ChecksPanel, NotServedNote, type ProblemItem, toolsUsing, UsedByPanel } from "@/features/catalog/Inspector";
+import { AgentView, BackendRequestPanel, ChecksPanel, linkedByText, NotServedNote, type ProblemItem, skillsLinking, toolsUsing, UsedByPanel, UsedBySkillsPanel } from "@/features/catalog/Inspector";
 import type { CatalogEntry, CatalogKind, CatalogRevision } from "@/features/catalog/spec/catalogSchema";
 import { backendChecks, toolChecks } from "@/features/catalog/spec/checks";
 import { specText } from "@/features/catalog/spec/diff";
@@ -17,7 +17,7 @@ import { sameJson } from "@/features/catalog/spec/schemaProperties";
 import { notServedReason } from "@/features/catalog/spec/served";
 import { BACKEND_STARTERS, TOOL_STARTERS, copyName } from "@/features/catalog/spec/starters";
 import { MOD_KEY, TestPanel } from "@/features/catalog/test-panel/TestPanel";
-import { useCatalogActions, useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason } from "@/features/catalog/useCatalog";
+import { useCatalogActions, useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason, useSkillLinks } from "@/features/catalog/useCatalog";
 import { toast } from "@/ui/toast";
 import { BackendAdvanced, BackendAuth, BackendBasics } from "./BackendForm";
 import { ChangesView, HistoryView } from "./EntryHistory";
@@ -49,7 +49,7 @@ function EditorSkeleton() {
 }
 
 /** Loads the entry (or builds the new one from its starter or copy), then shows the editor. */
-export function EntryEditor({ route, go, canEdit }: { route: CatalogRoute; go: Go; canEdit: boolean }) {
+export function EntryEditor({ route, go, canEdit, openSkill }: { route: CatalogRoute; go: Go; canEdit: boolean; openSkill: (name: string) => void }) {
   const { kind } = route;
   const entry = useCatalogEntry(kind, route.name);
   const copySource = useCatalogEntry(kind, route.newFrom === "copy" ? route.from : null);
@@ -118,7 +118,7 @@ export function EntryEditor({ route, go, canEdit }: { route: CatalogRoute; go: G
   }
 
   return (
-    <EditorBody key={instance.current} route={route} go={go} canEdit={canEdit} entry={current} initial={initial}
+    <EditorBody key={instance.current} route={route} go={go} canEdit={canEdit} openSkill={openSkill} entry={current} initial={initial}
       takenNames={list.data?.map((e) => e.name) ?? []} onSavedNew={(name) => (savedAs.current = name)} />
   );
 }
@@ -180,19 +180,21 @@ interface BodyProps {
   route: CatalogRoute;
   go: Go;
   canEdit: boolean;
+  openSkill: (name: string) => void;
   entry: CatalogEntry | null;
   initial: Record<string, unknown>;
   takenNames: string[];
   onSavedNew: (name: string) => void;
 }
 
-function EditorBody({ route, go, canEdit, entry, initial, takenNames, onSavedNew }: BodyProps) {
+function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames, onSavedNew }: BodyProps) {
   const { kind } = route;
   const editor: Editor = useEditor(initial, entry ? entry.draft : null);
   const { spec, dirty } = editor;
   const actions = useCatalogActions(kind);
   const backends = useCatalogList("backends");
   const tools = useCatalogList("tools");
+  const skillLinks = useSkillLinks(kind === "tools");
   const live = useLiveWatch();
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [testProblems, setTestProblems] = useState<{ field: string; message: string }[]>([]);
@@ -351,6 +353,11 @@ function EditorBody({ route, go, canEdit, entry, initial, takenNames, onSavedNew
   const sectionErrors = (s: Section) => items.filter((i) => i.level === "error" && sectionOf(kind, i.field) === s).length;
   const usedBy = useMemo(() => (kind === "backends" && savedName ? toolsUsing(tools.data ?? [], savedName) : []), [kind, savedName, tools.data]);
   const publishedUsers = usedBy.filter((t) => t.published?.backend === savedName);
+  const linkedBy = skillLinks.data && savedName ? skillsLinking(skillLinks.data, savedName) : undefined;
+  /** Unpublish and Delete of a tool: the skills that link it, which lose it. */
+  const skillsWarning = linkedBy?.length
+    ? <Text size="sm">{linkedByText(linkedBy)} Agents using these skills will not be able to call it.</Text>
+    : null;
   const state = entry ? (dirty && entry.published ? "changed" : entry.state) : null;
   const publishedCatalog = usePublishedCatalog(!!published);
   const notServed = useMemo(
@@ -478,6 +485,7 @@ function EditorBody({ route, go, canEdit, entry, initial, takenNames, onSavedNew
             {kind === "tools" ? (
               <>
                 <AgentView spec={spec} />
+                {savedName && <UsedBySkillsPanel skills={linkedBy} error={skillLinks.error?.message} onOpen={openSkill} />}
                 <TestPanel draft={spec} published={published} backends={backends.data ?? []} canEdit={canEdit} focusOnMount={route.test}
                   onUseSelect={onUseSelect} onJump={jump} onOpenBackend={openBackend} onFieldProblems={setTestProblems} />
               </>
@@ -502,7 +510,10 @@ function EditorBody({ route, go, canEdit, entry, initial, takenNames, onSavedNew
       <Modal opened={confirm?.kind === "delete"} onClose={() => setConfirm(null)} title={`Delete ${savedName}?`}>
         <Stack gap="sm">
           {kind === "tools" ? (
-            <Text size="sm">{published ? <>Agents stop being offered <b>{savedName}</b> within seconds, and </> : "The "}draft is deleted. Published revisions stay in the history and can be restored.</Text>
+            <>
+              <Text size="sm">{published ? <>Agents stop being offered <b>{savedName}</b> within seconds, and </> : "The "}draft is deleted. Published revisions stay in the history and can be restored.</Text>
+              {skillsWarning}
+            </>
           ) : usedBy.length > 0 ? (
             <Alert color="orange" variant="light" p="sm">
               <Text size="sm">The API refuses this while tools use it: {usedBy.map((t) => t.name).join(", ")}. Point them at another backend or delete them first.</Text>
@@ -519,7 +530,10 @@ function EditorBody({ route, go, canEdit, entry, initial, takenNames, onSavedNew
       <Modal opened={confirm?.kind === "unpublish"} onClose={() => setConfirm(null)} title={`Unpublish ${savedName}?`}>
         <Stack gap="sm">
           {kind === "tools" ? (
-            <Text size="sm">Agents stop being offered <b>{savedName}</b> within seconds. The draft stays, so you can publish it again.</Text>
+            <>
+              <Text size="sm">Agents stop being offered <b>{savedName}</b> within seconds. The draft stays, so you can publish it again.</Text>
+              {skillsWarning}
+            </>
           ) : publishedUsers.length > 0 ? (
             <Alert color="orange" variant="light" p="sm">
               <Text size="sm">The API refuses this while published tools use it: {publishedUsers.map((t) => t.name).join(", ")}. Unpublish them first.</Text>

@@ -11,6 +11,7 @@ import { config } from "@/config";
 import { AgentPicker } from "@/features/agents/AgentPicker";
 import { type AgentInfo, useAssistants } from "@/features/agents/useAssistants";
 import { emptyCatalogRoute } from "@/features/catalog/catalogRoute";
+import { emptySkillsRoute } from "@/features/skills/skillsRoute";
 import { useCatalogAccess } from "@/features/catalog/useCatalog";
 import { ChatView } from "@/features/chat/ChatView";
 import { EventInspector } from "@/features/event-inspector/EventInspector";
@@ -180,7 +181,8 @@ export function App() {
       </Center>
     ) : catalogAccess.error ? catalogUnavailable : (
       <Suspense fallback={<Center h="100%"><Loader aria-label="Loading the tool catalog" /></Center>}>
-        <CatalogPage route={route.catalog} go={go.openCatalog} canEdit={catalogAccess.data.canEdit} />
+        <CatalogPage route={route.catalog} go={go.openCatalog} canEdit={catalogAccess.data.canEdit}
+          openSkill={(name) => go.openSkills({ ...emptySkillsRoute(), name })} />
       </Suspense>
     );
   } else if (!route.agentId && pageProject) {

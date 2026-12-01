@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { SkillSpec } from "@/features/skills/skillSchema";
-import { fileOfField, nameProblem, pathProblem, referencedPaths, skillChecks } from "./skillChecks";
+import type { CatalogTool, SkillSpec, SkillSummary } from "@/features/skills/skillSchema";
+import { fileOfField, nameProblem, pathProblem, referencedPaths, skillChecks, toolNameProblem } from "./skillChecks";
 
 const good: SkillSpec = {
   name: "contacts",
   description: "Search contacts. Use when the user asks for a person.",
   instructions: "# Contacts\n\n1. Call `contacts_search`.\n2. See [the API](references/api.md).",
   files: { "references/api.md": "# API" },
+  tools: [],
 };
 const ids = (spec: SkillSpec) => skillChecks(spec).map((c) => `${c.level}:${c.id}`);
 
@@ -22,6 +23,18 @@ describe("nameProblem", () => {
     expect(nameProblem("a".repeat(65))).not.toBeNull();
     expect(nameProblem("agents")).not.toBeNull();
     expect(nameProblem("published")).not.toBeNull();
+    expect(nameProblem("deleted")).not.toBeNull();
+  });
+});
+
+describe("toolNameProblem", () => {
+  it("follows the API's rule", () => {
+    expect(toolNameProblem("contacts_search")).toBeNull();
+    expect(toolNameProblem("Get-Order2")).toBeNull();
+    expect(toolNameProblem("")).not.toBeNull();
+    expect(toolNameProblem("a b")).not.toBeNull();
+    expect(toolNameProblem("a.b")).not.toBeNull();
+    expect(toolNameProblem("a".repeat(65))).not.toBeNull();
   });
 });
 
@@ -77,5 +90,43 @@ describe("skillChecks", () => {
     const unused = skillChecks({ ...good, instructions: "Nothing." }).find((c) => c.id.startsWith("unused"))!;
     expect(fileOfField(unused.field)).toBe("references/api.md");
     expect(fileOfField("description")).toBeNull();
+  });
+});
+
+describe("skillChecks: linked tools", () => {
+  const tool = (name: string, more: Partial<CatalogTool> = {}): CatalogTool => ({ name, description: "", enabled: true, state: "published", ...more });
+  const skill = (name: string, state: SkillSummary["state"]) => ({ name, state }) as SkillSummary;
+  const linked = { ...good, tools: ["contacts_search"] };
+
+  it("finds nothing when the linked tools are published and mentioned", () => {
+    expect(skillChecks(linked, { tools: [tool("contacts_search")], skills: [] })).toEqual([]);
+  });
+
+  it("blocks the API's rules: name format, duplicates, more than 20", () => {
+    const many = Array.from({ length: 21 }, (_, i) => `t${i}`);
+    expect(ids({ ...good, tools: ["bad name", "a", "a"] })).toEqual(expect.arrayContaining(["error:tool:bad name", "error:tool-twice:a"]));
+    expect(ids({ ...good, tools: many })).toContain("error:tools-count");
+  });
+
+  it("hints at a linked tool the instructions never mention, even before the catalog loads", () => {
+    expect(ids({ ...good, tools: ["orders_get"] })).toEqual(["warning:tool-unmentioned:orders_get"]);
+  });
+
+  it("hints at tools not published, or disabled, in the catalog", () => {
+    const spec = { ...good, instructions: "`mcp_own` `draft_tool` `off_tool`", files: {}, tools: ["mcp_own", "draft_tool", "off_tool"] };
+    const catalog = [tool("draft_tool", { state: "draft" }), tool("off_tool", { enabled: false })];
+    expect(ids(spec)).toEqual([]);
+    expect(skillChecks(spec, { tools: catalog }).map((c) => c.id)).toEqual(["tool-unknown:mcp_own", "tool-unknown:draft_tool", "tool-disabled:off_tool"]);
+  });
+
+  it("offers to link a catalog tool the instructions mention", () => {
+    const [hint] = skillChecks(good, { tools: [tool("contacts_search")] });
+    expect(hint).toMatchObject({ id: "tool-unlinked:contacts_search", level: "warning", field: "instructions", link: "contacts_search" });
+  });
+
+  it("hints at a mentioned skill that is not published, not at a published one or this one", () => {
+    const spec = { ...good, instructions: "Use the `kyc` skill, then the `orders` skill. See `contacts`.", files: {} };
+    const skills = [skill("kyc", "draft"), skill("orders", "published"), skill("contacts", "draft")];
+    expect(skillChecks(spec, { skills }).map((c) => c.id)).toEqual(["skill-unpublished:kyc"]);
   });
 });

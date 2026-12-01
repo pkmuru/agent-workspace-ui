@@ -1,6 +1,6 @@
 import { Alert, Anchor, Badge, Box, Button, Code, Group, Stack, Table, Text, ThemeIcon, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconAlertCircle, IconAlertTriangle, IconCircleCheck, IconCircleX, IconEyeOff } from "@tabler/icons-react";
-import type { CatalogEntry } from "@/features/catalog/spec/catalogSchema";
+import type { CatalogEntry, SkillLink } from "@/features/catalog/spec/catalogSchema";
 import type { Check } from "@/features/catalog/spec/checks";
 import { type Section, SECTION_LABELS } from "@/features/catalog/spec/fields";
 import type { NotServed } from "@/features/catalog/spec/served";
@@ -171,6 +171,39 @@ export function UsedByPanel({ tools, onOpen }: { tools: readonly CatalogEntry[];
           ))}
         </Stack>
       )}
+    </Panel>
+  );
+}
+
+/** The skills that link a tool, by its name. */
+export function skillsLinking(skills: readonly SkillLink[], tool: string): SkillLink[] {
+  return skills.filter((s) => s.tools.includes(tool));
+}
+
+const STATE_WORD: Record<SkillLink["state"], string> = { draft: "Draft", published: "Published", changed: "Changed" };
+
+/** "Linked by contacts (Published), kyc-checklist (Draft).", for the Unpublish and Delete confirmations. */
+export function linkedByText(skills: readonly SkillLink[]): string {
+  return `Linked by ${skills.map((s) => `${s.name} (${STATE_WORD[s.state]})`).join(", ")}.`;
+}
+
+/** A tool's skills (those that link it), each a link to the skill. */
+export function UsedBySkillsPanel({ skills, error, onOpen }: { skills: readonly SkillLink[] | undefined; error?: string; onOpen: (name: string) => void }) {
+  const title = skills ? `Used by ${skills.length === 1 ? "1 skill" : `${skills.length} skills`}` : "Used by skills";
+  return (
+    <Panel title={title}>
+      {error ? <Text size="sm" c="dimmed">Couldn't load the skills: {error}</Text>
+        : !skills ? <Text size="sm" c="dimmed">Loading…</Text>
+        : skills.length === 0 ? <Text size="sm" c="dimmed">No skill links this tool.</Text> : (
+          <Stack gap={4}>
+            {skills.map((s) => (
+              <Group key={s.name} gap="xs" wrap="nowrap">
+                <Anchor component="button" type="button" ff="monospace" size="sm" onClick={() => onOpen(s.name)}>{s.name}</Anchor>
+                <StateBadge state={s.state} size="xs" />
+              </Group>
+            ))}
+          </Stack>
+        )}
     </Panel>
   );
 }

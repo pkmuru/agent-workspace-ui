@@ -15,6 +15,8 @@ import {
   OpenApiToolSchema,
   type PublishedCatalog,
   PublishedCatalogSchema,
+  type SkillLink,
+  SkillLinkListSchema,
   type ToolSpec,
 } from "@/features/catalog/spec/catalogSchema";
 
@@ -70,6 +72,11 @@ export async function listRevisions(kind: CatalogKind, name: string, getToken: G
 export async function restoreRevision(kind: CatalogKind, name: string, version: number, getToken: GetToken): Promise<CatalogEntry> {
   const path = `${entryPath(kind, name)}/revisions/${version}/restore`;
   return CatalogEntrySchema.parse(await apiFetch<unknown>(path, getToken, send("POST")));
+}
+
+/** Every skill with the tools it links, for a tool's "Used by skills" (the catalog's own call, not features/skills). */
+export async function listSkillLinks(getToken: GetToken, signal?: AbortSignal): Promise<SkillLink[]> {
+  return SkillLinkListSchema.parse(await apiFetch<unknown>("/api/skills", getToken, { signal })).items;
 }
 
 /** What the MCP server gets (admins only): its `version` is what /health reports once it is live. */

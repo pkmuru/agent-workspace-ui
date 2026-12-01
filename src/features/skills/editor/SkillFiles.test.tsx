@@ -15,7 +15,7 @@ vi.mock("@/ui/CodeEditor", () => ({
   ),
 }));
 
-const saved: SkillSpec = { name: "contacts", description: "Find people.", instructions: "# Contacts", files: { "references/api.md": "# API" } };
+const saved: SkillSpec = { name: "contacts", description: "Find people.", instructions: "# Contacts", files: { "references/api.md": "# API" }, tools: [] };
 
 /** The files column and the open file, on a draft held as the editor holds it. */
 function Harness() {

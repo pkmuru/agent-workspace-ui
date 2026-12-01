@@ -17,6 +17,7 @@ const KEY = {
   entry: (kind: CatalogKind, name: string) => ["catalog", kind, "entry", name],
   revisions: (kind: CatalogKind, name: string) => ["catalog", kind, "revisions", name],
   published: ["catalog", "published"],
+  skillLinks: ["catalog", "skill-links"],
   health: ["mcp", "health"],
   openApiTool: (source: string, operation: string) => ["catalog", "openapi", source, operation],
 };
@@ -57,6 +58,17 @@ export function useCatalogEntry(kind: CatalogKind, name: string | null) {
     // Coming from the list, show its copy at once while the entry loads.
     placeholderData: () => queryClient.getQueryData<CatalogEntry[]>(KEY.list(kind))?.find((e) => e.name === name),
     staleTime: 5_000,
+  });
+}
+
+/** Every skill with the tools it links (for "Used by skills"); off when `enabled` is false. */
+export function useSkillLinks(enabled = true) {
+  const { getApiToken } = useAuth();
+  return useQuery({
+    queryKey: KEY.skillLinks,
+    queryFn: ({ signal }) => api.listSkillLinks(getApiToken, signal),
+    enabled,
+    staleTime: 10_000,
   });
 }
 

@@ -88,8 +88,8 @@ export function McpStatus() {
   );
 }
 
-/** The tool catalog: Backends and Tools lists, the starter chooser and the editors. */
-export function CatalogPage({ route, go, canEdit }: { route: CatalogRoute; go: Go; canEdit: boolean }) {
+/** The tool catalog: Backends and Tools lists, the starter chooser and the editors. `openSkill` opens a skill that links a tool. */
+export function CatalogPage({ route, go, canEdit, openSkill }: { route: CatalogRoute; go: Go; canEdit: boolean; openSkill: (name: string) => void }) {
   const tools = useCatalogList("tools");
   const backends = useCatalogList("backends");
   const count = (n: number | undefined) => (n === undefined ? "" : ` (${n})`);
@@ -97,12 +97,12 @@ export function CatalogPage({ route, go, canEdit }: { route: CatalogRoute; go: G
   let body;
   if (route.newFrom === "1") body = <Box className={classes.scroll}><StarterChooser kind={route.kind} go={go} canEdit={canEdit} /></Box>;
   else if (route.newFrom === "openapi") body = <Box className={classes.scroll}><OpenApiImport backend={route.from} go={go} canEdit={canEdit} /></Box>;
-  else if (route.name || route.newFrom) body = <EntryEditor route={route} go={go} canEdit={canEdit} />;
+  else if (route.name || route.newFrom) body = <EntryEditor route={route} go={go} canEdit={canEdit} openSkill={openSkill} />;
   else {
     body = (
       <>
         <Box className={classes.scroll}><CatalogList route={route} go={go} canEdit={canEdit} /></Box>
-        <CatalogPreview route={route} go={go} canEdit={canEdit} />
+        <CatalogPreview route={route} go={go} canEdit={canEdit} openSkill={openSkill} />
       </>
     );
   }
