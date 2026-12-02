@@ -49,6 +49,18 @@
   grid-template-columns: 220px minmax(0, 1fr) minmax(300px, 340px);
 }
 
+/* Overview: the skill to read, with its files and what the agent sees beside it. */
+.overview {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+}
+
+.overview .main {
+  padding: 20px 28px 48px;
+}
+
 .files,
 .main,
 .inspector {
@@ -70,7 +82,8 @@
 }
 
 @media (max-width: 1100px) {
-  .editor {
+  .editor,
+  .overview {
     display: block;
     overflow: auto;
   }
@@ -84,6 +97,11 @@
     border: 0;
     border-bottom: 1px solid var(--mantine-color-default-border);
     padding-bottom: 16px;
+  }
+  /* Stacked, the Overview's side column comes after the text. */
+  .overview .inspector {
+    border-bottom: 0;
+    border-top: 1px solid var(--mantine-color-default-border);
   }
 }
 

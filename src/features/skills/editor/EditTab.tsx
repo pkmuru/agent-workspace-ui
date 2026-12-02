@@ -14,27 +14,29 @@ import { FilePane, fieldDomId, SkillMdPane } from "./SkillPane";
 import { SKILL_MD, type SkillEditor } from "./useSkillEditor";
 import classes from "@/features/skills/skills.module.css";
 
-/** Which file the Edit tab shows, how to open another, and how to go to what a check is about. */
+/** Which file the Overview or the editor shows, how to open another, and how to go to what a check is about. */
 export interface FileNav {
   /** SKILL_MD or a supporting file's path (from the URL). */
   openFile: string;
+  /** Opens a file where the user is: in the editor while editing, else in the Overview. */
   openPath: (path: string) => void;
-  /** Opens the file or field a check is about and puts the cursor in it; nothing for "" (the whole skill). */
+  /** Opens the file or field a check is about in the editor and puts the cursor in it; nothing for "" (the whole skill). */
   jump: (field: string) => void;
 }
 
-/** The Edit tab's FileNav, kept in the URL. */
+/** The Overview's and the editor's FileNav, kept in the URL. */
 export function useOpenFile(route: SkillsRoute, go: Go, spec: SkillSpec): FileNav {
   const openFile = route.file && route.file in spec.files ? route.file : SKILL_MD;
-  const openPath = useCallback((path: string) => go({ ...route, tab: "edit", file: path === SKILL_MD ? null : path }, "replace"), [go, route]);
+  const openIn = useCallback((tab: "view" | "edit", path: string) => go({ ...route, tab, file: path === SKILL_MD ? null : path }, "replace"), [go, route]);
+  const openPath = useCallback((path: string) => openIn(route.tab === "edit" ? "edit" : "view", path), [openIn, route.tab]);
 
   const pendingFocus = useRef<string | null>(null);
   const jump = useCallback((field: string) => {
     if (!field) return; // the API's problem with the whole skill: its message names the place
     const file = fileOfField(field);
     pendingFocus.current = file ? null : field;
-    openPath(file ?? SKILL_MD);
-  }, [openPath]);
+    openIn("edit", file ?? SKILL_MD);
+  }, [openIn]);
 
   // After the jump has rendered SKILL.md, focus the field.
   useEffect(() => {

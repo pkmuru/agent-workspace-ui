@@ -16,14 +16,17 @@ import { EditorHeader } from "./EditorHeader";
 import { EditTab, useOpenFile } from "./EditTab";
 import { PublishDialog } from "./PublishDialog";
 import { SkillHistory } from "./SkillHistory";
+import { SkillOverview } from "./SkillOverview";
 import { useEditorActions } from "./useEditorActions";
 import { useSkillEditor, useUnsavedSkillGuard } from "./useSkillEditor";
 import classes from "@/features/skills/skills.module.css";
 
 /*
- * The skill editor, a full page. This file loads the skill and puts the parts together:
- *   EditorHeader       name, state, Save draft / Publish… / ⋯, and the tabs
- *   EditTab            files column, SKILL.md or a file, Checks and "What the agent sees"
+ * A skill's page. It opens to read (the Overview); Edit opens the editor. This file loads the
+ * skill and puts the parts together:
+ *   EditorHeader       name, state, Edit or Done / Save draft / Publish… / ⋯, and the tabs
+ *   SkillOverview      the skill to read: description, tools, instructions, files, "What the agent sees"
+ *   EditTab            the editor: files column, SKILL.md or a file, Checks and "What the agent sees"
  *   ReferencesDrawer   tools, skills and files to insert (Ctrl/Cmd+K), with "/" in the text
  *   SkillChanges       the Changes tab (BundleDiff.tsx)
  *   SkillHistory       the History tab
@@ -44,7 +47,7 @@ function EditorSkeleton() {
   );
 }
 
-/** Loads the skill and shows its editor; a deleted skill shows only its History, to restore it. */
+/** Loads the skill and shows its page; a deleted skill shows only its History, to restore it. */
 export function SkillEditor(props: SkillPageProps) {
   const { route, go } = props;
   const skill = useSkill(route.name);
@@ -78,6 +81,9 @@ function EditorBody({ route, go, canEdit, readOnlyReason, entry }: SkillPageProp
   const skills = useSkillList();
   const [duplicating, setDuplicating] = useState(false);
   const { name, published } = entry;
+  // The editor is for those who may edit; anyone else reads.
+  const tab = route.tab === "edit" && !canEdit ? "view" : route.tab;
+  const editing = tab === "edit";
 
   useUnsavedSkillGuard(dirty && canEdit, route, name);
 
@@ -97,8 +103,12 @@ function EditorBody({ route, go, canEdit, readOnlyReason, entry }: SkillPageProp
   const nav = useOpenFile(route, go, spec);
   const act = useEditorActions({ entry, editor, route, go, canEdit, items, jump: nav.jump });
   const openRefs = (refs: SkillsRoute["refs"]) => go({ ...route, tab: "edit", refs }, "replace");
-  // Also while typing in the editor: CodeMirror binds neither key.
-  useHotkeys([["mod+S", () => void act.save()], ["mod+K", () => openRefs(route.refs ?? "tools")]], [], true);
+  // Also while typing in the editor: CodeMirror binds neither key. Reading, nothing opens the
+  // editor by accident, and there is something to save only after leaving it with Done.
+  useHotkeys([
+    ["mod+S", () => { if (editing || dirty) void act.save(); }],
+    ["mod+K", () => { if (editing) openRefs(route.refs ?? "tools"); }],
+  ], [], true);
 
   const changes = useMemo(() => (published ? bundleSummary(published, spec) : null), [published, spec]);
   const agentIds = (agents.data ?? []).filter((r) => r.skills.includes(name)).map((r) => r.agentId);
@@ -107,21 +117,26 @@ function EditorBody({ route, go, canEdit, readOnlyReason, entry }: SkillPageProp
   return (
     <Box className={classes.page}>
       <EditorHeader entry={entry} state={dirty && published ? "changed" : entry.state} dirty={dirty} canEdit={canEdit} readOnlyReason={readOnlyReason}
-        tab={route.tab} changes={changes} revisionCount={revisions.data?.length ?? 0} saving={act.busy && dirty}
-        onBack={() => go(emptySkillsRoute())} onTab={(tab) => go({ ...route, tab })}
+        tab={tab} changes={changes} revisionCount={revisions.data?.length ?? 0} saving={act.busy && dirty}
+        onBack={() => go(emptySkillsRoute())} onTab={(next) => go({ ...route, tab: next })}
+        onEdit={() => go({ ...route, tab: "edit", revision: null })} onDone={() => go({ ...route, tab: "view", refs: null })}
         onSave={() => void act.save()} onPublish={() => void act.startPublish()} onDuplicate={() => setDuplicating(true)}
         onUnpublish={() => act.setConfirm("unpublish")} onDelete={() => act.setConfirm("delete")} />
 
-      {route.tab === "edit" && (
+      {tab === "view" && (
+        <SkillOverview entry={entry} spec={spec} dirtyFiles={editor.dirtyFiles} nav={nav} catalogTools={catalogTools.data} agentIds={agentIds}
+          onChanges={() => go({ ...route, tab: "changes" })} />
+      )}
+      {editing && (
         <EditTab editor={editor} items={items} nav={nav} canEdit={canEdit} readOnlyReason={readOnlyReason}
           refs={route.refs} onRefs={openRefs} known={known} toolsError={catalogTools.error?.message} />
       )}
-      {route.tab === "changes" && (
+      {tab === "changes" && (
         <Box className={classes.scroll} p="lg">
           <SkillChanges draft={spec} published={published} dirty={dirty} />
         </Box>
       )}
-      {route.tab === "history" && (
+      {tab === "history" && (
         <SkillHistory name={name} draft={spec} publishedRevision={entry.publishedRevision} revision={route.revision} canEdit={canEdit} readOnlyReason={readOnlyReason}
           onSelect={(version) => go({ ...route, revision: version }, "replace")} onRestore={act.setRestoring} />
       )}
@@ -141,7 +156,7 @@ function EditorBody({ route, go, canEdit, readOnlyReason, entry }: SkillPageProp
         It replaces the saved draft{dirty ? ", and your unsaved edits are lost" : ""}. Publishing it is a separate step.
       </ConfirmDialog>
       <NewSkillDialog opened={duplicating} copyFrom={name} onClose={() => setDuplicating(false)}
-        onCreated={(created) => go({ ...emptySkillsRoute(), name: created })} />
+        onCreated={(created) => go({ ...emptySkillsRoute(), name: created, tab: "edit" })} />
     </Box>
   );
 }

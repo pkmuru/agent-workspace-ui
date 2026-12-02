@@ -13,17 +13,6 @@ import classes from "./Composer.module.css";
 export const AI_DISCLAIMER =
   "AI-generated content may be incorrect. Please check for mistakes. Do not enter Strictly Confidential Data.";
 
-/** The "/" menu opens on the tab used last in this browser tab. */
-const TAB_KEY = "chat.contextTab";
-
-function savedTab(): string {
-  try {
-    return sessionStorage.getItem(TAB_KEY) ?? "skills";
-  } catch {
-    return "skills";
-  }
-}
-
 const sameReference = (a: MessageReference, b: MessageReference) => a.kind === b.kind && a.id === b.id;
 
 interface ComposerProps {
@@ -55,7 +44,7 @@ export const Composer = memo(function Composer({
   const [references, setReferences] = useState<MessageReference[]>([]);
   /** The open menu's "/query"; null when closed. */
   const [menu, setMenu] = useState<SlashQuery | null>(null);
-  const [tab, setTab] = useState(savedTab);
+  const [tab, setTab] = useState(() => sources[0]?.key);
   const input = useRef<HTMLTextAreaElement>(null);
   const menuHandle = useRef<ContextMenuHandle>(null);
   const pasted = useRef(false);
@@ -88,13 +77,12 @@ export const Composer = memo(function Composer({
       return query && query.start === open.start ? query : null;
     });
 
-  const chooseTab = (key: string) => {
-    setTab(key);
-    try {
-      sessionStorage.setItem(TAB_KEY, key);
-    } catch {
-      // Storage may be off; the tab is then remembered until reload only.
-    }
+  const chooseTab = (key: string) => setTab(key);
+
+  /** The "/" menu always opens on its first tab (Skills when the agent has it). */
+  const openMenu = (query: SlashQuery) => {
+    setTab(sources[0]?.key);
+    setMenu(query);
   };
 
   const stepTab = (step: 1 | -1) => {
@@ -128,7 +116,7 @@ export const Composer = memo(function Composer({
     const caret = el && document.activeElement === el ? el.selectionStart : text.length;
     const next = insertSlash(text, caret);
     edit(next);
-    setMenu({ start: next.caret - 1, end: next.caret, query: "" });
+    openMenu({ start: next.caret - 1, end: next.caret, query: "" });
   };
 
   const submit = () => {
@@ -198,7 +186,7 @@ export const Composer = memo(function Composer({
             const opened = sources.length > 0 ? openedSlash(text, value, caret, pasted.current) : null;
             pasted.current = false;
             setText(value);
-            if (opened) setMenu(opened);
+            if (opened) openMenu(opened);
             else follow(value, caret);
           }}
           onPaste={() => {

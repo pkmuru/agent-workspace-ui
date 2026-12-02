@@ -82,7 +82,7 @@ function useTokenCounter(): TokenCounter | undefined {
 const TOKENS_HELP = "Tokens are what the model reads and what its context is measured in. Counted with OpenAI's tokenizer (tiktoken, o200k_base).";
 
 /** What an agent gets: the catalogue line in every conversation, the tools linked, and SKILL.md when it uses the skill. */
-function AgentView({ spec, catalogTools }: { spec: SkillSpec; catalogTools: CatalogTool[] | undefined }) {
+export function AgentView({ spec, catalogTools }: { spec: SkillSpec; catalogTools: CatalogTool[] | undefined }) {
   const line = catalogueLine(spec);
   const markdown = skillMarkdown(spec);
   const files = Object.keys(spec.files).length;

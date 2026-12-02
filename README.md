@@ -231,17 +231,25 @@ write a draft in **Skills** (sidebar) and publish it as a numbered revision; age
 published revisions from our API (`/api/skills`). Edit rights are the tool catalog's: without
 them every page is readable and the edit controls show the API's reason.
 
-Every page has its own URL (`?skills`, `?skills=agents`, then `&name=`, `&file=`, `&refs=`,
-`&tab=changes|history`, `&rev=`), so a link can be shared and a reload keeps the place.
+Every page has its own URL (`?skills`, `?skills=agents`, then `&name=`, `&file=`,
+`&tab=edit|changes|history`, `&refs=`, `&rev=`), so a link can be shared and a reload keeps the
+place.
 
 - **List**: search (name and description), state and **Uses tool** filters, sortable Name and
   Updated columns, the published revision, the linked tools and the agents that have the skill as
-  a default. A row opens the editor. **Deleted (n)** lists deleted skills that were published
-  once; a row opens the skill's History, to restore a revision.
+  a default. A row opens the skill to read. **Deleted (n)** lists deleted skills that were
+  published once; a row opens the skill's History, to restore a revision.
 - **New skill**: a name (checked as you type; it cannot change later), from the template or a
-  copy of an existing skill. It never overwrites a skill that exists.
-- **Editor**: the files column (SKILL.md, then the supporting files by folder; add, upload text
-  files, rename, delete; a dot marks unsaved ones), SKILL.md (description with its counter,
+  copy of an existing skill. It never overwrites a skill that exists, and opens in the editor.
+- **Overview** (a skill's page, to read): the description, the linked tools, the agents that have
+  it as a default and the instructions rendered; beside them the files (a click shows one) and
+  **What the agent sees**. When the draft differs from what is published it shows the draft, with
+  a **Draft | Published vN** switch. **Edit** opens the editor; **Publish…** is there when the
+  draft is not published, **Save draft** when edits are not saved. Without edit rights there are
+  no actions.
+- **Editor** (**Edit**; **Done** goes back to the Overview and keeps unsaved edits): the files
+  column (SKILL.md, then the supporting files by folder; add, upload text files, rename, delete;
+  a dot marks unsaved ones), SKILL.md (description with its counter,
   instructions in a markdown editor with Write / Split / Preview) and beside it **Checks** (what
   blocks publishing, plus hints such as a linked file that is missing; each jumps to its place)
   and **What the agent sees** (the catalogue line, the linked tools, the assembled SKILL.md, and

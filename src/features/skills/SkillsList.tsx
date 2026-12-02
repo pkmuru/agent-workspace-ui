@@ -110,7 +110,8 @@ export function SkillsList({ route, go, canEdit, readOnlyReason }: { route: Skil
     return map;
   }, [agents.data]);
   const open = (name: string) => go({ ...emptySkillsRoute(), name });
-  const dialog = <NewSkillDialog opened={creating} onClose={() => setCreating(false)} onCreated={open} />;
+  // A new skill is there to be written: it opens in the editor.
+  const dialog = <NewSkillDialog opened={creating} onClose={() => setCreating(false)} onCreated={(name) => go({ ...emptySkillsRoute(), name, tab: "edit" })} />;
 
   if (list.isPending) {
     return (

@@ -68,6 +68,16 @@ describe("the composer's / menu", () => {
     expect(box).toHaveFocus();
   });
 
+  it("opens on the first tab again after another tab was used", async () => {
+    const { user, box } = setup();
+    await user.type(box, "/");
+    await user.keyboard("{Tab}");
+    expect(screen.getByRole("tab", { name: "Contacts" })).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Escape}");
+    await user.type(box, " /");
+    expect(screen.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+  });
+
   it("switches tabs with Tab and Shift+Tab", async () => {
     const { user, box } = setup();
     await user.type(box, "/");
