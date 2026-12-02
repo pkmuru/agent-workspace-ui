@@ -22,7 +22,8 @@ src/
   api/                       the HTTP client for our API (http.ts) and the TanStack Query client
   auth/, config/             sign-in (MSAL) and settings
   ui/                        theme, brand.css, BrandMark, CodePreview, toast, Markdown, CodeEditor
-                             (CodeMirror 6), DiffView, entryUi (StateBadge, WhoWhen, Panel, CopyIcon)
+                             (CodeMirror 6), DiffView, entryUi (StateBadge, WhoWhen, Panel, CopyIcon),
+                             SplitColumns (columns with a divider to drag; the widths are kept)
   lib/                       agent-server/ (LangGraph client, event log, types), format, leaveGuard, diff
   assets/, test/             logos and fonts; test setup and the architecture test
 ```

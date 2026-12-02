@@ -1,0 +1,54 @@
+/* Columns with a divider to drag (Mantine Splitter); each column scrolls on its own. */
+
+.root {
+  flex: 1;
+  min-height: 0;
+}
+
+.pane {
+  min-height: 0;
+}
+
+/* The divider is a 1px line: this widens what the pointer can take hold of to 9px. */
+.handle::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+  z-index: 1;
+}
+
+/* Under the pointer, while dragged and with keyboard focus the line is 3px, in the primary colour. */
+.handle:hover,
+.handle[data-active],
+.handle:focus-visible {
+  background-color: var(--mantine-primary-color-filled);
+  box-shadow: 0 0 0 1px var(--mantine-primary-color-filled);
+}
+
+/* Stacked: the columns follow each other and the whole of it scrolls. A column that keeps a
+   height of its own and scrolls in it sets --split-stacked-overflow: auto on its class. */
+@media (max-width: 1100px) {
+  .root[data-stack="wide"] {
+    display: block;
+    overflow: auto;
+  }
+  .root[data-stack="wide"] > .pane {
+    overflow: var(--split-stacked-overflow, visible);
+  }
+  .root[data-stack="wide"] > .handle {
+    display: none;
+  }
+}
+
+@media (max-width: 800px) {
+  .root[data-stack="narrow"] {
+    display: block;
+    overflow: auto;
+  }
+  .root[data-stack="narrow"] > .pane {
+    overflow: var(--split-stacked-overflow, visible);
+  }
+  .root[data-stack="narrow"] > .handle {
+    display: none;
+  }
+}

@@ -67,11 +67,13 @@
 :root {
   /* Links in assistant answers: UBS red. */
   --app-link-color: var(--mantine-color-red-7);
-  /* Behind the conversation; cards and the message box sit on it in white. */
-  --app-canvas: #f7f7f6;
+  /* Behind every page: the page colour (white), so text, forms and the conversation are read on white. */
+  --app-canvas: var(--mantine-color-body);
+  /* Side columns (files, inspector, revisions): a light tint, so their white cards stand out. */
+  --app-side: #fafaf9;
 }
 
 :root[data-mantine-color-scheme="dark"] {
   --app-link-color: var(--mantine-color-red-3);
-  --app-canvas: var(--mantine-color-dark-7);
+  --app-side: var(--mantine-color-dark-7);
 }

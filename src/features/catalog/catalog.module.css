@@ -20,14 +20,8 @@
 }
 
 /* Editor: form and inspector scroll on their own, so the test panel stays beside the field
-   being edited. Below ~1100px they stack and the page scrolls. */
-.editor {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(360px, 5fr);
-}
-
+   being edited, with a divider to drag between them (SplitColumns). Below ~1100px they stack and
+   the page scrolls. */
 .form,
 .inspector {
   overflow: auto;
@@ -36,21 +30,11 @@
 }
 
 .inspector {
-  border-left: 1px solid var(--mantine-color-default-border);
-  background: var(--app-canvas);
+  background: var(--app-side);
 }
 
 @media (max-width: 1100px) {
-  .editor {
-    display: block;
-    overflow: auto;
-  }
-  .form,
   .inspector {
-    overflow: visible;
-  }
-  .inspector {
-    border-left: 0;
     border-top: 1px solid var(--mantine-color-default-border);
   }
 }
@@ -152,21 +136,14 @@
   outline-offset: -2px;
 }
 
-/* History: a split panel, the revisions beside the chosen one. Each side scrolls on its own, as
-   the editor's form and inspector do. Below ~800px they stack and the page scrolls. */
-.history {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-}
-
+/* History: a split panel, the revisions beside the chosen one, with a divider to drag
+   (SplitColumns). Each side scrolls on its own, as the editor's form and inspector do. Below
+   ~800px they stack and the page scrolls. */
 .historyList {
   overflow: auto;
   min-height: 0;
   padding: 16px 10px 48px;
-  border-right: 1px solid var(--mantine-color-default-border);
-  background: var(--app-canvas);
+  background: var(--app-side);
 }
 
 .historyDetail {
@@ -183,8 +160,9 @@
   border: 1px solid transparent;
 }
 
+/* A step darker than the usual hover, which is the colour of the tinted column the list is in. */
 .revision:hover {
-  background: var(--mantine-color-default-hover);
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
 }
 
 .revision[data-active] {
@@ -197,19 +175,13 @@
   outline-offset: -2px;
 }
 
+/* Stacked, the list keeps a height of its own and scrolls in it. */
 @media (max-width: 800px) {
-  .history {
-    display: block;
-    overflow: auto;
-  }
   .historyList {
+    --split-stacked-overflow: auto;
     max-height: 240px;
     padding-bottom: 16px;
-    border-right: 0;
     border-bottom: 1px solid var(--mantine-color-default-border);
-  }
-  .historyDetail {
-    overflow: visible;
   }
 }
 

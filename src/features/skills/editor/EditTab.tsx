@@ -1,4 +1,4 @@
-import { Box } from "@mantine/core";
+import { Splitter } from "@mantine/core";
 import { useCallback, useEffect, useRef } from "react";
 import { fileOfField, type KnownNames, type SkillCheck } from "@/features/skills/spec/skillChecks";
 import { linkProblem, type ReferenceData, type ReferenceKind, referenceInsert } from "@/features/skills/spec/skillReferences";
@@ -6,6 +6,7 @@ import type { SkillSpec } from "@/features/skills/skillSchema";
 import type { SkillsRoute } from "@/features/skills/skillsRoute";
 import type { Go } from "@/features/skills/skillsUi";
 import type { CodeEditorHandle } from "@/ui/CodeEditor";
+import { SplitColumns } from "@/ui/SplitColumns";
 import { referenceCompletions } from "./referenceCompletions";
 import { ReferencesDrawer } from "./ReferencesDrawer";
 import { SkillFiles } from "./SkillFiles";
@@ -91,34 +92,37 @@ export function EditTab({ editor, items, nav, canEdit, readOnlyReason, refs, onR
   };
 
   return (
-    <Box className={classes.editor}>
-      <Box className={classes.files}>
-        <SkillFiles files={spec.files} active={openFile} dirtyFiles={editor.dirtyFiles} canEdit={canEdit} onOpen={openPath}
-          onAdd={(path, text) => {
-            editor.setFile(path, text);
-            openPath(path);
-          }}
-          onRename={(from, to) => {
-            editor.renameFile(from, to);
-            if (openFile === from) openPath(to);
-          }}
-          onDelete={(path) => {
-            editor.deleteFile(path);
-            if (openFile === path) openPath(SKILL_MD);
-          }} />
-      </Box>
-      <Box className={classes.main}>
-        {openFile === SKILL_MD
-          ? <SkillMdPane spec={spec} canEdit={canEdit} errorOf={errorOf} onDescription={(v) => editor.set("description", v)} onInstructions={(v) => editor.set("instructions", v)}
-              onTools={editor.setTools} onReferences={() => onRefs(refs ?? "tools")} textRef={textRef} completions={completions} />
-          : <FilePane key={openFile} path={openFile} text={spec.files[openFile]} canEdit={canEdit} error={errorOf(`files.${openFile}`)} onChange={(text) => editor.setFile(openFile, text)}
-              textRef={textRef} completions={completions} />}
-      </Box>
-      <Box className={classes.inspector}>
-        <SkillInspector spec={spec} items={items} catalogTools={known.tools} canEdit={canEdit} onJump={jump} onLink={link} />
-      </Box>
+    <>
+      <SplitColumns storageKey="skills.edit" stackBelow="wide">
+        <Splitter.Pane defaultSize="220px" min="160px" max="360px" className={classes.files}>
+          <SkillFiles files={spec.files} active={openFile} dirtyFiles={editor.dirtyFiles} canEdit={canEdit} onOpen={openPath}
+            onAdd={(path, text) => {
+              editor.setFile(path, text);
+              openPath(path);
+            }}
+            onRename={(from, to) => {
+              editor.renameFile(from, to);
+              if (openFile === from) openPath(to);
+            }}
+            onDelete={(path) => {
+              editor.deleteFile(path);
+              if (openFile === path) openPath(SKILL_MD);
+            }} />
+        </Splitter.Pane>
+        {/* The CSS minimum holds where a kept width is too much for a narrower window. */}
+        <Splitter.Pane defaultSize={100} min={30} miw="30%" className={classes.main}>
+          {openFile === SKILL_MD
+            ? <SkillMdPane spec={spec} canEdit={canEdit} errorOf={errorOf} onDescription={(v) => editor.set("description", v)} onInstructions={(v) => editor.set("instructions", v)}
+                onTools={editor.setTools} onReferences={() => onRefs(refs ?? "tools")} textRef={textRef} completions={completions} />
+            : <FilePane key={openFile} path={openFile} text={spec.files[openFile]} canEdit={canEdit} error={errorOf(`files.${openFile}`)} onChange={(text) => editor.setFile(openFile, text)}
+                textRef={textRef} completions={completions} />}
+        </Splitter.Pane>
+        <Splitter.Pane defaultSize="340px" min="280px" max="720px" className={classes.inspector}>
+          <SkillInspector spec={spec} items={items} catalogTools={known.tools} canEdit={canEdit} onJump={jump} onLink={link} />
+        </Splitter.Pane>
+      </SplitColumns>
       <ReferencesDrawer tab={refs} onTab={onRefs} onClose={() => onRefs(null)} data={data} toolsError={toolsError}
         canEdit={canEdit} readOnlyReason={readOnlyReason} onInsert={insert} onTools={editor.setTools} />
-    </Box>
+    </>
   );
 }

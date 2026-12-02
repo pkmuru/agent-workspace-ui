@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Box, Button, Group, Loader, Menu, Modal, Skeleton, Stack, Tabs, Text, ThemeIcon, Tooltip } from "@mantine/core";
+import { Alert, Anchor, Badge, Box, Button, Group, Loader, Menu, Modal, Skeleton, Splitter, Stack, Tabs, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import { useHotkeys } from "@mantine/hooks";
 import { IconAlertCircle, IconArrowLeft, IconCircleCheck, IconClock, IconCopy, IconDots, IconDeviceFloppy, IconEyeOff, IconLock, IconRocket, IconTrash } from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -18,6 +18,7 @@ import { notServedReason } from "@/features/catalog/spec/served";
 import { BACKEND_STARTERS, TOOL_STARTERS, copyName } from "@/features/catalog/spec/starters";
 import { MOD_KEY, TestPanel } from "@/features/catalog/test-panel/TestPanel";
 import { useCatalogActions, useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason, useSkillLinks } from "@/features/catalog/useCatalog";
+import { SplitColumns } from "@/ui/SplitColumns";
 import { toast } from "@/ui/toast";
 import { BackendAdvanced, BackendAuth, BackendBasics } from "./BackendForm";
 import { ChangesView, HistoryView } from "./EntryHistory";
@@ -467,8 +468,8 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
       </Box>
 
       {route.tab === "edit" ? (
-        <Box className={classes.editor}>
-          <Box className={classes.form}>
+        <SplitColumns storageKey="catalog.edit" stackBelow="wide">
+          <Splitter.Pane defaultSize={58} min={35} className={classes.form}>
             <Tabs value={section} onChange={(s) => s && go({ ...route, section: s as Section, test: false }, "replace")} mb="md" variant="pills" radius="sm" classNames={{ tab: classes.sectionTab }}>
               <Tabs.List>
                 {sections.map((s) => (
@@ -481,25 +482,27 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
             <fieldset disabled={!canEdit} className={classes.fieldset}>
               {form}
             </fieldset>
-          </Box>
-          <Stack className={classes.inspector} gap="sm">
-            <ChecksPanel items={items} sectionOf={(f) => sectionOf(kind, f)} onJump={jump} canEdit={canEdit}
-              onFix={(item) => item.fix && editor.replace(item.fix.apply(spec))} />
-            {kind === "tools" ? (
-              <>
-                <AgentView spec={spec} />
-                {savedName && <UsedBySkillsPanel skills={linkedBy} error={skillLinks.error?.message} onOpen={openSkill} />}
-                <TestPanel draft={spec} published={published} backends={backends.data ?? []} canEdit={canEdit} focusOnMount={route.test}
-                  onUseSelect={onUseSelect} onJump={jump} onOpenBackend={openBackend} onFieldProblems={setTestProblems} />
-              </>
-            ) : (
-              <>
-                <UsedByPanel tools={usedBy} onOpen={(tool) => go({ ...emptyCatalogRoute("tools"), name: tool })} />
-                <BackendRequestPanel spec={spec} />
-              </>
-            )}
-          </Stack>
-        </Box>
+          </Splitter.Pane>
+          <Splitter.Pane defaultSize={42} min={30} className={classes.inspector}>
+            <Stack gap="sm">
+              <ChecksPanel items={items} sectionOf={(f) => sectionOf(kind, f)} onJump={jump} canEdit={canEdit}
+                onFix={(item) => item.fix && editor.replace(item.fix.apply(spec))} />
+              {kind === "tools" ? (
+                <>
+                  <AgentView spec={spec} />
+                  {savedName && <UsedBySkillsPanel skills={linkedBy} error={skillLinks.error?.message} onOpen={openSkill} />}
+                  <TestPanel draft={spec} published={published} backends={backends.data ?? []} canEdit={canEdit} focusOnMount={route.test}
+                    onUseSelect={onUseSelect} onJump={jump} onOpenBackend={openBackend} onFieldProblems={setTestProblems} />
+                </>
+              ) : (
+                <>
+                  <UsedByPanel tools={usedBy} onOpen={(tool) => go({ ...emptyCatalogRoute("tools"), name: tool })} />
+                  <BackendRequestPanel spec={spec} />
+                </>
+              )}
+            </Stack>
+          </Splitter.Pane>
+        </SplitColumns>
       ) : route.tab === "changes" ? (
         <Box className={classes.scroll} p="lg">
           <ChangesView draft={spec} published={published} dirty={dirty} kindLabel={LABEL[kind]} />

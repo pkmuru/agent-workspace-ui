@@ -40,14 +40,8 @@
   font-size: var(--mantine-font-size-sm);
 }
 
-/* Editor: files, the open file and the inspector side by side, each scrolling on its own.
-   Below ~1100px they stack and the page scrolls. */
-.editor {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) minmax(300px, 340px);
-}
+/* Editor: files, the open file and the inspector side by side, each scrolling on its own, with a
+   divider to drag between them (SplitColumns). Below ~1100px they stack and the page scrolls. */
 
 /* Overview: the skill to read, with its files and what the agent sees beside it. */
 .overview {
@@ -57,7 +51,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
 }
 
-/* The text is read on the page colour (white); the side column keeps the canvas grey. */
+/* The text is read on the page colour (white); the side column has a light tint. */
 .overview .main {
   padding: 20px 28px 48px;
   background: var(--mantine-color-body);
@@ -72,36 +66,37 @@
 }
 
 .files {
-  border-right: 1px solid var(--mantine-color-default-border);
-  background: var(--app-canvas);
+  background: var(--app-side);
   padding-left: 10px;
   padding-right: 10px;
 }
 
 .inspector {
+  background: var(--app-side);
+}
+
+/* The Overview has no divider to drag: a line parts its two columns. */
+.overview .inspector {
   border-left: 1px solid var(--mantine-color-default-border);
-  background: var(--app-canvas);
 }
 
 @media (max-width: 1100px) {
-  .editor,
   .overview {
     display: block;
     overflow: auto;
   }
-  .files,
-  .main,
-  .inspector {
+  .overview .main,
+  .overview .inspector {
     overflow: visible;
   }
   .files,
   .inspector {
-    border: 0;
     border-bottom: 1px solid var(--mantine-color-default-border);
     padding-bottom: 16px;
   }
   /* Stacked, the Overview's side column comes after the text. */
   .overview .inspector {
+    border-left: 0;
     border-bottom: 0;
     border-top: 1px solid var(--mantine-color-default-border);
   }
@@ -119,8 +114,9 @@
   font-size: 12.5px;
 }
 
+/* A step darker than the usual hover, which is the colour of the tinted column the files are in. */
 .file:hover {
-  background: var(--mantine-color-default-hover);
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
 }
 
 .file[data-active] {
@@ -173,20 +169,13 @@
   background: var(--mantine-color-default-hover);
 }
 
-/* History: the revisions beside the chosen one, as in the tool catalog. */
-.history {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-}
-
+/* History: the revisions beside the chosen one, as in the tool catalog, with a divider to drag
+   (SplitColumns). */
 .historyList {
   overflow: auto;
   min-height: 0;
   padding: 16px 10px 48px;
-  border-right: 1px solid var(--mantine-color-default-border);
-  background: var(--app-canvas);
+  background: var(--app-side);
 }
 
 .historyDetail {
@@ -203,8 +192,9 @@
   border: 1px solid transparent;
 }
 
+/* As for the files: a step darker than the usual hover. */
 .revision:hover {
-  background: var(--mantine-color-default-hover);
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
 }
 
 .revision[data-active] {
@@ -217,18 +207,12 @@
   outline-offset: -2px;
 }
 
+/* Stacked, the list keeps a height of its own and scrolls in it. */
 @media (max-width: 800px) {
-  .history {
-    display: block;
-    overflow: auto;
-  }
   .historyList {
+    --split-stacked-overflow: auto;
     max-height: 240px;
     padding-bottom: 16px;
-    border-right: 0;
     border-bottom: 1px solid var(--mantine-color-default-border);
-  }
-  .historyDetail {
-    overflow: visible;
   }
 }

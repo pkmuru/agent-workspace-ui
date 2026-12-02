@@ -1,4 +1,4 @@
-import { Alert, Badge, Box, Button, Group, SegmentedControl, Skeleton, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { Alert, Badge, Box, Button, Group, SegmentedControl, Skeleton, Splitter, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconHistory, IconRestore } from "@tabler/icons-react";
 import { useState } from "react";
 import { fullTime, relativeTime } from "@/lib/format";
@@ -9,6 +9,7 @@ import { useRevisions } from "@/features/catalog/useCatalog";
 import { CodePreview } from "@/ui/CodePreview";
 import { DiffView } from "@/ui/DiffView";
 import { useWho, whoWhenDetail } from "@/ui/entryUi";
+import { SplitColumns } from "@/ui/SplitColumns";
 import classes from "@/features/catalog/catalog.module.css";
 
 export function ChangesView({ draft, published, dirty, kindLabel }: { draft: Record<string, unknown>; published: Record<string, unknown> | null; dirty: boolean; kindLabel: string }) {
@@ -57,38 +58,40 @@ export function HistoryView({ kind, name, draft, published, revision, onSelect, 
 
   // Split panel: the revisions on the left, the chosen one on the right; each scrolls on its own.
   return (
-    <Box className={classes.history}>
-      <Box className={classes.historyList}>
+    <SplitColumns storageKey="catalog.history" stackBelow="narrow">
+      <Splitter.Pane defaultSize="280px" min="200px" max="480px" className={classes.historyList}>
         <Text size="xs" fw={700} c="dimmed" tt="uppercase" px={10} mb={6}>Revisions ({items.length})</Text>
         <Stack gap={2} role="listbox" aria-label="Revisions">
           {items.map((r) => (
             <RevisionRow key={r.version} revision={r} active={r.version === selected.version} live={r.version === live} onSelect={onSelect} />
           ))}
         </Stack>
-      </Box>
-      <Stack className={classes.historyDetail} gap="sm">
-        <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
-          <Box style={{ minWidth: 0 }}>
-            <Group gap={6}>
-              <Text fw={700}>Version {selected.version}</Text>
-              {selected.version === live && <Badge size="xs" color="teal" variant="light">published</Badge>}
-            </Group>
-            {/* A long display name wraps here, where there is room for all of it. */}
-            <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
-              Published {fullTime(selected.publishedAt)}{person ? ` by ${person}` : ""}
-            </Text>
-          </Box>
-          <Button size="xs" variant="light" leftSection={<IconRestore size={14} />} disabled={!canEdit} onClick={() => onRestore(selected)} style={{ flexShrink: 0 }}>
-            Restore into the draft
-          </Button>
-        </Group>
-        <SegmentedControl size="xs" value={view} onChange={(v) => setView(v as "diff" | "json")} style={{ alignSelf: "flex-start" }}
-          data={[{ label: "Diff against the draft", value: "diff" }, { label: "JSON", value: "json" }]} />
-        {view === "json" ? <CodePreview text={specText(selected.spec)} maxLines={80} maxChars={30000} />
-          : sameJson(selected.spec, draft) ? <Alert color="gray" variant="light">The draft is the same as version {selected.version}.</Alert>
-          : <DiffView before={specText(selected.spec)} after={specText(draft)} beforeLabel={`version ${selected.version}`} afterLabel="draft" />}
-      </Stack>
-    </Box>
+      </Splitter.Pane>
+      <Splitter.Pane defaultSize={100} min={40} miw="40%" className={classes.historyDetail}>
+        <Stack gap="sm">
+          <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
+            <Box style={{ minWidth: 0 }}>
+              <Group gap={6}>
+                <Text fw={700}>Version {selected.version}</Text>
+                {selected.version === live && <Badge size="xs" color="teal" variant="light">published</Badge>}
+              </Group>
+              {/* A long display name wraps here, where there is room for all of it. */}
+              <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+                Published {fullTime(selected.publishedAt)}{person ? ` by ${person}` : ""}
+              </Text>
+            </Box>
+            <Button size="xs" variant="light" leftSection={<IconRestore size={14} />} disabled={!canEdit} onClick={() => onRestore(selected)} style={{ flexShrink: 0 }}>
+              Restore into the draft
+            </Button>
+          </Group>
+          <SegmentedControl size="xs" value={view} onChange={(v) => setView(v as "diff" | "json")} style={{ alignSelf: "flex-start" }}
+            data={[{ label: "Diff against the draft", value: "diff" }, { label: "JSON", value: "json" }]} />
+          {view === "json" ? <CodePreview text={specText(selected.spec)} maxLines={80} maxChars={30000} />
+            : sameJson(selected.spec, draft) ? <Alert color="gray" variant="light">The draft is the same as version {selected.version}.</Alert>
+            : <DiffView before={specText(selected.spec)} after={specText(draft)} beforeLabel={`version ${selected.version}`} afterLabel="draft" />}
+        </Stack>
+      </Splitter.Pane>
+    </SplitColumns>
   );
 }
 

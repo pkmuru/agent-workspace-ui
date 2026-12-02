@@ -1,4 +1,4 @@
-import { Alert, Badge, Box, Button, Group, SegmentedControl, Skeleton, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { Alert, Badge, Box, Button, Group, SegmentedControl, Skeleton, Splitter, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconHistory, IconRestore } from "@tabler/icons-react";
 import { useState } from "react";
 import { sameBundle } from "@/features/skills/spec/skillDiff";
@@ -8,6 +8,7 @@ import { fullTime, relativeTime } from "@/lib/format";
 import { CodePreview } from "@/ui/CodePreview";
 import { useWho, whoWhenDetail } from "@/ui/entryUi";
 import { Markdown } from "@/ui/Markdown";
+import { SplitColumns } from "@/ui/SplitColumns";
 import { BundleDiff } from "./BundleDiff";
 import classes from "@/features/skills/skills.module.css";
 
@@ -136,18 +137,18 @@ export function SkillHistory({ name, draft, publishedRevision, revision, onSelec
   const selected = items[index];
 
   return (
-    <Box className={classes.history}>
-      <Box className={classes.historyList}>
+    <SplitColumns storageKey="skills.history" stackBelow="narrow">
+      <Splitter.Pane defaultSize="260px" min="200px" max="480px" className={classes.historyList}>
         <Text size="xs" fw={700} c="dimmed" tt="uppercase" px={10} mb={6}>Revisions ({items.length})</Text>
         <Stack gap={2} role="listbox" aria-label="Revisions">
           {items.map((r) => <RevisionRow key={r.version} revision={r} active={r.version === selected.version} live={r.version === publishedRevision} onSelect={onSelect} />)}
         </Stack>
-      </Box>
-      <Box className={classes.historyDetail}>
+      </Splitter.Pane>
+      <Splitter.Pane defaultSize={100} min={40} miw="40%" className={classes.historyDetail}>
         <RevisionDetail key={selected.version} name={name} selected={selected} previous={items[index + 1]} draft={draft}
           live={selected.version === publishedRevision} canEdit={canEdit} readOnlyReason={readOnlyReason}
           restoreLabel={draft ? "Restore into the draft" : "Restore"} onRestore={onRestore} />
-      </Box>
-    </Box>
+      </Splitter.Pane>
+    </SplitColumns>
   );
 }

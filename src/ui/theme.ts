@@ -10,9 +10,12 @@ const ubsRed: MantineColorsTuple = [
   "#fff0f0", "#ffdcdc", "#ffb3b3", "#ff8585", "#fb5a5a", "#f52f2f", "#e60000", "#c50000", "#a30000", "#7f0000",
 ];
 
-/** Warm neutral greys in place of Mantine's cool grey (borders, dimmed text, fills). */
+/**
+ * Warm neutral greys in place of Mantine's cool grey (borders, dimmed text, fills). Shades 0-4
+ * (hover and code fills, soft fills, borders) are kept light so the pages read as white, not grey.
+ */
 const ubsGray: MantineColorsTuple = [
-  "#f7f7f6", "#efeeec", "#e3e2df", "#d3d1cd", "#bcb9b3", "#9d9a93", "#73706a", "#5c5a54", "#45433f", "#2e2d2a",
+  "#fafaf9", "#f3f2f0", "#e9e8e5", "#dddbd7", "#cdcac5", "#9d9a93", "#73706a", "#5c5a54", "#45433f", "#2e2d2a",
 ];
 
 /**
