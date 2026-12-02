@@ -57,8 +57,10 @@
   grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
 }
 
+/* The text is read on the page colour (white); the side column keeps the canvas grey. */
 .overview .main {
   padding: 20px 28px 48px;
+  background: var(--mantine-color-body);
 }
 
 .files,

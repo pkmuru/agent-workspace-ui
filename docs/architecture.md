@@ -85,9 +85,10 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
 - `src/features/skills/`: the Skills pages, loaded only when opened, with the tool catalog's edit
   rights. They copy the catalog's split: `skillsApi.ts` and `skillSchema.ts` (our API's
   `/api/skills`), `useSkills.ts` (queries and actions), `skillsRoute.ts` (the page URLs), the
-  list, `NewSkillDialog.tsx`, `AgentDefaults.tsx`, the editor in `editor/` (files column, SKILL.md
-  pane in CodeMirror, inspector, Changes, History, the References drawer and the "/" suggestions
-  in `referenceCompletions.ts`) and the pure checks, SKILL.md assembly, bundle diff and
+  list, `NewSkillDialog.tsx`, `AgentDefaults.tsx`, a skill's page in `editor/` (it opens to read,
+  `SkillOverview.tsx`; Edit opens the editor: files column, SKILL.md pane in CodeMirror,
+  inspector; then Changes, History, the References drawer and the "/" suggestions in
+  `referenceCompletions.ts`) and the pure checks, SKILL.md assembly, bundle diff and
   references (`skillReferences.ts`: what to list, insert and link) in `spec/`. Generic pieces the
   catalog uses too live in `ui/` and `lib/`. The catalog's "Used by skills" makes its own call to
   `/api/skills` (`catalogApi.ts`), so neither feature imports the other.
@@ -112,7 +113,8 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
 - URL: `?agent=<assistant id>&thread=<thread id>`; `?project=<id>` is a project page and
   `?agent=…&project=<id>` a new chat that is filed in that project once the server creates it;
   `?catalog=…` is the tool catalog and `?skills…` the Skills pages (`app/useRoute.ts`, with
-  `features/skills/skillsRoute.ts`: `?skills`, `?skills=agents`, `?skills&name=…[&file=…&refs=…|&tab=…]`).
+  `features/skills/skillsRoute.ts`: `?skills`, `?skills=agents`, `?skills&name=…[&file=…]` to
+  read a skill, `&tab=edit[&file=…&refs=…]` its editor, `&tab=changes|history`).
   Conversations live on the Agent Server (`/threads/search`, newest first); which chat is in which
   project lives in our API.
 
