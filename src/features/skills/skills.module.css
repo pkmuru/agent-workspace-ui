@@ -41,20 +41,13 @@
 }
 
 /* Editor: files, the open file and the inspector side by side, each scrolling on its own, with a
-   divider to drag between them (SplitColumns). Below ~1100px they stack and the page scrolls. */
+   divider to drag between them (SplitColumns). Below ~1100px they stack and the page scrolls.
+   Overview: the skill to read, with its files and what the agent sees beside it, laid out the
+   same way. */
 
-/* Overview: the skill to read, with its files and what the agent sees beside it. */
-.overview {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
-}
-
-/* The text is read on the page colour (white); the side column has a light tint. */
+/* The Overview's text has more room around it; the side column has a light tint. */
 .overview .main {
   padding: 20px 28px 48px;
-  background: var(--mantine-color-body);
 }
 
 .files,
@@ -75,20 +68,7 @@
   background: var(--app-side);
 }
 
-/* The Overview has no divider to drag: a line parts its two columns. */
-.overview .inspector {
-  border-left: 1px solid var(--mantine-color-default-border);
-}
-
 @media (max-width: 1100px) {
-  .overview {
-    display: block;
-    overflow: auto;
-  }
-  .overview .main,
-  .overview .inspector {
-    overflow: visible;
-  }
   .files,
   .inspector {
     border-bottom: 1px solid var(--mantine-color-default-border);
@@ -96,7 +76,6 @@
   }
   /* Stacked, the Overview's side column comes after the text. */
   .overview .inspector {
-    border-left: 0;
     border-bottom: 0;
     border-top: 1px solid var(--mantine-color-default-border);
   }

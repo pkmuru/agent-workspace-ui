@@ -1,4 +1,4 @@
-import { Alert, Anchor, Box, Divider, Group, Pill, SegmentedControl, Stack, Text, Tooltip } from "@mantine/core";
+import { Alert, Anchor, Divider, Group, Pill, SegmentedControl, Splitter, Stack, Text, Tooltip } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { agentDescription } from "@/features/skills/spec/agentDescription";
@@ -6,6 +6,7 @@ import { sameBundle } from "@/features/skills/spec/skillDiff";
 import type { CatalogTool, SkillEntry, SkillSpec } from "@/features/skills/skillSchema";
 import { CodePreview } from "@/ui/CodePreview";
 import { Markdown } from "@/ui/Markdown";
+import { SplitColumns } from "@/ui/SplitColumns";
 import type { FileNav } from "./EditTab";
 import { SkillFiles } from "./SkillFiles";
 import { AgentView } from "./SkillInspector";
@@ -101,8 +102,9 @@ export function SkillOverview({ entry, spec, dirtyFiles, nav, catalogTools, agen
   const file = nav.openFile !== SKILL_MD && nav.openFile in shown.files ? nav.openFile : SKILL_MD;
 
   return (
-    <Box className={classes.overview}>
-      <Box className={classes.main}>
+    <SplitColumns storageKey="skills.overview" stackBelow="wide" className={classes.overview}>
+      {/* The CSS minimum holds where a kept width is too much for a narrower window. */}
+      <Splitter.Pane defaultSize={100} min={40} miw="40%" className={classes.main}>
         <Stack gap="md" maw={820}>
           {differs && (
             <Alert color="orange" variant="light" py="xs">
@@ -123,8 +125,8 @@ export function SkillOverview({ entry, spec, dirtyFiles, nav, catalogTools, agen
             ? <SkillMdView spec={shown} catalogTools={catalogTools} agentIds={agentIds} />
             : <FileView path={file} text={shown.files[file]} onBack={() => nav.openPath(SKILL_MD)} />}
         </Stack>
-      </Box>
-      <Box className={classes.inspector}>
+      </Splitter.Pane>
+      <Splitter.Pane defaultSize="340px" min="280px" max="720px" className={classes.inspector}>
         <Stack gap="sm">
           {Object.keys(shown.files).length > 0 && (
             <SkillFiles files={shown.files} active={file} dirtyFiles={showPublished ? NO_FILES : dirtyFiles} canEdit={false}
@@ -132,7 +134,7 @@ export function SkillOverview({ entry, spec, dirtyFiles, nav, catalogTools, agen
           )}
           <AgentView spec={shown} catalogTools={catalogTools} />
         </Stack>
-      </Box>
-    </Box>
+      </Splitter.Pane>
+    </SplitColumns>
   );
 }
