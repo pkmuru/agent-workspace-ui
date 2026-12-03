@@ -4,6 +4,7 @@ import { IconAlertCircle, IconCheck, IconPlayerPlay, IconPlayerStop, IconRefresh
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { config } from "@/config";
+import { checkTool } from "@/features/catalog/catalogApi";
 import { pretty } from "@/features/catalog/catalogUi";
 import { CopyIcon, Panel } from "@/ui/entryUi";
 import { RequestPreviewView } from "@/features/catalog/Inspector";
@@ -251,7 +252,7 @@ export interface TestPanelProps {
 }
 
 export const TestPanel = memo(function TestPanel({ draft, published, backends, canEdit, focusOnMount, onUseSelect, onJump, onOpenBackend, onFieldProblems }: TestPanelProps) {
-  const { getMcpToken, signOut, user } = useAuth();
+  const { getApiToken, getMcpToken, signOut, user } = useAuth();
   const [source, setSource] = useState<"draft" | "published">("draft");
   const spec = source === "published" && published ? published : draft;
   const toolName = `${String(draft.group ?? "")}_${String(draft.name ?? "")}`;
@@ -319,20 +320,24 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
     const started = performance.now();
     const ran = spec;
     try {
-      const outcome = await runCatalogTest(ran, args, getMcpToken, controller.signal);
+      // The MCP server runs a tool as our API serves it (the description finished, without the
+      // fields only an author writes), so our API turns this spec into that first.
+      const { served } = await checkTool(ran, getApiToken, controller.signal);
+      const outcome = await runCatalogTest(served, args, getMcpToken, controller.signal);
       const problem = explainOutcome(outcome, { mcpScopesConfigured: config.msal.mcpScopes.length > 0 });
       onFieldProblems(problem?.problems.filter((p) => p.field) ?? []);
       setResult({ outcome, problem, spec: ran, source, ms: Math.round(performance.now() - started), at: new Date() });
     } catch (error) {
       if (controller.signal.aborted) return;
-      onFieldProblems([]);
-      setResult({ problem: explainFailure(error, { mcpServerUrl: config.mcpServerUrl, origin: window.location.origin }), spec: ran, source, ms: Math.round(performance.now() - started), at: new Date() });
+      const problem = explainFailure(error, { mcpServerUrl: config.mcpServerUrl, origin: window.location.origin });
+      onFieldProblems(problem.problems.filter((p) => p.field));
+      setResult({ problem, spec: ran, source, ms: Math.round(performance.now() - started), at: new Date() });
     } finally {
       setRunning(false);
       abort.current = null;
       requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
     }
-  }, [running, request.missing, toolName, values, spec, args, getMcpToken, onFieldProblems, source]);
+  }, [running, request.missing, toolName, values, spec, args, getApiToken, getMcpToken, onFieldProblems, source]);
 
   useHotkeys([["mod+Enter", () => void run()]], []);
 

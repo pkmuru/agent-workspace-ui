@@ -100,9 +100,12 @@ export const AgentSkillDefaultsListSchema = z.object({ items: z.array(AgentSkill
 export interface CatalogTool {
   /** The name the agent sees: `<group>_<name>`. */
   name: string;
+  /** What the tool does: the spec's own description, without its sections. */
   description: string;
-  /** When the agent must not use it (the tool spec's field); the MCP server adds it to the description. */
+  /** When the agent must not use it (the tool spec's field). */
   not_for?: string;
+  /** The description as the agent reads it, written by the API: the description with its sections. */
+  agentDescription: string;
   enabled: boolean;
   state: SkillState;
 }
@@ -116,8 +119,21 @@ export const CatalogToolListSchema = z.object({
     state: SkillStateSchema,
     draft: CatalogToolSpecSchema,
     published: CatalogToolSpecSchema.nullable(),
+    agentDescription: z.string().nullable().default(null),
   })),
 });
+
+/**
+ * POST /api/catalog/classification: how a skill's tools classify it. A skill has no action type or
+ * sensitivity of its own: it is the highest of its tools. `unknown`: the tools that are not in the
+ * catalog or do not say, so the classification may be higher than shown.
+ */
+export const ClassificationSchema = z.object({
+  actionType: z.string().nullable(),
+  sensitivity: z.string().nullable(),
+  unknown: z.array(z.string()),
+});
+export type Classification = z.infer<typeof ClassificationSchema>;
 
 /** GET /api/skills/published?agentId=: what an agent may load (used by the chat's skill picker). */
 export const PublishedSkillsSchema = z.object({

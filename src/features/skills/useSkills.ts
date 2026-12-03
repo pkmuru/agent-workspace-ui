@@ -18,6 +18,7 @@ const KEY = {
   agents: ["skills", "agents"],
   published: (agentId: string) => ["skills", "published", agentId],
   catalogTools: ["skills", "catalog-tools"],
+  classification: (tools: string[]) => ["skills", "classification", [...tools].sort().join(",")],
 };
 
 /** Every skill (summaries). */
@@ -106,6 +107,17 @@ export function useCatalogTools() {
   return useQuery({
     queryKey: KEY.catalogTools,
     queryFn: ({ signal }) => api.listCatalogTools(getApiToken, signal),
+    staleTime: 60_000,
+  });
+}
+
+/** How a skill's tools classify it (the highest action type and sensitivity among them); off without tools. */
+export function useClassification(tools: string[]) {
+  const { getApiToken } = useAuth();
+  return useQuery({
+    queryKey: KEY.classification(tools),
+    queryFn: ({ signal }) => api.classifyTools(tools, getApiToken, signal),
+    enabled: tools.length > 0,
     staleTime: 60_000,
   });
 }

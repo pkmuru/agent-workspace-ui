@@ -18,6 +18,7 @@ src/
   features/projects/         project page, dialogs, hook, API calls and schema
   features/catalog/          the tool catalog; parts spec/ (pure logic), editor/, test-panel/
   features/skills/           the Skills pages; parts editor/ and spec/ (pure logic)
+  features/prompts/          the Agent prompts pages: one template per agent, and the text the API writes from it
   features/event-inspector/  the event inspector
   api/                       the HTTP client for our API (http.ts) and the TanStack Query client
   auth/, config/             sign-in (MSAL) and settings
@@ -83,6 +84,12 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   server's template rules) in `spec/template.ts`. The OpenAPI import (`OpenApiImport.tsx`) lists a
   spec's endpoints and turns one into a tool draft: our API reads and converts the spec
   (`/api/catalog/openapi/operations`, `/api/catalog/openapi/tool`), and the draft is saved as usual.
+  The description an agent reads is written by our API alone, from the draft's description and its
+  sections (Use when, Not for, Prerequisites, Returns): the editor asks `POST /api/catalog/tools/check`
+  as the draft changes (`useToolCheck`) and shows the served description, its length and the
+  publish problems (`spec/checks.ts` adds them to the local checks). The Test panel posts that
+  served tool to the MCP server, never the draft. The choices of Action type and Sensitivity come
+  from `GET /api/catalog/options`; the register download from `GET /api/catalog/register`.
 - `src/features/skills/`: the Skills pages, loaded only when opened, with the tool catalog's edit
   rights. They copy the catalog's split: `skillsApi.ts` and `skillSchema.ts` (our API's
   `/api/skills`), `useSkills.ts` (queries and actions), `skillsRoute.ts` (the page URLs), the
@@ -92,7 +99,20 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   `referenceCompletions.ts`) and the pure checks, SKILL.md assembly, bundle diff and
   references (`skillReferences.ts`: what to list, insert and link) in `spec/`. Generic pieces the
   catalog uses too live in `ui/` and `lib/`. The catalog's "Used by skills" makes its own call to
-  `/api/skills` (`catalogApi.ts`), so neither feature imports the other.
+  `/api/skills` (`catalogApi.ts`), so neither feature imports the other. For the same reason the
+  skills pages make their own calls to the catalog's API: the tools with the description the API
+  wrote for the agent, and `POST /api/catalog/classification` for a skill's action type and
+  sensitivity (the highest of its linked tools).
+- `src/features/prompts/`: the Agent prompts pages, loaded only when opened, with the tool
+  catalog's edit rights. A template per agent (its id as it sends it to our API, or `default`)
+  writes the part of the agent's system prompt about its tools and skills; our API renders it
+  (`/api/prompts`). `promptsApi.ts` and `promptSchema.ts`, `usePrompts.ts` (the list holds every
+  template with its draft; the preview asks `POST /api/prompts/preview` a moment after the typing
+  stops), `promptsRoute.ts`, `promptRows.ts` (pure: which template writes whose prompt, the
+  API's name and length rules), `PromptsList.tsx`, `PromptEditor.tsx` (the template beside the
+  text, the fields a template may use, save / publish / unpublish / delete) and
+  `PromptHistory.tsx` (Changes and History). It imports no other feature: `app/App.tsx` hands
+  it the agents.
 - The "/" menu in the composer (`src/features/chat/`): `slashQuery.ts` finds the `/query` before
   the caret (pure); `contextSources.tsx` holds `CONTEXT_SOURCES`, one object per tab (Skills from
   `usePublishedSkills` in `features/skills`, Contacts from `searchPeople`), each with its own
@@ -116,6 +136,8 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   `?catalog=…` is the tool catalog and `?skills…` the Skills pages (`app/useRoute.ts`, with
   `features/skills/skillsRoute.ts`: `?skills`, `?skills=agents`, `?skills&name=…[&file=…]` to
   read a skill, `&tab=edit[&file=…&refs=…]` its editor, `&tab=changes|history`).
+  `?prompts` is the Agent prompts list and `?prompts&name=<agent id>[&tab=changes|history[&rev=…]]`
+  one template (`features/prompts/promptsRoute.ts`).
   Conversations live on the Agent Server (`/threads/search`, newest first); which chat is in which
   project lives in our API.
 
@@ -155,10 +177,11 @@ npm test          # architecture rules (src/test/architecture.test.ts),
                   # transcript, interrupts, agent client, event log, projects API calls, sidebar grouping, route URLs,
                   # catalog: schemas, API and MCP calls (both 422 shapes), schema <-> property list,
                   # templates / request preview (the MCP server's own cases), live checks, test errors,
-                  # the description the agent reads ("Not for", the MCP server's cases), the Basics form,
+                  # the tool's sections and classification (the Basics form), the API's check of a draft,
                   # the API client's 422 messages,
                   # skills: API calls, route URLs, checks, SKILL.md, bundle diff, the editor's files column,
                   # the References drawer and the "/" suggestions,
+                  # prompts: API calls, route URLs, which template writes whose prompt, the editor,
                   # chat "/" menu: /query rules, skill_selection, send with references, the composer
 npm run build     # typecheck + production build (emits index.html and redirect.html)
 ```

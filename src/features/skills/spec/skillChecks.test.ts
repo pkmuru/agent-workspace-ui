@@ -94,8 +94,16 @@ describe("skillChecks", () => {
 
   it("hints at long texts, missing files and unused files, after the errors", () => {
     const spec = { ...good, description: "d".repeat(501), instructions: `See \`templates/x.md\`.${" ".repeat(20_000)}`, files: { "references/api.md": "" } };
-    expect(ids(spec)).toEqual(["warning:description-hint", "warning:instructions-hint", "warning:missing:templates/x.md", "warning:unused:references/api.md"]);
+    expect(ids(spec)).toEqual(["warning:description-hint", "warning:description-when", "warning:instructions-hint", "warning:missing:templates/x.md", "warning:unused:references/api.md"]);
     expect(skillChecks({ ...spec, name: "Bad" })[0].id).toBe("name");
+  });
+
+  it("hints when the description does not say when to use the skill", () => {
+    const when = (description: string) => ids({ ...good, description }).includes("warning:description-when");
+    expect(when("Finds people in the directory.")).toBe(true);
+    expect(when("Finds people in the directory. Use when the user names a colleague.")).toBe(false);
+    expect(when("Use it for questions about a colleague's phone or office.")).toBe(false);
+    expect(when("")).toBe(false); // empty is an error of its own
   });
 
   it("names the file a check is about", () => {
@@ -106,7 +114,7 @@ describe("skillChecks", () => {
 });
 
 describe("skillChecks: linked tools", () => {
-  const tool = (name: string, more: Partial<CatalogTool> = {}): CatalogTool => ({ name, description: "", enabled: true, state: "published", ...more });
+  const tool = (name: string, more: Partial<CatalogTool> = {}): CatalogTool => ({ name, description: "", agentDescription: "", enabled: true, state: "published", ...more });
   const skill = (name: string, state: SkillSummary["state"]) => ({ name, state }) as SkillSummary;
   const linked = { ...good, tools: ["contacts_search"] };
 

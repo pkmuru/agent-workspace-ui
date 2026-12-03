@@ -2,11 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/http";
 import { TOOL_STARTERS } from "@/features/catalog/spec/starters";
 import {
+  checkTool,
   convertOpenApiOperation,
   deleteEntry,
   getCatalogAccess,
   getEntry,
+  getOptions,
   getPublished,
+  getRegister,
   listEntries,
   listOpenApiOperations,
   listRevisions,
@@ -31,6 +34,7 @@ const entry = {
   publishedBy: null,
   publishedByName: null,
   publishedAt: null,
+  agentDescription: "Get one order by its id.\n\nUse this tool when:\nThe user names an order id.",
 };
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
@@ -91,6 +95,38 @@ describe("catalog API client", () => {
     );
     expect((await listRevisions("tools", "orders_get", token))[0]).toMatchObject({ version: 2, publishedByName: "" });
     expect((await getPublished(token)).version).toBe("abc123");
+  });
+
+  it("an entry from an API without agentDescription reads as null", async () => {
+    const { agentDescription: _, ...older } = entry;
+    stubFetch(json(older));
+    expect((await getEntry("tools", "orders_get", token)).agentDescription).toBeNull();
+  });
+
+  it("asks the API what a draft is served as and what publishing would refuse", async () => {
+    const served = { name: "get", group: "orders", description: "Get one order by its id.\n\nUse this tool when:\nThe user names an order id." };
+    const answer = { served, descriptionLength: 74, descriptionLimit: 1024, problems: [{ field: "action_type", message: "Say what the tool does: READ, PREPARE or ACT." }] };
+    const { call } = stubFetch(json(answer), json({ detail: [{ loc: ["body", "name"], msg: "String should match pattern", type: "string_pattern_mismatch" }] }, 422));
+    expect(await checkTool(spec, token)).toEqual(answer);
+    expect(call(0)).toMatchObject({ method: "POST", body: spec });
+    expect(call(0).url).toMatch(/\/api\/catalog\/tools\/check$/);
+    // A draft the API cannot read at all: the fields are on the error.
+    await expect(checkTool({ ...spec, name: "Get" }, token)).rejects.toMatchObject({ status: 422, problems: [{ field: "name", message: "String should match pattern" }] });
+  });
+
+  it("reads the choices of the classification fields", async () => {
+    const options = { actionTypes: ["READ", "PREPARE", "ACT"], sensitivityLevels: ["Internal", "Confidential"], descriptionLimit: 1024 };
+    const { call } = stubFetch(json(options));
+    expect(await getOptions(token)).toEqual(options);
+    expect(call(0).url).toMatch(/\/api\/catalog\/options$/);
+  });
+
+  it("downloads the register as text, in the format asked for", async () => {
+    const { call } = stubFetch(new Response("tools:\n- name: orders_get\n", { headers: { "Content-Type": "application/yaml" } }), json({ detail: "Not authenticated" }, 401));
+    expect(await getRegister("yaml", token)).toBe("tools:\n- name: orders_get\n");
+    expect(call(0).url).toMatch(/\/api\/catalog\/register\?format=yaml$/);
+    expect(call(0).headers.get("Authorization")).toBe("Bearer token-abc");
+    await expect(getRegister("json", token)).rejects.toMatchObject({ status: 401, message: "Not authenticated" });
   });
 
   it("reads every skill's linked tools from GET /api/skills", async () => {

@@ -9,7 +9,7 @@ import { CATALOG_STATE_HINTS, JsonField } from "@/features/catalog/catalogUi";
 import { StateBadge, WhoWhen } from "@/ui/entryUi";
 import { AgentView, BackendRequestPanel, ChecksPanel, linkedByText, NotServedNote, type ProblemItem, skillsLinking, toolsUsing, UsedByPanel, UsedBySkillsPanel } from "@/features/catalog/Inspector";
 import type { CatalogEntry, CatalogKind, CatalogRevision } from "@/features/catalog/spec/catalogSchema";
-import { backendChecks, toolChecks } from "@/features/catalog/spec/checks";
+import { backendChecks, toolChecks, withApiProblems } from "@/features/catalog/spec/checks";
 import { specText } from "@/features/catalog/spec/diff";
 import { diffLines, summarize } from "@/lib/diff";
 import { BACKEND_SECTIONS, type Section, SECTION_LABELS, TOOL_SECTIONS, focusField, sectionOf } from "@/features/catalog/spec/fields";
@@ -17,7 +17,7 @@ import { sameJson } from "@/features/catalog/spec/schemaProperties";
 import { notServedReason } from "@/features/catalog/spec/served";
 import { BACKEND_STARTERS, TOOL_STARTERS, copyName } from "@/features/catalog/spec/starters";
 import { MOD_KEY, TestPanel } from "@/features/catalog/test-panel/TestPanel";
-import { useCatalogActions, useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason, useSkillLinks } from "@/features/catalog/useCatalog";
+import { useCatalogActions, useCatalogEntry, useCatalogList, useCatalogOptions, usePublishedCatalog, useReadOnlyReason, useSkillLinks, useToolCheck } from "@/features/catalog/useCatalog";
 import { SplitColumns } from "@/ui/SplitColumns";
 import { toast } from "@/ui/toast";
 import { BackendAdvanced, BackendAuth, BackendBasics } from "./BackendForm";
@@ -216,16 +216,25 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
     if (entry && !dirty && saved && !sameJson(entry.draft, saved)) reset(entry.draft);
   }, [entry, dirty, saved, reset]);
 
+  // The tool as the API sees it: what the agent reads, and what publishing would refuse.
+  const toolCheck = useToolCheck(spec, kind === "tools");
+  const options = useCatalogOptions(kind === "tools");
+
   // ---- problems ----
   const checks = useMemo(() => {
-    const list = kind === "tools"
+    let list = kind === "tools"
       ? toolChecks(spec, { backends: backends.data, tools: tools.data, published: publishedCatalog.data, jsonErrors: editor.jsonErrors })
       : backendChecks(spec, { jsonErrors: editor.jsonErrors });
+    if (kind === "tools") {
+      // What only the API can say, while typing: a draft it cannot read (422), else what publishing would refuse.
+      const fromApi = toolCheck.data?.problems ?? (toolCheck.error instanceof ApiError ? toolCheck.error.problems : []);
+      list = withApiProblems(list, fromApi, editor.serverProblems);
+    }
     if (isNew && takenNames.includes(name)) {
       list.unshift({ id: "taken", level: "error", field: "name", message: `A ${LABEL[kind]} named ${name} exists already: saving would overwrite it. Choose another name.` });
     }
     return list;
-  }, [kind, spec, backends.data, tools.data, publishedCatalog.data, editor.jsonErrors, isNew, takenNames, name]);
+  }, [kind, spec, backends.data, tools.data, publishedCatalog.data, editor.jsonErrors, editor.serverProblems, toolCheck.data, toolCheck.error, isNew, takenNames, name]);
 
   const items: ProblemItem[] = useMemo(() => [
     ...editor.serverProblems.map((p, i) => ({ id: `server:${i}`, level: "error" as const, field: p.field, message: p.message, source: p.source })),
@@ -385,7 +394,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
     form = section === "arguments" ? <ArgumentsSection {...formProps} />
       : section === "call" ? <CallSection {...formProps} />
       : section === "response" ? <ResponseSection {...formProps} onTrySelect={() => go({ ...route, tab: "edit", test: true })} />
-      : <BasicsSection {...formProps} backends={backends.data} tools={tools.data} onOpenBackend={openBackend} />;
+      : <BasicsSection {...formProps} backends={backends.data} tools={tools.data} options={options.data} onOpenBackend={openBackend} />;
   } else {
     form = section === "auth" ? <BackendAuth {...formProps} /> : section === "advanced" ? <BackendAdvanced {...formProps} /> : <BackendBasics {...formProps} />;
   }
@@ -489,7 +498,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
                 onFix={(item) => item.fix && editor.replace(item.fix.apply(spec))} />
               {kind === "tools" ? (
                 <>
-                  <AgentView spec={spec} />
+                  <AgentView spec={spec} check={toolCheck} />
                   {savedName && <UsedBySkillsPanel skills={linkedBy} error={skillLinks.error?.message} onOpen={openSkill} />}
                   <TestPanel draft={spec} published={published} backends={backends.data ?? []} canEdit={canEdit} focusOnMount={route.test}
                     onUseSelect={onUseSelect} onJump={jump} onOpenBackend={openBackend} onFieldProblems={setTestProblems} />

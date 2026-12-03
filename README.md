@@ -147,7 +147,7 @@ The Agent Server must also allow `Accept` and `Last-Event-ID`, and must **expose
 
 - **Sidebar** (Copilot-style, full height): the app name, with a button that hides the sidebar on
   wider screens (a narrow rail brings it back); the main places (**New chat**, **Tool catalog**,
-  **Skills**); Projects with their newest five chats nested; Recent (chats in no project); and at
+  **Skills**, **Agent prompts**); Projects with their newest five chats nested; Recent (chats in no project); and at
   the foot the signed-in user (Sign out), the event inspector and the light/dark switch. Each chat
   shows its agent and is flagged when it waits for the user. On phones a top bar with a menu
   button opens the sidebar as a drawer.
@@ -204,13 +204,24 @@ place.
   JSON (the whole draft, two-way; invalid JSON never reaches the form). Beside it: **Checks**
   (live, each jumps to its field; the server's publish problems join them), **What the agent sees**
   and the **Test** panel.
-- **Not for** (Basics, under Description): when the agent must not use a tool, one case per line,
-  and what to use instead ("Insert a tool name…" puts another tool's name at the cursor). The MCP
-  server adds it to the description the agent reads, and "What the agent sees" shows the result.
+- **Sections** (Basics, under Description): **Use when**, **Not for**, **Prerequisites** and
+  **Returns**, each optional, one case per line ("Insert a tool name…" puts another tool's name at
+  the cursor in Not for and Prerequisites). Our API joins them to the description under fixed
+  headings; that text is what the MCP server lists and the agent reads, and it may have at most
+  1,024 characters. "What the agent sees" shows the API's text and its length for the draft as you
+  type, and what the API would refuse on publish joins the Checks.
+- **Classification** (Basics): **Action type**, needed to publish: READ (only reads), PREPARE
+  (makes something that has no effect until a person acts, such as a draft) or ACT (has an effect
+  outside the conversation). It decides the Read-only hint. **Sensitivity** is one of the labels
+  our API is configured with (`catalog.sensitivity_levels`). Neither is shown to the agent in the
+  tool's description; the agents' prompt and the register use them. The tools list shows the
+  action type, and **Register** (next to New tool) downloads every published tool and skill with
+  these fields as YAML or JSON, for review.
 - **Test**: a form from `input_schema` (pre-filled from the last values for that tool, kept in
   `localStorage`, else defaults and examples; a pre-filled value follows the schema while you have
   not changed it, each argument's `examples` are offered as chips, and "Reset to examples" brings
-  the schema's values back), draft (with unsaved edits) or published, the exact
+  the schema's values back), draft (with unsaved edits) or published (our API prepares the tool
+  for the MCP server at each run, so the test runs what an agent would get), the exact
   **request preview** (the MCP server's template rules), Run
   (Ctrl/Cmd+Enter), the result or the error with what to do next, the trace (request, status,
   response or SSE events, request id), "Copy as curl" (secrets stay redacted) and **Try select**
@@ -241,9 +252,14 @@ place.
   published once; a row opens the skill's History, to restore a revision.
 - **New skill**: a name (checked as you type; it cannot change later), from the template or a
   copy of an existing skill. It never overwrites a skill that exists, and opens in the editor.
+  The template has the headings When to use, Prerequisites, Steps, Rules, Tools and Output. A
+  skill's description is the only text an agent chooses it by, so Checks hints when it does not
+  say when to use the skill.
 - **Overview** (a skill's page, to read): the description, the linked tools, the agents that have
   it as a default and the instructions rendered; beside them the files (a click shows one) and
-  **What the agent sees**. When the draft differs from what is published it shows the draft, with
+  **What the agent sees** and the **Classification** (a skill has none of its own: it is the
+  highest action type and sensitivity of its linked tools, as our API works it out). When the
+  draft differs from what is published it shows the draft, with
   a **Draft | Published vN** switch. **Edit** opens the editor; **Publish…** is there when the
   draft is not published, **Save draft** when edits are not saved. Without edit rights there are
   no actions.
@@ -280,3 +296,29 @@ skills**, also in the warning before it is unpublished or deleted.
 In a chat, the **Skills** tab of the "/" menu (see [Using the app](#using-the-app)) lets the user
 choose the conversation's skills. It needs an agent whose server has the skills middleware, with
 its id set as `skillsAgentId` in `src/config/agents.config.ts`.
+
+## Agent prompts
+
+The part of an agent's system prompt that is about its tools and skills is not written by hand.
+The agent asks our API for it (`GET /api/prompts/published?agentId=…`), and the API writes it at
+that moment from a template and from what is published: so a tool or skill that is published is
+in every agent's prompt at once, and the wording can change without a release. An agent's own
+published template writes its prompt; without one the template named `default` does; without
+that, the API's built-in one. Edit rights are the tool catalog's.
+
+Every page has its own URL (`?prompts`, then `&name=<agent id>`, `&tab=changes|history`,
+`&rev=`).
+
+- **List** (**Agent prompts** in the sidebar): `default` and every agent (by the id it sends to
+  our API, `skillsAgentId`), which template writes its prompt now, and its own template's state.
+  **Another agent ID** opens the template of an agent that is not deployed here.
+- **Template**: the template (Jinja) beside **What the agent gets**, the text our API writes from
+  it on the tools and skills as they are published now, with its length; for `default` you choose
+  the agent it is written for. A name the template misspells is an error shown there, not an
+  empty place in a prompt, and such a template cannot be published. **What a template may use**
+  lists the fields; a click inserts one at the cursor. An agent without a template opens on the
+  one that writes its prompt now; Save draft gives it its own.
+- **Saving and publishing**: Save draft (Ctrl/Cmd+S), a warning before leaving with unsaved
+  changes, Publish (saves first; the agent gets the new text from its next request), Unpublish and
+  Delete (the next template in the order takes over). **Changes** diffs the draft against what is
+  published; **History** lists revisions, diffs one against the draft and restores it.

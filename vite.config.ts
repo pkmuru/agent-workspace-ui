@@ -19,5 +19,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     css: false,
+    // The editors' interaction tests take about 2 s alone and more when every file runs at once.
+    testTimeout: 15_000,
   },
 });

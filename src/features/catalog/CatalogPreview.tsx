@@ -3,7 +3,7 @@ import { IconCopy, IconHistory, IconPencil, IconPlayerPlay } from "@tabler/icons
 import { useRef } from "react";
 import { ApiError } from "@/api/http";
 import type { CatalogKind } from "@/features/catalog/spec/catalogSchema";
-import { backendChecks, toolChecks } from "@/features/catalog/spec/checks";
+import { backendChecks, toolChecks, withApiProblems } from "@/features/catalog/spec/checks";
 import { type Section, sectionOf } from "@/features/catalog/spec/fields";
 import { notServedReason } from "@/features/catalog/spec/served";
 import { TEST_PANEL_ID, TestPanel } from "@/features/catalog/test-panel/TestPanel";
@@ -11,7 +11,7 @@ import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
 import { StateBadge, WhoWhen } from "@/ui/entryUi";
 import { CATALOG_STATE_HINTS } from "./catalogUi";
 import { AgentView, BackendRequestPanel, ChecksPanel, NotServedNote, skillsLinking, toolsUsing, UsedByPanel, UsedBySkillsPanel } from "./Inspector";
-import { useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason, useSkillLinks } from "./useCatalog";
+import { useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason, useSkillLinks, useToolCheck } from "./useCatalog";
 
 /*
  * The lists' preview drawer: a click on a row shows the entry here, as the editor's right-hand
@@ -26,6 +26,7 @@ import { useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason
 type Go = (route: CatalogRoute, mode?: "push" | "replace") => void;
 
 const ignore = () => {};
+const NO_SPEC: Record<string, unknown> = {};
 const LABEL: Record<CatalogKind, string> = { tools: "tool", backends: "backend" };
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -51,6 +52,7 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
   const tools = useCatalogList("tools");
   const readOnly = useReadOnlyReason();
   const publishedCatalog = usePublishedCatalog(!!entry.data?.published || kind === "tools");
+  const toolCheck = useToolCheck(entry.data?.draft ?? NO_SPEC, kind === "tools" && !!entry.data);
 
   const edit = (section: Section | null = null) => go({ ...emptyCatalogRoute(kind), name, section });
   const jump = (field: string) => edit(sectionOf(kind, field));
@@ -73,7 +75,9 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
   if (!entry.data) return <Stack gap="sm"><Skeleton h={24} w={200} /><Skeleton h={32} /><Skeleton h={160} /><Skeleton h={240} /></Stack>;
 
   const { draft, published, state } = entry.data;
-  const checks = (kind === "tools" ? toolChecks(draft, { backends: backends.data, tools: tools.data, published: publishedCatalog.data }) : backendChecks(draft, {}))
+  const checks = (kind === "tools"
+    ? withApiProblems(toolChecks(draft, { backends: backends.data, tools: tools.data, published: publishedCatalog.data }), toolCheck.data?.problems ?? [])
+    : backendChecks(draft, {}))
     .map((check) => ({ ...check, source: "check" as const }));
   const notServed = publishedCatalog.data && tools.data && backends.data
     ? notServedReason(kind, name, { tools: tools.data, backends: backends.data, published: publishedCatalog.data })
@@ -116,7 +120,7 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
       <ChecksPanel items={checks} sectionOf={(field) => sectionOf(kind, field)} onJump={jump} onFix={ignore} canEdit={false} />
       {kind === "tools" ? (
         <>
-          <AgentView spec={draft} />
+          <AgentView spec={draft} check={toolCheck} />
           <UsedBySkillsPanel skills={skillLinks.data && skillsLinking(skillLinks.data, name)} error={skillLinks.error?.message} onOpen={openSkill} />
           {/* Try select's "Use" needs the editor, so canEdit is false here. */}
           <TestPanel draft={draft} published={published} backends={backends.data ?? []} canEdit={false} focusOnMount={test}

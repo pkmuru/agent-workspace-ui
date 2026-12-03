@@ -17,6 +17,9 @@ export function templateSkill(name: string): SkillSpec {
       "## When to use",
       "- The user asks to … (replace with the situations this skill is for).",
       "",
+      "## Prerequisites",
+      "- Before you start you need … (and where it comes from: the user, or a tool).",
+      "",
       "## Steps",
       "1. First, … (one short step per line).",
       "2. Then, …",
@@ -26,6 +29,9 @@ export function templateSkill(name: string): SkillSpec {
       "",
       "## Tools",
       "- Call `tool_name` to … (the tools this skill relies on).",
+      "",
+      "## Output",
+      "- Answer with … (what the user gets, and in which form).",
       "",
     ].join("\n"),
     files: {},
@@ -103,7 +109,7 @@ export function NewSkillDialog({ opened, onClose, copyFrom = null, onCreated }: 
             <Select placeholder="Choose a skill" data={names} value={source} onChange={setSource} searchable aria-label="Skill to copy"
               error={copy.error ? copy.error.message : undefined} />
           )}
-          {start === "template" && <Text size="xs" c="dimmed">Headings for when to use it, steps, rules and tools, with placeholder text to replace.</Text>}
+          {start === "template" && <Text size="xs" c="dimmed">Headings for when to use it, what it needs first, steps, rules, tools and the output, with placeholder text to replace.</Text>}
         </Stack>
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>Cancel</Button>

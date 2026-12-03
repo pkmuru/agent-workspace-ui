@@ -1,21 +1,21 @@
 import { Alert, Anchor, Divider, Group, Pill, SegmentedControl, Splitter, Stack, Text, Tooltip } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
-import { agentDescription } from "@/features/skills/spec/agentDescription";
 import { sameBundle } from "@/features/skills/spec/skillDiff";
-import type { CatalogTool, SkillEntry, SkillSpec } from "@/features/skills/skillSchema";
+import type { CatalogTool, Classification, SkillEntry, SkillSpec } from "@/features/skills/skillSchema";
 import { CodePreview } from "@/ui/CodePreview";
 import { Markdown } from "@/ui/Markdown";
 import { SplitColumns } from "@/ui/SplitColumns";
 import type { FileNav } from "./EditTab";
 import { SkillFiles } from "./SkillFiles";
-import { AgentView } from "./SkillInspector";
+import { AgentView, ClassificationPanel } from "./SkillInspector";
 import { SKILL_MD } from "./useSkillEditor";
 import classes from "@/features/skills/skills.module.css";
 
 type Version = "draft" | "published";
 
 const NO_FILES: ReadonlySet<string> = new Set();
+const sameTools = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 const ignore = () => {};
 
 /** A labelled line of the facts under the description. */
@@ -40,7 +40,7 @@ function SkillMdView({ spec, catalogTools, agentIds }: { spec: SkillSpec; catalo
           {spec.tools.length === 0 && <Text size="sm" c="dimmed">No tools linked.</Text>}
           {spec.tools.map((tool) => {
             const entry = catalogTools?.find((t) => t.name === tool);
-            const hint = entry ? agentDescription(entry) : catalogTools ? "Not in the tool catalog." : "";
+            const hint = entry ? entry.agentDescription : catalogTools ? "Not in the tool catalog." : "";
             return (
               <Tooltip key={tool} label={hint} disabled={!hint} multiline maw={360} withArrow openDelay={300} style={{ whiteSpace: "pre-wrap" }}>
                 <Pill ff="monospace">{tool}</Pill>
@@ -80,7 +80,7 @@ function FileView({ path, text, onBack }: { path: string; text: string; onBack: 
  * included), or what is published when the two differ and the reader asks for it; beside it the
  * files and what the agent sees.
  */
-export function SkillOverview({ entry, spec, dirtyFiles, nav, catalogTools, agentIds, onChanges }: {
+export function SkillOverview({ entry, spec, dirtyFiles, nav, catalogTools, classification, agentIds, onChanges }: {
   entry: SkillEntry;
   /** The draft, with the edits not saved yet. */
   spec: SkillSpec;
@@ -88,6 +88,8 @@ export function SkillOverview({ entry, spec, dirtyFiles, nav, catalogTools, agen
   nav: FileNav;
   /** The tool catalog's tools; undefined until loaded. */
   catalogTools: CatalogTool[] | undefined;
+  /** How the draft's tools classify the skill; undefined until the API answered. */
+  classification?: Classification;
   /** The agents whose new conversations start with this skill. */
   agentIds: string[];
   /** Opens the Changes tab. */
@@ -133,6 +135,8 @@ export function SkillOverview({ entry, spec, dirtyFiles, nav, catalogTools, agen
               onOpen={nav.openPath} onAdd={ignore} onRename={ignore} onDelete={ignore} />
           )}
           <AgentView spec={shown} catalogTools={catalogTools} />
+          {/* The classification is the draft's: it is left out while the published version shows other tools. */}
+          {sameTools(shown.tools, spec.tools) && <ClassificationPanel tools={spec.tools} classification={classification} />}
         </Stack>
       </Splitter.Pane>
     </SplitColumns>

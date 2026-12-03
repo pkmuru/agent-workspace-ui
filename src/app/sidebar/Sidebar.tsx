@@ -1,5 +1,5 @@
 import { ActionIcon, Alert, Box, Group, NavLink, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
-import { IconAlertCircle, IconCirclePlusFilled, IconLayoutSidebarLeftCollapse, IconPlugConnected, IconSparkles } from "@tabler/icons-react";
+import { IconAlertCircle, IconCirclePlusFilled, IconLayoutSidebarLeftCollapse, IconMessage2Cog, IconPlugConnected, IconSparkles } from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { type ThreadRowContext, threadRow } from "@/features/threads/threadRow";
 import { BrandMark } from "@/ui/BrandMark";
@@ -26,6 +26,7 @@ interface SidebarProps extends ThreadRowContext {
   /** The tool catalog entry; absent when the catalog is not available to this user. */
   catalog?: { open: boolean; onOpen: () => void };
   skills: { open: boolean; onOpen: () => void };
+  prompts: { open: boolean; onOpen: () => void };
   /** Hides the sidebar (desktop); absent where it cannot be hidden. */
   onHide?: () => void;
   /** The signed-in user and app settings, at the bottom. */
@@ -34,7 +35,7 @@ interface SidebarProps extends ThreadRowContext {
 
 /**
  * Copilot-style navigation, top to bottom: the app name, the main places (New chat, Tool catalog,
- * Skills), Projects (folders of chats), Recent (chats in no project), and the user at the foot.
+ * Skills, Agent prompts), Projects (folders of chats), Recent (chats in no project), and the user at the foot.
  */
 export function Sidebar(props: SidebarProps) {
   const { groups, activeProjectId, projectPageOpen } = props;
@@ -80,6 +81,8 @@ export function Sidebar(props: SidebarProps) {
         )}
         <NavLink className={classes.item} label="Skills Catalogue" leftSection={<IconSparkles size={18} />}
           active={props.skills.open} onClick={props.skills.onOpen} aria-current={props.skills.open ? "page" : undefined} />
+        <NavLink className={classes.item} label="Agent prompts" leftSection={<IconMessage2Cog size={18} />}
+          active={props.prompts.open} onClick={props.prompts.onOpen} aria-current={props.prompts.open ? "page" : undefined} />
       </Stack>
 
       {props.actionError && (

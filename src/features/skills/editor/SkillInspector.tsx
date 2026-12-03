@@ -1,11 +1,10 @@
 import { Badge, Box, Button, CopyButton, Group, Stack, Text, ThemeIcon, UnstyledButton } from "@mantine/core";
 import { IconAlertTriangle, IconCircleCheck, IconCircleX } from "@tabler/icons-react";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { agentDescription } from "@/features/skills/spec/agentDescription";
 import { fileOfField, type SkillCheck } from "@/features/skills/spec/skillChecks";
 import { catalogueLine, estimateTokens, skillMarkdown } from "@/features/skills/spec/skillMarkdown";
 import { loadTokenCounter, type TokenCounter } from "@/features/skills/spec/tokenCount";
-import type { CatalogTool, SkillSpec } from "@/features/skills/skillSchema";
+import type { CatalogTool, Classification, SkillSpec } from "@/features/skills/skillSchema";
 import { CodePreview } from "@/ui/CodePreview";
 import { Panel } from "@/ui/entryUi";
 import classes from "@/features/skills/skills.module.css";
@@ -113,7 +112,7 @@ export function AgentView({ spec, catalogTools }: { spec: SkillSpec; catalogTool
                 return (
                   <Text key={tool} size="xs" style={{ overflowWrap: "anywhere" }}>
                     <Text span ff="monospace" size="xs" fw={600}>{tool}</Text>{" "}
-                    <Text span c="dimmed" size="xs" style={{ whiteSpace: "pre-wrap" }}>{entry ? agentDescription(entry) : catalogTools ? "not in the tool catalog" : ""}</Text>
+                    <Text span c="dimmed" size="xs" style={{ whiteSpace: "pre-wrap" }}>{entry ? entry.agentDescription : catalogTools ? "not in the tool catalog" : ""}</Text>
                   </Text>
                 );
               })}
@@ -137,12 +136,42 @@ export function AgentView({ spec, catalogTools }: { spec: SkillSpec; catalogTool
   );
 }
 
-/** The editor's right column: Checks (the local checks and what the server refused), then what the agent sees. */
-export function SkillInspector({ spec, items, catalogTools, canEdit, onJump, onLink }: {
+/**
+ * What the skill is, for a reviewer: a skill has no action type or sensitivity of its own, so the
+ * API takes the highest of its linked tools. Not shown to the agent.
+ */
+export function ClassificationPanel({ tools, classification }: { tools: string[]; classification: Classification | undefined }) {
+  return (
+    <Panel title="Classification">
+      {tools.length === 0 ? <Text size="sm" c="dimmed">No tools linked: the skill can only read its own instructions and files.</Text>
+        : !classification ? <Text size="sm" c="dimmed">Asking the API…</Text> : (
+          <Stack gap={6}>
+            <Group gap="xs">
+              <Badge variant="light" radius="sm" color={!classification.actionType ? "gray" : classification.actionType === "READ" ? "teal" : classification.actionType === "ACT" ? "red" : "orange"}>
+                {classification.actionType ?? "No action type"}
+              </Badge>
+              <Badge variant="outline" radius="sm" color="gray">{classification.sensitivity ?? "No sensitivity"}</Badge>
+            </Group>
+            <Text size="xs" c="dimmed">The highest of its linked tools. To change it, change the tools or what they are classified as.</Text>
+            {classification.unknown.length > 0 && (
+              <Text size="xs" c="yellow.8" style={{ overflowWrap: "anywhere" }}>
+                Not counted: {classification.unknown.join(", ")} (not published in the tool catalog, or without an action type). The skill may rank higher than shown.
+              </Text>
+            )}
+          </Stack>
+        )}
+    </Panel>
+  );
+}
+
+/** The editor's right column: Checks (the local checks and what the server refused), what the agent sees, and the classification. */
+export function SkillInspector({ spec, items, catalogTools, classification, canEdit, onJump, onLink }: {
   spec: SkillSpec;
   items: SkillCheck[];
   /** The tool catalog's tools; undefined until loaded. */
   catalogTools: CatalogTool[] | undefined;
+  /** How the linked tools classify the skill; undefined until the API answered. */
+  classification?: Classification;
   canEdit: boolean;
   onJump: (field: string) => void;
   /** Links a tool the instructions mention ("Link it"). */
@@ -152,6 +181,7 @@ export function SkillInspector({ spec, items, catalogTools, canEdit, onJump, onL
     <Stack gap="sm">
       <ChecksPanel items={items} canEdit={canEdit} onJump={onJump} onLink={onLink} />
       <AgentView spec={spec} catalogTools={catalogTools} />
+      <ClassificationPanel tools={spec.tools} classification={classification} />
     </Stack>
   );
 }

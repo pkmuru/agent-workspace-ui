@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ApiError } from "@/api/http";
 import { McpHttpError, McpUnreachableError } from "@/features/catalog/mcpApi";
 import { argFields, argsToSend, explainFailure, explainOutcome, initialArgs, loadRememberedArgs, problemField, rememberArgs, seededArgs, selectInput, syncSuggested } from "./testing";
 
@@ -156,6 +157,15 @@ describe("what a failed test means", () => {
     expect(explainFailure(new McpHttpError(500, "500 Internal Server Error"), { mcpServerUrl: "", origin: "" }).title).toBe("The MCP server answered 500");
     const consent = Object.assign(new Error("interaction_required"), { name: "InteractionRequiredAuthError" });
     expect(explainFailure(consent, { mcpServerUrl: "", origin: "" }).next).toEqual({ kind: "signIn" });
+  });
+
+  it("our API could not turn the draft into the tool the MCP server gets: the fields to fix", () => {
+    const ctx = { mcpServerUrl: "", origin: "" };
+    const unreadable = new ApiError(422, "name: String should match pattern", [{ field: "name", message: "String should match pattern" }]);
+    expect(explainFailure(unreadable, ctx)).toMatchObject({ title: "Our API could not read this tool", next: { kind: "fixFields" }, problems: unreadable.problems });
+    expect(explainFailure(new ApiError(503, "The database is not reachable."), ctx)).toMatchObject({
+      detail: "The database is not reachable. The tool did not run.", next: { kind: "none" }, problems: [],
+    });
   });
 });
 

@@ -2,7 +2,8 @@ import { Badge, Box, Button, Group, Menu, Stack, Tabs, Text, Tooltip } from "@ma
 import { IconArrowLeft, IconCopy, IconDeviceFloppy, IconDots, IconEyeOff, IconPencil, IconRocket, IconTrash } from "@tabler/icons-react";
 import type { SkillEntry, SkillState } from "@/features/skills/skillSchema";
 import type { SkillTab } from "@/features/skills/skillsRoute";
-import { MOD_KEY, ReadOnlyNote, SKILL_STATE_HINTS } from "@/features/skills/skillsUi";
+import { MOD_KEY, SKILL_STATE_HINTS } from "@/features/skills/skillsUi";
+import { ReadOnlyNote } from "@/ui/entryUi";
 import { StateBadge, WhoWhen } from "@/ui/entryUi";
 import classes from "@/features/skills/skills.module.css";
 

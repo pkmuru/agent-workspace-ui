@@ -2,7 +2,7 @@ import { Splitter } from "@mantine/core";
 import { useCallback, useEffect, useRef } from "react";
 import { fileOfField, type KnownNames, type SkillCheck } from "@/features/skills/spec/skillChecks";
 import { linkProblem, type ReferenceData, type ReferenceKind, referenceInsert } from "@/features/skills/spec/skillReferences";
-import type { SkillSpec } from "@/features/skills/skillSchema";
+import type { Classification, SkillSpec } from "@/features/skills/skillSchema";
 import type { SkillsRoute } from "@/features/skills/skillsRoute";
 import type { Go } from "@/features/skills/skillsUi";
 import type { CodeEditorHandle } from "@/ui/CodeEditor";
@@ -57,8 +57,10 @@ export function useOpenFile(route: SkillsRoute, go: Go, spec: SkillSpec): FileNa
  * The Edit tab: the files column, the open file (SKILL.md or a supporting file), and the inspector;
  * the References drawer over the inspector when it is open.
  */
-export function EditTab({ editor, items, nav, canEdit, readOnlyReason, refs, onRefs, known, toolsError }: {
+export function EditTab({ editor, items, nav, canEdit, readOnlyReason, refs, onRefs, known, classification, toolsError }: {
   editor: SkillEditor;
+  /** How the linked tools classify the skill; undefined until the API answered. */
+  classification?: Classification;
   /** The checks and the server's problems, errors first. */
   items: SkillCheck[];
   nav: FileNav;
@@ -118,7 +120,7 @@ export function EditTab({ editor, items, nav, canEdit, readOnlyReason, refs, onR
                 textRef={textRef} completions={completions} />}
         </Splitter.Pane>
         <Splitter.Pane defaultSize="340px" min="280px" max="720px" className={classes.inspector}>
-          <SkillInspector spec={spec} items={items} catalogTools={known.tools} canEdit={canEdit} onJump={jump} onLink={link} />
+          <SkillInspector spec={spec} items={items} catalogTools={known.tools} classification={classification} canEdit={canEdit} onJump={jump} onLink={link} />
         </Splitter.Pane>
       </SplitColumns>
       <ReferencesDrawer tab={refs} onTab={onRefs} onClose={() => onRefs(null)} data={data} toolsError={toolsError}

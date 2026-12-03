@@ -5,6 +5,8 @@ import {
   AgentSkillDefaultsSchema,
   type CatalogTool,
   CatalogToolListSchema,
+  type Classification,
+  ClassificationSchema,
   type DeletedSkill,
   DeletedSkillListSchema,
   type PublishedSkills,
@@ -106,8 +108,20 @@ export async function getPublishedSkills(agentId: string, getToken: GetToken, si
   return PublishedSkillsSchema.parse(await apiFetch<unknown>(`/api/skills/published?${params}`, getToken, { signal }));
 }
 
-/** The tool catalog's tools (name, description, enabled, state), for linking them to skills. */
+/**
+ * The tool catalog's tools (name, description, enabled, state), for linking them to skills: what
+ * is published, else the draft. `agentDescription` is the API's; an API that does not send it
+ * yet leaves the plain description.
+ */
 export async function listCatalogTools(getToken: GetToken, signal?: AbortSignal): Promise<CatalogTool[]> {
   const { items } = CatalogToolListSchema.parse(await apiFetch<unknown>("/api/catalog/tools", getToken, { signal }));
-  return items.map(({ name, state, draft, published }) => ({ name, state, ...(published ?? draft) }));
+  return items.map(({ name, state, draft, published, agentDescription }) => {
+    const spec = published ?? draft;
+    return { name, state, ...spec, agentDescription: agentDescription ?? spec.description };
+  });
+}
+
+/** How these tools classify a skill that links them: the highest action type and sensitivity among them. */
+export async function classifyTools(tools: string[], getToken: GetToken, signal?: AbortSignal): Promise<Classification> {
+  return ClassificationSchema.parse(await apiFetch<unknown>("/api/catalog/classification", getToken, { ...send("POST", { tools }), signal }));
 }

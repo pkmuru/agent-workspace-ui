@@ -3,8 +3,8 @@ import { IconAlertTriangle, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArgChips, CATALOG_STATE_HINTS, JsonField, besideOthers, insertAtCursor } from "@/features/catalog/catalogUi";
 import { StateBadge } from "@/ui/entryUi";
-import { type CatalogEntry, DESCRIPTION_MAX, HTTP_METHODS, NOT_FOR_MAX, TOOL_NAME_MAX } from "@/features/catalog/spec/catalogSchema";
-import { ANNOTATION_KEYS } from "@/features/catalog/spec/checks";
+import { ACTION_TYPES, type CatalogEntry, type CatalogOptions, DESCRIPTION_MAX, HTTP_METHODS, TOOL_NAME_MAX, TOOL_SECTION_MAX, type ToolTextSection } from "@/features/catalog/spec/catalogSchema";
+import { ANNOTATION_KEYS, SECTION_TEXT_LABELS } from "@/features/catalog/spec/checks";
 import { fieldDomId } from "@/features/catalog/spec/fields";
 import { PROPERTY_TYPES, type PropertyRow, type SchemaModel, emptyRow, exampleToText, fromSchema, listable, textToExample, textToValue, toSchema, valueToText } from "@/features/catalog/spec/schemaProperties";
 
@@ -51,44 +51,118 @@ function otherTools(tools: readonly CatalogEntry[], toolName: string) {
     .map((t) => ({ name: t.name, description: str((t.published ?? t.draft).description) }));
 }
 
-/** "Not for": when the agent must not use the tool, and a picker that inserts another tool's name at the cursor. */
-function NotForField({ spec, set, errorOf, canEdit, tools, toolName }: Pick<FormProps, "spec" | "set" | "errorOf" | "canEdit"> & {
+/**
+ * The sections of the description, in the order the agent reads them. The API joins the filled
+ * ones into the description under a heading each; "What the agent sees" shows the result.
+ * `picker`: the section sends the agent to other tools, so it gets "Insert a tool name…".
+ */
+const SECTION_FIELDS: { field: ToolTextSection; placeholder: string; description: string; picker: boolean }[] = [
+  {
+    field: "use_when",
+    placeholder: "The user names an order id, such as A-1001.\nYou need an order's status before you answer.",
+    description: "When the agent should use this tool, one case per line: what the user asks for, or what the agent already has.",
+    picker: false,
+  },
+  {
+    field: "not_for",
+    placeholder: "Looking up clients or customers: use insights_get instead.\nChanging someone's contact details.",
+    description: "When the agent must not use this tool, one case per line, and what to use instead.",
+    picker: true,
+  },
+  {
+    field: "prerequisites",
+    placeholder: "A client_id from contacts_search: never guess one.",
+    description: "What the agent needs before it calls, one per line, and where it comes from.",
+    picker: true,
+  },
+  {
+    field: "output",
+    placeholder: "The order's status, amount and customer.",
+    description: "What comes back, in a line or two, so the agent knows what it will have.",
+    picker: false,
+  },
+];
+
+/** One section of the description; with `picker`, a select that inserts another tool's name at the cursor. */
+function SectionField({ field, placeholder, description, picker, spec, set, errorOf, canEdit, tools, toolName }: (typeof SECTION_FIELDS)[number] & Pick<FormProps, "spec" | "set" | "errorOf" | "canEdit"> & {
   tools: readonly CatalogEntry[] | undefined;
   /** This tool, left out of the picker. */
   toolName: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
-  const notFor = str(spec.not_for);
-  const options = otherTools(tools ?? [], toolName);
+  const label = SECTION_TEXT_LABELS[field];
+  const text = str(spec[field]);
+  const options = picker ? otherTools(tools ?? [], toolName) : [];
   const descriptions = new Map(options.map((o) => [o.name, o.description]));
+  const showPicker = canEdit && options.length > 0;
+  // The counter shows as the limit comes near; the whole text's length is under "What the agent sees".
+  const showCounter = text.length >= TOOL_SECTION_MAX - 300;
   return (
     <Stack gap={4}>
-      <Textarea ref={ref} id={fieldDomId("not_for")} label="Not for" autosize minRows={2} maxRows={8} value={notFor}
-        onChange={(e) => set("not_for", e.currentTarget.value)} error={errorOf("not_for")}
-        placeholder={"Looking up clients or customers: use insights_get instead.\nChanging someone's contact details."}
-        description="When the agent must not use this tool, one case per line, and what to use instead. The agent reads it under the description, after 'Do not use this tool for:'." />
-      <Group gap="xs" wrap="nowrap">
-        {canEdit && options.length > 0 && (
-          <Select size="xs" w={260} placeholder="Insert a tool name…" aria-label="Insert a tool name" searchable value={null} data={options.map((o) => o.name)}
-            nothingFoundMessage="No such tool" comboboxProps={{ width: 360, position: "bottom-start" }}
-            renderOption={({ option }) => (
-              <Box style={{ minWidth: 0 }}>
-                <Text size="xs" ff="monospace" fw={600}>{option.value}</Text>
-                <Text size="xs" c="dimmed" lineClamp={2}>{descriptions.get(option.value)}</Text>
-              </Box>
-            )}
-            onChange={(name) => name && set("not_for", insertAtCursor(ref.current, notFor, name))} />
-        )}
-        <Box ml="auto"><Counter length={notFor.length} max={NOT_FOR_MAX} /></Box>
-      </Group>
+      <Textarea ref={ref} id={fieldDomId(field)} label={label} autosize minRows={2} maxRows={8} value={text}
+        onChange={(e) => set(field, e.currentTarget.value)} error={errorOf(field)} placeholder={placeholder} description={description} />
+      {(showPicker || showCounter) && (
+        <Group gap="xs" wrap="nowrap">
+          {showPicker && (
+            <Select size="xs" w={260} placeholder="Insert a tool name…" aria-label={`Insert a tool name in ${label}`} searchable value={null} data={options.map((o) => o.name)}
+              nothingFoundMessage="No such tool" comboboxProps={{ width: 360, position: "bottom-start" }}
+              renderOption={({ option }) => (
+                <Box style={{ minWidth: 0 }}>
+                  <Text size="xs" ff="monospace" fw={600}>{option.value}</Text>
+                  <Text size="xs" c="dimmed" lineClamp={2}>{descriptions.get(option.value)}</Text>
+                </Box>
+              )}
+              onChange={(name) => name && set(field, insertAtCursor(ref.current, text, name))} />
+          )}
+          {showCounter && <Box ml="auto"><Counter length={text.length} max={TOOL_SECTION_MAX} /></Box>}
+        </Group>
+      )}
     </Stack>
   );
 }
 
-export function BasicsSection({ spec, set, errorOf, isNew, canEdit, backends, tools, onOpenBackend }: FormProps & {
+const ACTION_TYPE_HELP: Record<string, string> = {
+  READ: "only reads",
+  PREPARE: "drafts or proposes; no effect until a person acts",
+  ACT: "sends, submits, books or deletes",
+};
+
+/**
+ * What the tool is, for people, the register and the agents' prompt: neither field is sent to the
+ * MCP server. The action type decides the Read-only hint (the API does the same when it serves
+ * the tool), so choosing one sets the hint here too.
+ */
+function ClassificationFields({ spec, set, errorOf, canEdit, options }: Pick<FormProps, "spec" | "set" | "errorOf" | "canEdit"> & { options: CatalogOptions | undefined }) {
+  const actionType = str(spec.action_type);
+  const sensitivity = str(spec.sensitivity);
+  const levels = options?.sensitivityLevels ?? [];
+  const setActionType = (value: string | null) => {
+    set("action_type", value);
+    if (!value) return;
+    const hints: Record<string, unknown> = { ...(isObject(spec.annotations) ? spec.annotations : {}), readOnlyHint: value === "READ" };
+    if (value === "READ" && hints.destructiveHint === true) delete hints.destructiveHint;
+    set("annotations", hints);
+  };
+  return (
+    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+      <Select {...besideOthers} id={fieldDomId("action_type")} label="Action type" description="What the tool does to the world. Needed to publish."
+        placeholder="Choose one" value={actionType || null} onChange={setActionType} error={errorOf("action_type")} disabled={!canEdit} clearable
+        data={(options?.actionTypes ?? ACTION_TYPES).map((type) => ({ value: type, label: ACTION_TYPE_HELP[type] ? `${type}: ${ACTION_TYPE_HELP[type]}` : type }))} />
+      <Select {...besideOthers} id={fieldDomId("sensitivity")} label="Sensitivity" description="How the data it returns is classified. Optional."
+        placeholder={options && levels.length === 0 ? "No levels configured (catalog.sensitivity_levels)" : "Not classified"}
+        value={sensitivity || null} onChange={(value) => set("sensitivity", value ?? "")} error={errorOf("sensitivity")} disabled={!canEdit} clearable
+        // A level that is no longer configured stays visible, so it can be seen and changed.
+        data={sensitivity && !levels.includes(sensitivity) ? [...levels, sensitivity] : levels} />
+    </SimpleGrid>
+  );
+}
+
+export function BasicsSection({ spec, set, errorOf, isNew, canEdit, backends, tools, options, onOpenBackend }: FormProps & {
   backends: readonly CatalogEntry[] | undefined;
-  /** The catalog's tools, for "Insert a tool name…" under Not for. */
+  /** The catalog's tools, for "Insert a tool name…" under Not for and Prerequisites. */
   tools: readonly CatalogEntry[] | undefined;
+  /** The choices of Action type and Sensitivity (GET /api/catalog/options). */
+  options?: CatalogOptions;
   onOpenBackend: (name: string) => void;
 }) {
   const group = str(spec.group);
@@ -126,12 +200,15 @@ export function BasicsSection({ spec, set, errorOf, isNew, canEdit, backends, to
       <Stack gap={4}>
         <Textarea id={fieldDomId("description")} label="Description" autosize minRows={3} maxRows={10} value={description}
           onChange={(e) => set("description", e.currentTarget.value)} error={errorOf("description")}
-          placeholder={'Get one order by its id: status, amount and customer. Use it when the user names an order id. Example: order_id "A-1001".'}
-          description="The agent picks tools by this text alone. Say what it does and when to use it, and give an example call. When not to use it goes under Not for." />
+          placeholder={'Get one order by its id. Example: order_id "A-1001".'}
+          description="What the tool does, in a sentence or two, with an example call. The agent picks tools by this text and the four sections below: together they are what it reads." />
         {/* The counter shows from 3,000 characters, as the limit comes near. */}
         {description.length >= DESCRIPTION_MAX - 1_000 && <Box ml="auto"><Counter length={description.length} max={DESCRIPTION_MAX} /></Box>}
       </Stack>
-      <NotForField spec={spec} set={set} errorOf={errorOf} canEdit={canEdit} tools={tools} toolName={toolName} />
+      {SECTION_FIELDS.map((section) => (
+        <SectionField key={section.field} {...section} spec={spec} set={set} errorOf={errorOf} canEdit={canEdit} tools={tools} toolName={toolName} />
+      ))}
+      <ClassificationFields spec={spec} set={set} errorOf={errorOf} canEdit={canEdit} options={options} />
 
       <Stack gap={4}>
         <Select id={fieldDomId("backend")} label="Backend" description="The service this tool calls. The test and the MCP server use its published version."
@@ -165,14 +242,16 @@ export function BasicsSection({ spec, set, errorOf, isNew, canEdit, backends, to
           {ANNOTATIONS.map((a) => {
             const value = annotations[a.key];
             const isSet = typeof value === "boolean";
+            // The API serves a tool that has an action type with the Read-only hint that follows from it.
+            const decided = a.key === "readOnlyHint" && !!spec.action_type;
             return (
               <Group key={a.key} gap={6} wrap="nowrap" align="flex-start">
-                <Switch checked={isSet ? value : a.default} onChange={(e) => setAnnotation(a.key, e.currentTarget.checked)} aria-label={a.label}
-                  style={{ opacity: isSet ? 1 : 0.55 }} mt={2} />
+                <Switch checked={decided ? spec.action_type === "READ" : isSet ? value : a.default} onChange={(e) => setAnnotation(a.key, e.currentTarget.checked)} aria-label={a.label}
+                  style={{ opacity: isSet || decided ? 1 : 0.55 }} mt={2} disabled={decided} />
                 <Box style={{ minWidth: 0 }}>
                   <Group gap={4}>
                     <Text size="sm">{a.label}</Text>
-                    {isSet ? (
+                    {decided ? <Text size="xs" c="dimmed">(from the action type)</Text> : isSet ? (
                       <Anchor component="button" type="button" size="xs" c="dimmed" onClick={() => setAnnotation(a.key, undefined)}>reset</Anchor>
                     ) : <Text size="xs" c="dimmed">(default)</Text>}
                   </Group>

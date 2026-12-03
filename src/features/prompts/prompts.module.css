@@ -1,0 +1,126 @@
+/* The Agent prompts pages. Colours come from the theme (src/ui/theme.ts) and work in both schemes. */
+
+.page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pageHeader {
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+  padding: 10px 20px 0;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.row {
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+/* Editor: the template and what it produces side by side, each scrolling on its own, with a
+   divider to drag between them (SplitColumns). Below ~1100px they stack and the page scrolls. */
+.main,
+.side {
+  overflow: auto;
+  min-height: 0;
+  padding: 16px 16px 48px;
+}
+
+.side {
+  background: var(--app-side);
+}
+
+@media (max-width: 1100px) {
+  .main {
+    border-bottom: 1px solid var(--mantine-color-default-border);
+    padding-bottom: 16px;
+  }
+}
+
+/* The text an agent gets: read as the model reads it, so nothing is rendered. */
+.promptText {
+  margin: 0;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.promptText[data-stale] {
+  opacity: 0.55;
+}
+
+.field {
+  display: block;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.field:not(:disabled):hover,
+.field:focus-visible {
+  background: var(--mantine-color-default-hover);
+}
+
+/* History: the revisions on the left, the chosen one on the right. */
+.historyList {
+  overflow: auto;
+  min-height: 0;
+  padding: 16px 10px 48px;
+  background: var(--app-side);
+}
+
+.historyDetail {
+  overflow: auto;
+  min-height: 0;
+  padding: 16px 20px 48px;
+}
+
+.revision {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--mantine-radius-sm);
+  border: 1px solid transparent;
+}
+
+/* A step darker than the usual hover, which is the colour of the tinted column the list is in. */
+.revision:hover {
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+}
+
+.revision[data-active] {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-color-body);
+}
+
+.revision:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+/* Stacked, the list keeps a height of its own and scrolls in it. */
+@media (max-width: 800px) {
+  .historyList {
+    --split-stacked-overflow: auto;
+    max-height: 240px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--mantine-color-default-border);
+  }
+}

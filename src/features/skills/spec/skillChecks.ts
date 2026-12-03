@@ -26,6 +26,8 @@ const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const RESERVED_NAMES = ["agents", "published", "deleted"];
 const TOOL_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
 const AGENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
+/** A description that names its occasion: "Use when …", "Use it for …", "whenever …", "if the user …". */
+const SAYS_WHEN = /\b(when|whenever|if|use (it|this|this skill) (for|to))\b/i;
 
 /** What is wrong with a skill name, or null: the API's rule. */
 export function nameProblem(name: string): string | null {
@@ -129,6 +131,10 @@ export function skillChecks(spec: SkillSpec, known: KnownNames = {}): SkillCheck
   if (!spec.description.trim()) error("description-empty", "description", "The description is empty: agents choose a skill by it.");
   else if (spec.description.length > LIMITS.description) error("description-long", "description", `The description has ${spec.description.length.toLocaleString()} characters; at most ${LIMITS.description.toLocaleString()}.`);
   else if (spec.description.length > LIMITS.longDescription) warn("description-hint", "description", `The description has ${spec.description.length.toLocaleString()} characters. It is in every conversation's context: keep it short.`);
+  // A skill has no "use when" field: the description is the only text an agent matches a request against.
+  if (spec.description.trim() && !SAYS_WHEN.test(spec.description)) {
+    warn("description-when", "description", 'The description does not say when to use the skill ("Use when the user asks to …"). Agents choose a skill by this text alone.');
+  }
 
   if (!spec.instructions.trim()) error("instructions-empty", "instructions", "The instructions are empty.");
   else if (spec.instructions.length > LIMITS.text) error("instructions-long", "instructions", `The instructions have ${spec.instructions.length.toLocaleString()} characters; at most ${LIMITS.text.toLocaleString()}.`);

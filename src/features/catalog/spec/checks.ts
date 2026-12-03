@@ -7,10 +7,11 @@
  *
  * The server's own checks on publish (app/api/routes/catalog.py) stay authoritative; these are
  * the same rules where they can be checked here, plus what the MCP server (staat-mcp
- * catalog/specs.py) is stricter about than the API.
+ * catalog/specs.py) is stricter about than the API. What only the API can say (how long the
+ * description is that the agent reads, the classification) comes from POST
+ * /api/catalog/tools/check while the user types: see withApiProblems.
  */
-import { agentDescription } from "./agentDescription";
-import { CATALOG_NAME, DESCRIPTION_MAX, NOT_FOR_MAX, SPEC_JSON_MAX, TOOL_NAME_MAX, type CatalogEntry, type PublishedCatalog } from "./catalogSchema";
+import { CATALOG_NAME, DESCRIPTION_MAX, SPEC_JSON_MAX, TOOL_NAME_MAX, TOOL_SECTION_MAX, TOOL_TEXT_SECTIONS, type CatalogEntry, type PublishedCatalog, type ToolTextSection } from "./catalogSchema";
 import { compileJmesPath } from "./jmespath";
 import { notServedReason } from "./served";
 import { pathParams } from "./template";
@@ -37,8 +38,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** MCP tool annotations the MCP server accepts (mcp ToolAnnotations; it refuses other keys). */
 export const ANNOTATION_KEYS = ["title", "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] as const;
 
-/** Some model APIs refuse a longer tool description (with "Not for"). */
-const MODEL_DESCRIPTION_MAX = 1_024;
+/** The sections of a tool's description, as the editor names them. */
+export const SECTION_TEXT_LABELS: Record<ToolTextSection, string> = { use_when: "Use when", not_for: "Not for", prerequisites: "Prerequisites", output: "Returns" };
 /** 4000 -> "4,000". */
 const withCommas = (n: number) => n.toLocaleString("en");
 
@@ -81,17 +82,39 @@ function whyNotServed(tool: CatalogEntry, ctx: ToolCheckContext): string | null 
   return notServedReason("tools", tool.name, { tools: ctx.tools, backends: ctx.backends, published: ctx.published })?.message ?? null;
 }
 
-/** "Not for": its length, the tool itself, and the catalog tools it names (whole words) that agents don't get. */
-function notForChecks(spec: Record<string, unknown>, toolName: string, ctx: ToolCheckContext, add: (c: Omit<Check, "id">) => void) {
-  const text = typeof spec.not_for === "string" ? spec.not_for : "";
-  if (text.length > NOT_FOR_MAX) add({ level: "error", field: "not_for", message: `"Not for" has ${withCommas(text.length)} characters: at most ${withCommas(NOT_FOR_MAX)}.` });
-  const words = new Set(text.match(/[A-Za-z0-9_]+/g));
-  if (words.has(toolName)) add({ level: "warning", field: "not_for", message: '"Not for" names this tool itself: name the tool to use instead.' });
-  for (const tool of ctx.tools ?? []) {
-    if (tool.name === toolName || !words.has(tool.name)) continue;
-    const reason = whyNotServed(tool, ctx);
-    if (reason) add({ level: "warning", field: "not_for", message: `"Not for" names ${tool.name}, which agents don't get. ${reason}` });
+/**
+ * The sections of the description: the length of each. "Not for" and "Prerequisites" send the
+ * agent to other tools, so the catalog tools they name (whole words) must be ones agents get;
+ * "Not for" naming the tool itself is a mistake.
+ */
+function sectionChecks(spec: Record<string, unknown>, toolName: string, ctx: ToolCheckContext, add: (c: Omit<Check, "id">) => void) {
+  for (const field of TOOL_TEXT_SECTIONS) {
+    const label = `"${SECTION_TEXT_LABELS[field]}"`;
+    const text = typeof spec[field] === "string" ? spec[field] : "";
+    if (text.length > TOOL_SECTION_MAX) add({ level: "error", field, message: `${label} has ${withCommas(text.length)} characters: at most ${withCommas(TOOL_SECTION_MAX)}.` });
+    if (field !== "not_for" && field !== "prerequisites") continue;
+    const words = new Set(text.match(/[A-Za-z0-9_]+/g));
+    if (field === "not_for" && words.has(toolName)) add({ level: "warning", field, message: '"Not for" names this tool itself: name the tool to use instead.' });
+    for (const tool of ctx.tools ?? []) {
+      if (tool.name === toolName || !words.has(tool.name)) continue;
+      const reason = whyNotServed(tool, ctx);
+      if (reason) add({ level: "warning", field, message: `${label} names ${tool.name}, which agents don't get. ${reason}` });
+    }
   }
+}
+
+/**
+ * The list with what the API says publishing would refuse (POST /api/catalog/tools/check) added.
+ * Left out: a problem the API already reported for the last save or publish (`reported`), and one
+ * for a field that has an error here already, which says the same sooner and may offer a fix.
+ */
+export function withApiProblems(checks: Check[], api: readonly { field: string; message: string }[], reported: readonly { field: string; message: string }[] = []): Check[] {
+  const top = (field: string) => field.split(".")[0];
+  const taken = new Set(checks.filter((c) => c.level === "error").map((c) => top(c.field)));
+  const extra = api
+    .filter((p) => !taken.has(top(p.field)) && !reported.some((r) => r.field === p.field && r.message === p.message))
+    .map((p): Check => ({ id: `api:${p.field}:${p.message}`, level: "error", field: p.field, message: p.message }));
+  return extra.length > 0 ? [...checks, ...extra] : checks;
 }
 
 export function toolChecks(spec: Record<string, unknown>, ctx: ToolCheckContext = {}): Check[] {
@@ -104,12 +127,9 @@ export function toolChecks(spec: Record<string, unknown>, ctx: ToolCheckContext 
   const toolName = `${spec.group ?? ""}_${spec.name ?? ""}`;
   if (toolName.length > TOOL_NAME_MAX) add({ level: "error", field: "name", message: `The tool name ${toolName} is longer than ${TOOL_NAME_MAX} characters.` });
   if (typeof spec.description !== "string" || !spec.description.trim()) add({ level: "error", field: "description", message: "Description is empty: the agent decides from it when to use the tool." });
-  else if (spec.description.trim().length < 40) add({ level: "warning", field: "description", message: "Description is very short: say what the tool does, when to use it, and give an example." });
+  else if (spec.description.trim().length < 40) add({ level: "warning", field: "description", message: "Description is very short: say what the tool does and give an example call." });
   else if (spec.description.length > DESCRIPTION_MAX) add({ level: "error", field: "description", message: `Description has ${withCommas(spec.description.length)} characters: at most ${withCommas(DESCRIPTION_MAX)}.` });
-  else if (agentDescription(spec).length > MODEL_DESCRIPTION_MAX) {
-    add({ level: "warning", field: "description", message: `Some model APIs refuse a tool description over ${withCommas(MODEL_DESCRIPTION_MAX)} characters (with "Not for").` });
-  }
-  notForChecks(spec, toolName, ctx, add);
+  sectionChecks(spec, toolName, ctx, add);
 
   if (typeof spec.backend !== "string" || !spec.backend) add({ level: "error", field: "backend", message: "No backend chosen." });
   else if (ctx.backends) {

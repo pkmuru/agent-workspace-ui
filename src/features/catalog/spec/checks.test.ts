@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogEntry } from "./catalogSchema";
 import { ToolSpecSchema, BackendSpecSchema } from "./catalogSchema";
-import { backendChecks, toolChecks } from "./checks";
+import { backendChecks, toolChecks, withApiProblems } from "./checks";
 import { BACKEND_STARTERS, TOOL_STARTERS, copyName } from "./starters";
 
 const entry = (name: string, published: boolean): CatalogEntry => ({
@@ -15,6 +15,7 @@ const entry = (name: string, published: boolean): CatalogEntry => ({
   publishedBy: null,
   publishedByName: null,
   publishedAt: null,
+  agentDescription: null,
 });
 
 const tool = (fields: Record<string, unknown> = {}) => ({ ...TOOL_STARTERS[0].build("orders"), ...fields });
@@ -136,22 +137,57 @@ describe("tool checks: Not for and sizes", () => {
     expect(notFor("Use orders_get.")).toEqual(['not_for: "Not for" names this tool itself: name the tool to use instead.']);
   });
 
-  it("refuses a Not for over 1,000 characters", () => {
-    expect(notFor("x".repeat(1_001))).toContain('not_for: "Not for" has 1,001 characters: at most 1,000.');
+  it("checks the tools Prerequisites names too, but not the other sections", () => {
+    const named = "A ticket id from tickets_get.";
+    expect(messages(toolChecks(tool({ prerequisites: named, use_when: named, output: named }), ctx))).toEqual([
+      "prerequisites: \"Prerequisites\" names tickets_get, which agents don't get. tickets_get is not published.",
+    ]);
+    expect(messages(toolChecks(tool({ prerequisites: "An id from orders_get." }), ctx))).toEqual([]); // "names itself" is about Not for
   });
 
-  it("warns over 1,024 characters with Not for, and refuses a description over 4,000", () => {
-    const long = (n: number) => `Get one order. ${"x".repeat(n - 15)}`;
-    expect(messages(toolChecks(tool({ description: long(1_000), not_for: "" })))).toEqual([]);
-    expect(messages(toolChecks(tool({ description: long(1_000), not_for: "Listing orders." })))).toEqual([
-      'description: Some model APIs refuse a tool description over 1,024 characters (with "Not for").',
+  it("refuses a section over 1,000 characters, and a description over 4,000", () => {
+    expect(notFor("x".repeat(1_001))).toContain('not_for: "Not for" has 1,001 characters: at most 1,000.');
+    const long = "x".repeat(1_001);
+    expect(messages(toolChecks(tool({ use_when: long, prerequisites: long, output: long })))).toEqual([
+      'use_when: "Use when" has 1,001 characters: at most 1,000.',
+      'prerequisites: "Prerequisites" has 1,001 characters: at most 1,000.',
+      'output: "Returns" has 1,001 characters: at most 1,000.',
     ]);
-    expect(messages(toolChecks(tool({ description: long(4_001) })))).toEqual(["description: Description has 4,001 characters: at most 4,000."]);
+    // How long the agent's text is with its sections, only the API says (withApiProblems).
+    expect(messages(toolChecks(tool({ description: `Get one order. ${"x".repeat(1_100)}` })))).toEqual([]);
+    expect(messages(toolChecks(tool({ description: "x".repeat(4_001) })))).toEqual(["description: Description has 4,001 characters: at most 4,000."]);
   });
 
   it("refuses a tool over 50,000 characters as JSON", () => {
     const checks = toolChecks(tool({ errors: [{ status: 404, contains: null, message: "x".repeat(50_000) }] }));
     expect(messages(checks)).toEqual([": This tool is too large to save. Shorten the argument schema or the templates."]);
+  });
+});
+
+describe("what the API says publishing would refuse", () => {
+  const api = [
+    { field: "action_type", message: "Say what the tool does: READ, PREPARE or ACT." },
+    { field: "output", message: "The description with its sections is 1,100 characters; the agents' model accepts at most 1,024." },
+    { field: "backend", message: "Backend orders is not published." },
+  ];
+
+  it("is added as errors, after the checks made here", () => {
+    const local = toolChecks(tool({ query: {} })); // one warning
+    const all = withApiProblems(local, api);
+    expect(all.map((c) => `${c.level} ${c.field}`)).toEqual(["warning input_schema", "error action_type", "error output", "error backend"]);
+    expect(new Set(all.map((c) => c.id)).size).toBe(4);
+    expect(withApiProblems(local, [])).toBe(local);
+  });
+
+  it("leaves out what a check here already says for the field, and what the last save or publish reported", () => {
+    const local = toolChecks(tool(), { backends: [] }); // error: the backend does not exist
+    expect(messages(withApiProblems(local, api, [api[0]]))).toEqual([
+      "backend: The backend orders does not exist.",
+      "output: The description with its sections is 1,100 characters; the agents' model accepts at most 1,024.",
+    ]);
+    // A warning here does not hide the API's error for the same field.
+    const warned = toolChecks(tool(), { backends: [entry("orders", false)] });
+    expect(messages(withApiProblems(warned, [api[2]]))).toHaveLength(2);
   });
 });
 

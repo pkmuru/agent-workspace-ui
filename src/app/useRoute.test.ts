@@ -3,7 +3,7 @@ import { emptyCatalogRoute } from "@/features/catalog/catalogRoute";
 import { emptySkillsRoute } from "@/features/skills/skillsRoute";
 import { type Place, placeSearch, readPlace } from "./useRoute";
 
-const nowhere: Place = { agentId: null, threadId: null, projectId: null, catalog: null, skills: null };
+const nowhere: Place = { agentId: null, threadId: null, projectId: null, catalog: null, skills: null, prompts: null };
 
 describe("route URLs", () => {
   it("reads and writes the Skills page as a bare ?skills", () => {

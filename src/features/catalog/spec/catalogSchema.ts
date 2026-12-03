@@ -14,7 +14,14 @@ export const CATALOG_NAME = /^[a-z][a-z0-9_]*$/;
 export const TOOL_NAME_MAX = 64;
 /** The API's limits on a tool's text (it refuses more on save). */
 export const DESCRIPTION_MAX = 4_000;
-export const NOT_FOR_MAX = 1_000;
+/** Each section of the description (Use when, Not for, Prerequisites, Returns). */
+export const TOOL_SECTION_MAX = 1_000;
+/** The sections, in the order the API joins them into the description the agent reads. */
+export const TOOL_TEXT_SECTIONS = ["use_when", "not_for", "prerequisites", "output"] as const;
+export type ToolTextSection = (typeof TOOL_TEXT_SECTIONS)[number];
+/** What a tool does to the world, lowest first (the API's ACTION_TYPES). */
+export const ACTION_TYPES = ["READ", "PREPARE", "ACT"] as const;
+export type ActionType = (typeof ACTION_TYPES)[number];
 /** A whole tool or backend spec, as JSON. */
 export const SPEC_JSON_MAX = 50_000;
 
@@ -63,8 +70,17 @@ export const ToolSpecSchema = z.looseObject({
   name: Name,
   group: Name,
   description: z.string(),
-  /** When the agent must not use the tool, one case per line; the MCP server adds it to the description (agentDescription.ts). */
+  /*
+   * The sections: free text, one case per line. The API joins them into the description the
+   * agent reads (POST /api/catalog/tools/check shows the result); this app never does.
+   */
+  use_when: z.string().default(""),
   not_for: z.string().default(""),
+  prerequisites: z.string().default(""),
+  output: z.string().default(""),
+  /** The classification: for people, the register and the agents' prompt; not sent to the MCP server. */
+  sensitivity: z.string().default(""),
+  action_type: z.enum(ACTION_TYPES).nullable().default(null),
   annotations: z.record(z.string(), Json).default({}),
   enabled: z.boolean().default(true),
   input_schema: z.record(z.string(), Json).default({ type: "object", properties: {} }),
@@ -98,8 +114,34 @@ export const CatalogEntrySchema = z.object({
   /** null while not published. */
   publishedByName: z.string().nullable(),
   publishedAt: z.string().nullable(),
+  /** A tool's description as the agent reads it (of what is published, else of the draft); null for a backend. */
+  agentDescription: z.string().nullable().default(null),
 });
 export type CatalogEntry = z.infer<typeof CatalogEntrySchema>;
+
+/** One thing publishing would refuse. `field` is empty when it is about the whole spec. */
+export const ProblemSchema = z.object({ field: z.string(), message: z.string() });
+
+/**
+ * POST /api/catalog/tools/check: a draft as the API sees it. `served` is the tool as the MCP
+ * server runs it (its description is the finished text the agent reads); `problems` is what
+ * publishing would refuse.
+ */
+export const ToolCheckSchema = z.object({
+  served: z.record(z.string(), Json),
+  descriptionLength: z.number(),
+  descriptionLimit: z.number(),
+  problems: z.array(ProblemSchema),
+});
+export type ToolCheck = z.infer<typeof ToolCheckSchema>;
+
+/** GET /api/catalog/options: the choices of the classification fields, lowest first. */
+export const CatalogOptionsSchema = z.object({
+  actionTypes: z.array(z.string()),
+  sensitivityLevels: z.array(z.string()),
+  descriptionLimit: z.number(),
+});
+export type CatalogOptions = z.infer<typeof CatalogOptionsSchema>;
 
 export const CatalogEntryListSchema = z.object({ items: z.array(CatalogEntrySchema) });
 

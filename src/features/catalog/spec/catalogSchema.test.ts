@@ -9,12 +9,17 @@ import {
   ToolSpecSchema,
 } from "./catalogSchema";
 
-// The API's shared example (agent-workspace-api tests/data/catalog.example.json), one of each.
+// A tool and a backend as the API stores them (ToolSpec and BackendSpec in agent-workspace-api's app/schemas.py).
 const exampleTool = {
   name: "get",
   group: "orders",
-  description: "Get one order by its id: status, amount and the customer.",
+  description: "Get one order by its id.",
+  use_when: "The user names an order id, such as A-1001.",
   not_for: "Listing or searching orders: ask the assistant instead.\nChanging or cancelling an order.",
+  prerequisites: "An order id: one the user gave, or one from orders_search.",
+  output: "The order's status, amount and customer.",
+  sensitivity: "Internal",
+  action_type: "READ",
   annotations: { readOnlyHint: true },
   enabled: true,
   input_schema: { type: "object", properties: { order_id: { type: "string" } }, required: ["order_id"] },
@@ -53,7 +58,8 @@ describe("catalog schemas", () => {
 
   it("fill in the API's defaults", () => {
     const tool = ToolSpecSchema.parse({ name: "get", group: "x", description: "d", backend: "b", method: "GET", path: "/" });
-    expect(tool).toMatchObject({ not_for: "", mode: "rest", sse: null, query: null, headers: null, select: null, errors: [], enabled: true, input_schema: { type: "object", properties: {} } });
+    // The API leaves an empty section and classification out of the stored spec.
+    expect(tool).toMatchObject({ use_when: "", not_for: "", prerequisites: "", output: "", sensitivity: "", action_type: null, mode: "rest", sse: null, query: null, headers: null, select: null, errors: [], enabled: true, input_schema: { type: "object", properties: {} } });
     expect(BackendSpecSchema.parse({ name: "b", base_url: "https://x" })).toMatchObject({ auth: "obo", timeout_seconds: 30, api_key_header: "X-Api-Key" });
   });
 
@@ -65,8 +71,9 @@ describe("catalog schemas", () => {
   });
 
   it("read a catalog entry with camelCase fields", () => {
-    const entry = { name: "orders_get", draft: exampleTool, published: exampleTool, state: "published", updatedBy: "oid", updatedByName: "Anna Admin", updatedAt: "2026-11-27T10:00:00Z", publishedBy: "oid", publishedByName: "", publishedAt: "2026-11-27T10:00:00Z" };
+    const entry = { name: "orders_get", draft: exampleTool, published: exampleTool, state: "published", updatedBy: "oid", updatedByName: "Anna Admin", updatedAt: "2026-11-27T10:00:00Z", publishedBy: "oid", publishedByName: "", publishedAt: "2026-11-27T10:00:00Z", agentDescription: "Get one order by its id." };
     expect(CatalogEntrySchema.parse(entry)).toEqual(entry);
+    expect(CatalogEntrySchema.parse({ ...entry, agentDescription: undefined }).agentDescription).toBeNull(); // a backend, or an older API
     expect(CatalogEntrySchema.parse({ ...entry, published: null, state: "draft", publishedBy: null, publishedByName: null, publishedAt: null }).publishedByName).toBeNull();
     expect(() => CatalogEntrySchema.parse({ ...entry, updatedBy: undefined, updated_by: "oid" })).toThrow();
     expect(() => CatalogEntrySchema.parse({ ...entry, updatedByName: undefined })).toThrow();

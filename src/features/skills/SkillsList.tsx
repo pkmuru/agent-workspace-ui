@@ -1,12 +1,12 @@
 import { ActionIcon, Alert, Box, Button, Group, Paper, Select, Skeleton, Stack, Table, Text, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconAlertCircle, IconArrowDown, IconArrowUp, IconPlus, IconSearch, IconSparkles, IconTrash, IconX } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
-import { StateBadge, WhoWhen } from "@/ui/entryUi";
+import { ReadOnlyNote, StateBadge, WhoWhen } from "@/ui/entryUi";
 import { matchesSearch } from "@/features/skills/spec/skillReferences";
 import { NewSkillDialog } from "./NewSkillDialog";
 import type { DeletedSkill, SkillSummary } from "./skillSchema";
 import { emptySkillsRoute, type SkillsRoute } from "./skillsRoute";
-import { type Go, ReadOnlyNote, SKILL_STATE_HINTS } from "./skillsUi";
+import { type Go, SKILL_STATE_HINTS } from "./skillsUi";
 import { useAgentDefaults, useDeletedSkills, useSkillList } from "./useSkills";
 import classes from "./skills.module.css";
 

@@ -1,5 +1,5 @@
-import { ActionIcon, Badge, Box, CopyButton, Group, Paper, Text, Title, Tooltip, UnstyledButton } from "@mantine/core";
-import { IconCheck, IconChevronDown, IconChevronRight, IconCopy } from "@tabler/icons-react";
+import { ActionIcon, Badge, Box, Button, CopyButton, Group, Modal, Paper, Stack, Text, Title, Tooltip, UnstyledButton } from "@mantine/core";
+import { IconCheck, IconChevronDown, IconChevronRight, IconCopy, IconLock } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { fullTime, relativeTime } from "@/lib/format";
@@ -106,5 +106,44 @@ export function Panel({ title, right, children, defaultOpen = true, id }: { titl
         </Box>
       )}
     </Paper>
+  );
+}
+
+/** An error's message, for a toast. */
+export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** "Read-only: <the API's reason>", with a lock. */
+export function ReadOnlyNote({ reason }: { reason: string }) {
+  return (
+    <Group gap={6} c="dimmed" wrap="nowrap">
+      <IconLock size={14} style={{ flexShrink: 0 }} />
+      <Text size="xs">Read-only: {reason}</Text>
+    </Group>
+  );
+}
+
+/** "Are you sure?" with Cancel (focused) and one action button. */
+export function ConfirmDialog({ opened, title, confirmLabel, danger = false, busy = false, onCancel, onConfirm, children }: {
+  opened: boolean;
+  title: string;
+  confirmLabel: string;
+  /** A red action button, for deleting. */
+  danger?: boolean;
+  /** The action is running: its button spins. */
+  busy?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Modal opened={opened} onClose={onCancel} title={title}>
+      <Stack gap="sm">
+        <Text size="sm">{children}</Text>
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onCancel} data-autofocus>Cancel</Button>
+          <Button color={danger ? "red" : undefined} onClick={onConfirm} loading={busy}>{confirmLabel}</Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }

@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useDebouncedValue } from "@mantine/hooks";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { config } from "@/config";
 import type { CatalogEntry, CatalogKind, OpenApiOperations, PublishedCatalog } from "@/features/catalog/spec/catalogSchema";
@@ -17,6 +18,9 @@ const KEY = {
   entry: (kind: CatalogKind, name: string) => ["catalog", kind, "entry", name],
   revisions: (kind: CatalogKind, name: string) => ["catalog", kind, "revisions", name],
   published: ["catalog", "published"],
+  options: ["catalog", "options"],
+  toolChecks: ["catalog", "tool-check"],
+  toolCheck: (specJson: string) => ["catalog", "tool-check", specJson],
   skillLinks: ["catalog", "skill-links"],
   health: ["mcp", "health"],
   openApiTool: (source: string, operation: string) => ["catalog", "openapi", source, operation],
@@ -59,6 +63,37 @@ export function useCatalogEntry(kind: CatalogKind, name: string | null) {
     placeholderData: () => queryClient.getQueryData<CatalogEntry[]>(KEY.list(kind))?.find((e) => e.name === name),
     staleTime: 5_000,
   });
+}
+
+/** The choices of a tool's action type and sensitivity (they change with the API's config only). */
+export function useCatalogOptions(enabled = true) {
+  const { getApiToken } = useAuth();
+  return useQuery({
+    queryKey: KEY.options,
+    queryFn: ({ signal }) => api.getOptions(getApiToken, signal),
+    enabled,
+    staleTime: 10 * 60_000,
+  });
+}
+
+/**
+ * The tool draft as the API sees it, asked again shortly after the draft stops changing: what the
+ * agent would read, and what publishing would refuse. While the next answer is on its way the
+ * last one stays (`stale` says so). `error` is set when the API cannot read the draft at all.
+ */
+export function useToolCheck(spec: Record<string, unknown>, enabled = true) {
+  const { getApiToken } = useAuth();
+  const [settled] = useDebouncedValue(spec, 400);
+  const key = useMemo(() => JSON.stringify(settled), [settled]);
+  const query = useQuery({
+    queryKey: KEY.toolCheck(key),
+    queryFn: ({ signal }) => api.checkTool(settled, getApiToken, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: 30_000,
+  });
+  return { data: query.data, error: query.error, stale: settled !== spec || query.isFetching };
 }
 
 /** Every skill with the tools it links (for "Used by skills"); off when `enabled` is false. */
@@ -111,6 +146,8 @@ export function useCatalogActions(kind: CatalogKind) {
       // A backend's state shows in the tool editor and lists.
       if (kind === "backends") void queryClient.invalidateQueries({ queryKey: KEY.list("tools") });
       void queryClient.invalidateQueries({ queryKey: KEY.published });
+      // What publishing a tool would refuse depends on its backend's state.
+      void queryClient.invalidateQueries({ queryKey: KEY.toolChecks });
       return entry;
     },
     [kind, queryClient],

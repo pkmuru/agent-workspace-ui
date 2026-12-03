@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type CatalogRoute, parseCatalogRoute, writeCatalogRoute } from "@/features/catalog/catalogRoute";
+import { emptyPromptsRoute, parsePromptsRoute, type PromptsRoute, writePromptsRoute } from "@/features/prompts/promptsRoute";
 import { emptySkillsRoute, type SkillsRoute, parseSkillsRoute, writeSkillsRoute } from "@/features/skills/skillsRoute";
 import { mayLeave } from "@/lib/leaveGuard";
 
@@ -12,6 +13,7 @@ import { mayLeave } from "@/lib/leaveGuard";
  *   /?agent=…&project=<id>     new chat in that project (kept after the thread is created)
  *   /?catalog=tools|backends…  the tool catalog (see features/catalog/catalogRoute.ts)
  *   /?skills…                  the Skills pages (see features/skills/skillsRoute.ts)
+ *   /?prompts…                 the Agent prompts pages (see features/prompts/promptsRoute.ts)
  */
 export interface Route {
   agentId: string | null;
@@ -22,13 +24,15 @@ export interface Route {
   catalog: CatalogRoute | null;
   /** The Skills pages; the other fields are null then. */
   skills: SkillsRoute | null;
+  /** The Agent prompts pages; the other fields are null then. */
+  prompts: PromptsRoute | null;
   /** Changes whenever a different chat is opened; used as the chat view's key. */
   session: number;
 }
 
 export type Place = Omit<Route, "session">;
 
-const nowhere: Place = { agentId: null, threadId: null, projectId: null, catalog: null, skills: null };
+const nowhere: Place = { agentId: null, threadId: null, projectId: null, catalog: null, skills: null, prompts: null };
 
 /** The place a query string names. */
 export function readPlace(search: string): Place {
@@ -37,12 +41,15 @@ export function readPlace(search: string): Place {
   if (catalog) return { ...nowhere, catalog };
   const skills = parseSkillsRoute(params);
   if (skills) return { ...nowhere, skills };
+  const prompts = parsePromptsRoute(params);
+  if (prompts) return { ...nowhere, prompts };
   return { ...nowhere, agentId: params.get("agent"), threadId: params.get("thread"), projectId: params.get("project") };
 }
 
 /** The query string for a place (without "?"); the inverse of readPlace. */
 export function placeSearch(place: Place): string {
   if (!place.catalog && place.skills) return writeSkillsRoute(place.skills);
+  if (!place.catalog && place.prompts) return writePromptsRoute(place.prompts);
   const params = new URLSearchParams();
   if (place.catalog) writeCatalogRoute(place.catalog, params);
   else {
@@ -81,6 +88,8 @@ export interface RouteActions {
   openCatalog: (catalog: CatalogRoute, mode?: "push" | "replace") => void;
   /** A Skills page; "replace" as for openCatalog (filters, a skill just created). */
   openSkills: (route?: SkillsRoute, mode?: "push" | "replace") => void;
+  /** An Agent prompts page; "replace" as for openCatalog (a revision selected, a template just deleted). */
+  openPrompts: (route?: PromptsRoute, mode?: "push" | "replace") => void;
 }
 
 export function useRoute(): [Route, RouteActions] {
@@ -124,6 +133,7 @@ export function useRoute(): [Route, RouteActions] {
     }, []),
     openCatalog: useCallback((catalog: CatalogRoute, mode: "push" | "replace" = "push") => go({ ...nowhere, catalog }, mode), [go]),
     openSkills: useCallback((skills: SkillsRoute = emptySkillsRoute(), mode: "push" | "replace" = "push") => go({ ...nowhere, skills }, mode), [go]),
+    openPrompts: useCallback((prompts: PromptsRoute = emptyPromptsRoute(), mode: "push" | "replace" = "push") => go({ ...nowhere, prompts }, mode), [go]),
   };
 
   return [route, actions];

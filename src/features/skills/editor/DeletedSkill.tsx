@@ -1,7 +1,8 @@
 import { Badge, Box, Button, Group, Text } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { emptySkillsRoute } from "@/features/skills/skillsRoute";
-import { errorText, ReadOnlyNote, type SkillPageProps } from "@/features/skills/skillsUi";
+import type { SkillPageProps } from "@/features/skills/skillsUi";
+import { errorText, ReadOnlyNote } from "@/ui/entryUi";
 import { useSkillActions } from "@/features/skills/useSkills";
 import { toast } from "@/ui/toast";
 import { SkillHistory } from "./SkillHistory";

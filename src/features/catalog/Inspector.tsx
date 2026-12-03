@@ -1,7 +1,6 @@
 import { Alert, Anchor, Badge, Box, Button, Code, Group, Stack, Table, Text, ThemeIcon, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconAlertCircle, IconAlertTriangle, IconCircleCheck, IconCircleX, IconEyeOff } from "@tabler/icons-react";
-import { agentDescription } from "@/features/catalog/spec/agentDescription";
-import type { CatalogEntry, SkillLink } from "@/features/catalog/spec/catalogSchema";
+import type { CatalogEntry, SkillLink, ToolCheck } from "@/features/catalog/spec/catalogSchema";
 import type { Check } from "@/features/catalog/spec/checks";
 import { type Section, SECTION_LABELS } from "@/features/catalog/spec/fields";
 import type { NotServed } from "@/features/catalog/spec/served";
@@ -88,16 +87,39 @@ export function ChecksPanel({ items, sectionOf, onJump, onFix, canEdit }: {
   );
 }
 
-/** The tool as an agent receives it in tools/list: the description with "Not for" added, as the MCP server lists it. */
-export function AgentView({ spec }: { spec: Record<string, unknown> }) {
+/** The API's answer for the draft (useToolCheck): `stale` while a newer one is on its way. */
+export interface ToolCheckState {
+  data?: ToolCheck;
+  error: Error | null;
+  stale: boolean;
+}
+
+/** The hints the API serves, without the ones that are not set. */
+function servedAnnotations(served: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!served.annotations || typeof served.annotations !== "object") return undefined;
+  const set = Object.entries(served.annotations).filter(([, value]) => value !== null && value !== undefined);
+  return set.length > 0 ? Object.fromEntries(set) : undefined;
+}
+
+/**
+ * The tool as an agent receives it in tools/list. The description is the API's
+ * (POST /api/catalog/tools/check): it joins the sections into it, and the MCP server lists what
+ * the API serves. Nothing of it is put together here.
+ */
+export function AgentView({ spec, check }: { spec: Record<string, unknown>; check: ToolCheckState }) {
   const name = `${String(spec.group ?? "")}_${String(spec.name ?? "")}`;
-  const description = agentDescription(spec);
-  const listed: Record<string, unknown> = { name, description, inputSchema: spec.input_schema ?? {} };
-  const annotations = spec.annotations && typeof spec.annotations === "object" && Object.keys(spec.annotations).length > 0 ? spec.annotations : undefined;
-  if (annotations) listed.annotations = annotations;
-  const text = pretty(listed);
+  const served = check.data?.served;
+  const description = served && typeof served.description === "string" ? served.description : "";
+  let copy: string | null = null;
+  if (served) {
+    const listed: Record<string, unknown> = { name, description, inputSchema: served.input_schema ?? {} };
+    const annotations = servedAnnotations(served);
+    if (annotations) listed.annotations = annotations;
+    copy = pretty(listed);
+  }
+  const over = !!check.data && check.data.descriptionLength > check.data.descriptionLimit;
   return (
-    <Panel title="What the agent sees" right={<CopyIcon value={text} label="Copy as tools/list entry" />}>
+    <Panel title="What the agent sees" right={copy && !check.stale ? <CopyIcon value={copy} label="Copy as tools/list entry" /> : undefined}>
       <Stack gap="xs">
         {spec.enabled === false && (
           <Alert color="gray" variant="light" p="xs" icon={<IconEyeOff size={16} />}>
@@ -105,9 +127,19 @@ export function AgentView({ spec }: { spec: Record<string, unknown> }) {
           </Alert>
         )}
         <Text ff="monospace" fw={700} size="sm" style={{ overflowWrap: "anywhere" }}>{name}</Text>
-        <Text size="sm" style={{ whiteSpace: "pre-wrap" }} c={description ? undefined : "dimmed"}>
-          {description || "No description: the agent has nothing to choose this tool by."}
-        </Text>
+        {check.data ? (
+          <>
+            <Text size="sm" style={{ whiteSpace: "pre-wrap", opacity: check.stale ? 0.55 : 1 }} c={description ? undefined : "dimmed"} aria-busy={check.stale}>
+              {description || "No description: the agent has nothing to choose this tool by."}
+            </Text>
+            <Text size="xs" c={over ? "red" : "dimmed"}>
+              {check.data.descriptionLength.toLocaleString("en")} / {check.data.descriptionLimit.toLocaleString("en")} characters
+              {over ? ": the agents' model refuses a longer description, so this cannot be published." : ", the most the agents' model accepts."}
+            </Text>
+          </>
+        ) : check.error ? (
+          <Text size="sm" c="dimmed">The API cannot read this draft yet, so there is no description to show: {check.error.message}</Text>
+        ) : <Text size="sm" c="dimmed">Asking the API…</Text>}
         <CodePreview text={pretty(spec.input_schema ?? {})} maxLines={14} />
       </Stack>
     </Panel>

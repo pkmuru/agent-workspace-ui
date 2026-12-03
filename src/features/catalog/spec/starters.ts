@@ -23,9 +23,13 @@ export const TOOL_STARTERS: Starter<ToolSpec>[] = [
     build: (backend) => ({
       name: "get",
       group: "orders",
-      description:
-        "Get one order by its id: status, amount and customer. Use it when the user names an order id. Example: order_id \"ORD-1001\".",
+      description: "Get one order by its id. Example: order_id \"ORD-1001\".",
+      use_when: "The user names an order id.",
       not_for: "Listing or searching orders.\nChanging or cancelling an order.",
+      prerequisites: "",
+      output: "The order's status, amount and customer.",
+      sensitivity: "",
+      action_type: "READ",
       annotations: { readOnlyHint: true, openWorldHint: false },
       enabled: true,
       input_schema: {
@@ -56,9 +60,14 @@ export const TOOL_STARTERS: Starter<ToolSpec>[] = [
     build: (backend) => ({
       name: "create",
       group: "tickets",
-      description:
-        "Create a support ticket for the user. Use it only when the user asks to open or report a ticket. Example: title \"VPN drops every hour\", priority \"high\".",
+      description: "Create a support ticket for the user. Example: title \"VPN drops every hour\", priority \"high\".",
+      use_when: "The user asks to open or report a ticket.",
       not_for: "",
+      prerequisites: "",
+      output: "The new ticket's id and its link.",
+      sensitivity: "",
+      // It creates something other people see and act on.
+      action_type: "ACT",
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       enabled: true,
       input_schema: {
@@ -91,8 +100,13 @@ export const TOOL_STARTERS: Starter<ToolSpec>[] = [
       name: "ask",
       group: "assistant",
       description:
-        "Ask the assistant a question; the answer streams back as text. Use it for open questions about our products. Example: question \"What is the fee for a Swiss equity trade?\".",
+        "Ask the assistant a question; the answer streams back as text. Example: question \"What is the fee for a Swiss equity trade?\".",
+      use_when: "The user has an open question about our products.",
       not_for: "",
+      prerequisites: "",
+      output: "The answer as text.",
+      sensitivity: "",
+      action_type: "READ",
       annotations: { readOnlyHint: true, openWorldHint: false },
       enabled: true,
       input_schema: {

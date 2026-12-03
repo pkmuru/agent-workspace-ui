@@ -55,6 +55,8 @@ export interface TestOutcome {
 
 /**
  * POST /catalog/test: runs the tool once against the backend, really, as the signed-in user.
+ * `tool` is the tool as the MCP server gets it (`served` of POST /api/catalog/tools/check), not
+ * the draft: the MCP server refuses the fields only an author writes.
  * Resolves for 200, 401 and 422 (all JSON); rejects with McpUnreachableError, McpHttpError or
  * McpNotConfiguredError.
  */

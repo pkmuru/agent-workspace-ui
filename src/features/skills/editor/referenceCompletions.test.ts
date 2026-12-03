@@ -7,9 +7,9 @@ import type { CatalogTool, SkillSummary } from "@/features/skills/skillSchema";
 import { referenceCompletions, slashAt, slashGroups } from "./referenceCompletions";
 
 const tools: CatalogTool[] = [
-  { name: "orders_get", description: "Get one order.", enabled: true, state: "draft" },
-  { name: "contacts_search", description: "Search the directory by name.", enabled: true, state: "published" },
-  { name: "insights_get", description: "Client insights.", enabled: false, state: "published" },
+  { name: "orders_get", description: "Get one order.", agentDescription: "Get one order.", enabled: true, state: "draft" },
+  { name: "contacts_search", description: "Search the directory by name.", agentDescription: "Search the directory by name.", enabled: true, state: "published" },
+  { name: "insights_get", description: "Client insights.", agentDescription: "Client insights.", enabled: false, state: "published" },
 ];
 const skills = [
   { name: "kyc", description: "Know your client.", state: "draft" },

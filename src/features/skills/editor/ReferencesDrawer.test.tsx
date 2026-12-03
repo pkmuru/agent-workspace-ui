@@ -33,8 +33,8 @@ vi.mock("@/ui/CodeEditor", async () => {
 
 const saved: SkillSpec = { name: "contacts", description: "Find people.", instructions: "# Contacts\n", files: { "references/api.md": "# API" }, tools: [] };
 const catalogTools: CatalogTool[] = [
-  { name: "orders_get", description: "Get one order.", not_for: "Listing orders.", enabled: true, state: "published" },
-  { name: "insights_get", description: "Client insights.", enabled: true, state: "draft" },
+  { name: "orders_get", description: "Get one order.", not_for: "Listing orders.", agentDescription: "Get one order.\n\nDo not use this tool for:\nListing orders.", enabled: true, state: "published" },
+  { name: "insights_get", description: "Client insights.", agentDescription: "Client insights.", enabled: true, state: "draft" },
 ];
 const skills = [
   { name: "contacts", description: "Find people.", state: "published" },

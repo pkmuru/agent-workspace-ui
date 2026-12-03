@@ -2,6 +2,7 @@
  * The Test panel's logic: an argument form from input_schema, remembered values, and what a
  * failed run means for the developer (what to do next).
  */
+import { ApiError } from "@/api/http";
 import { McpHttpError, McpNotConfiguredError, McpUnreachableError, type TestOutcome } from "@/features/catalog/mcpApi";
 import type { TestResponse } from "@/features/catalog/spec/catalogSchema";
 import { sameJson } from "@/features/catalog/spec/schemaProperties";
@@ -207,6 +208,16 @@ function explainToolError(body: TestResponse): TestProblem {
 
 /** A run that did not reach the MCP server or got no usable answer. */
 export function explainFailure(error: unknown, ctx: { mcpServerUrl: string; origin: string }): TestProblem {
+  if (error instanceof ApiError) {
+    // Before a run our API turns the draft into the tool the MCP server gets; it could not.
+    const fields = error.problems.length > 0;
+    return {
+      title: fields ? "Our API could not read this tool" : "Our API did not prepare the tool for the test",
+      detail: fields ? "Fix these fields and run again. The tool did not run." : `${error.message} The tool did not run.`,
+      next: { kind: fields ? "fixFields" : "none" },
+      problems: error.problems,
+    };
+  }
   if (error instanceof McpNotConfiguredError) {
     return { title: "Testing is off", detail: "Set mcpServerUrl in src/config/api.config.ts to the MCP server's URL.", next: { kind: "none" }, problems: [] };
   }

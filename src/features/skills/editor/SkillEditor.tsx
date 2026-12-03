@@ -8,8 +8,9 @@ import { skillChecks } from "@/features/skills/spec/skillChecks";
 import { bundleSummary, sameBundle } from "@/features/skills/spec/skillDiff";
 import type { SkillEntry } from "@/features/skills/skillSchema";
 import { emptySkillsRoute, type SkillsRoute } from "@/features/skills/skillsRoute";
-import { ConfirmDialog, type SkillPageProps } from "@/features/skills/skillsUi";
-import { isFullEntry, useAgentDefaults, useCatalogTools, useRevisions, useSkill, useSkillList } from "@/features/skills/useSkills";
+import type { SkillPageProps } from "@/features/skills/skillsUi";
+import { ConfirmDialog } from "@/ui/entryUi";
+import { isFullEntry, useAgentDefaults, useCatalogTools, useClassification, useRevisions, useSkill, useSkillList } from "@/features/skills/useSkills";
 import { SkillChanges } from "./BundleDiff";
 import { DeletedSkill } from "./DeletedSkill";
 import { EditorHeader } from "./EditorHeader";
@@ -78,6 +79,7 @@ function EditorBody({ route, go, canEdit, readOnlyReason, entry }: SkillPageProp
   const revisions = useRevisions(entry.name);
   const agents = useAgentDefaults();
   const catalogTools = useCatalogTools();
+  const classification = useClassification(spec.tools);
   const skills = useSkillList();
   const [duplicating, setDuplicating] = useState(false);
   const { name, published } = entry;
@@ -124,12 +126,12 @@ function EditorBody({ route, go, canEdit, readOnlyReason, entry }: SkillPageProp
         onUnpublish={() => act.setConfirm("unpublish")} onDelete={() => act.setConfirm("delete")} />
 
       {tab === "view" && (
-        <SkillOverview entry={entry} spec={spec} dirtyFiles={editor.dirtyFiles} nav={nav} catalogTools={catalogTools.data} agentIds={agentIds}
+        <SkillOverview entry={entry} spec={spec} dirtyFiles={editor.dirtyFiles} nav={nav} catalogTools={catalogTools.data} classification={classification.data} agentIds={agentIds}
           onChanges={() => go({ ...route, tab: "changes" })} />
       )}
       {editing && (
         <EditTab editor={editor} items={items} nav={nav} canEdit={canEdit} readOnlyReason={readOnlyReason}
-          refs={route.refs} onRefs={openRefs} known={known} toolsError={catalogTools.error?.message} />
+          refs={route.refs} onRefs={openRefs} known={known} classification={classification.data} toolsError={catalogTools.error?.message} />
       )}
       {tab === "changes" && (
         <Box className={classes.scroll} p="lg">

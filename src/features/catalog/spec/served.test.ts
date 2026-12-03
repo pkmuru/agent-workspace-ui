@@ -13,6 +13,7 @@ const entry = (name: string, published: Record<string, unknown> | null): Catalog
   publishedBy: published ? "u" : null,
   publishedByName: published ? "" : null,
   publishedAt: published ? "2026-11-27T10:00:00Z" : null,
+  agentDescription: null,
 });
 const tool = (group: string, name: string, backend: string, enabled = true) => ({ group, name, backend, enabled });
 

@@ -1,7 +1,7 @@
 import { ActionIcon, Box, Button, FileButton, Group, Menu, Modal, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { IconDots, IconFile, IconFileText, IconPencil, IconPlus, IconTrash, IconUpload } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
-import { ConfirmDialog } from "@/features/skills/skillsUi";
+import { ConfirmDialog } from "@/ui/entryUi";
 import { LIMITS, pathProblem, TEXT_FILE } from "@/features/skills/spec/skillChecks";
 import { toast } from "@/ui/toast";
 import { SKILL_MD } from "./useSkillEditor";

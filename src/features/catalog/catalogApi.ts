@@ -1,4 +1,5 @@
-import { ApiError, apiFetch } from "@/api/http";
+import { ApiError, apiFetch, errorFromResponse } from "@/api/http";
+import { config } from "@/config";
 import {
   type BackendSpec,
   type CatalogAccess,
@@ -7,6 +8,8 @@ import {
   CatalogEntryListSchema,
   CatalogEntrySchema,
   type CatalogKind,
+  type CatalogOptions,
+  CatalogOptionsSchema,
   type CatalogRevision,
   CatalogRevisionListSchema,
   type OpenApiOperations,
@@ -17,6 +20,8 @@ import {
   PublishedCatalogSchema,
   type SkillLink,
   SkillLinkListSchema,
+  type ToolCheck,
+  ToolCheckSchema,
   type ToolSpec,
 } from "@/features/catalog/spec/catalogSchema";
 
@@ -77,6 +82,28 @@ export async function restoreRevision(kind: CatalogKind, name: string, version: 
 /** Every skill with the tools it links, for a tool's "Used by skills" (the catalog's own call, not features/skills). */
 export async function listSkillLinks(getToken: GetToken, signal?: AbortSignal): Promise<SkillLink[]> {
   return SkillLinkListSchema.parse(await apiFetch<unknown>("/api/skills", getToken, { signal })).items;
+}
+
+/**
+ * A tool draft as the API sees it: the tool as the MCP server would get it (the description the
+ * agent reads included) and what publishing would refuse. Nothing is stored. A draft the API
+ * cannot read at all (a field that could not be saved) rejects with 422 and ApiError.problems.
+ */
+export async function checkTool(spec: Record<string, unknown>, getToken: GetToken, signal?: AbortSignal): Promise<ToolCheck> {
+  return ToolCheckSchema.parse(await apiFetch<unknown>("/api/catalog/tools/check", getToken, { ...send("POST", spec), signal }));
+}
+
+/** The choices of a tool's action type and sensitivity. */
+export async function getOptions(getToken: GetToken, signal?: AbortSignal): Promise<CatalogOptions> {
+  return CatalogOptionsSchema.parse(await apiFetch<unknown>("/api/catalog/options", getToken, { signal }));
+}
+
+/** The register: every tool and skill the agents get, in the governance template's shape, as YAML or JSON text. */
+export async function getRegister(format: "yaml" | "json", getToken: GetToken): Promise<string> {
+  const token = await getToken();
+  const response = await fetch(`${config.apiBaseUrl}/api/catalog/register?format=${format}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) throw await errorFromResponse(response);
+  return response.text();
 }
 
 /** What the MCP server gets (admins only): its `version` is what /health reports once it is live. */

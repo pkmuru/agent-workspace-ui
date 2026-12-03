@@ -7,7 +7,7 @@ import { WhoWhen } from "@/ui/entryUi";
 import { toast } from "@/ui/toast";
 import { agentIdProblem, LIMITS } from "@/features/skills/spec/skillChecks";
 import type { AgentSkillDefaults, SkillSummary } from "./skillSchema";
-import { ConfirmDialog, ReadOnlyNote } from "./skillsUi";
+import { ConfirmDialog, ReadOnlyNote } from "@/ui/entryUi";
 import { useAgentDefaults, useSkillActions, useSkillList } from "./useSkills";
 
 /** The agents that talk to the skills catalogue, from agents.config.ts. */

@@ -14,7 +14,7 @@ const draft: SkillSpec = {
   files: { "references/api.md": "# API notes", "data/fields.json": "{\"id\": 1}" },
   tools: ["contacts_search"],
 };
-const catalogTools: CatalogTool[] = [{ name: "contacts_search", description: "Search the directory.", enabled: true, state: "published" }];
+const catalogTools: CatalogTool[] = [{ name: "contacts_search", description: "Search the directory.", agentDescription: "Search the directory.\n\nUse this tool when:\nThe user names a colleague.", enabled: true, state: "published" }];
 
 function entryOf(over: Partial<SkillEntry> = {}): SkillEntry {
   return {

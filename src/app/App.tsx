@@ -28,6 +28,7 @@ import { useRoute } from "./useRoute";
 
 // Catalog admins only: loaded when first opened, so the chat does not carry it.
 const CatalogPage = lazy(() => import("@/features/catalog/CatalogPage").then((m) => ({ default: m.CatalogPage })));
+const PromptsPage = lazy(() => import("@/features/prompts/PromptsPage").then((m) => ({ default: m.PromptsPage })));
 const SkillsPage = lazy(() => import("@/features/skills/SkillsPage").then((m) => ({ default: m.SkillsPage })));
 
 const LAST_AGENT_KEY = "agent-workspace.lastAgent";
@@ -146,8 +147,10 @@ export function App() {
   };
 
   const currentAgent = route.agentId ? agentsById.get(route.agentId) : undefined;
+  // The agents by the id each sends to our API (two assistants of one graph send the same).
+  const promptAgents = useMemo(() => assistants.agents?.flatMap((a) => (a.skillsAgentId ? [{ id: a.skillsAgentId, name: a.name }] : [])), [assistants.agents]);
 
-  // The Skills pages share the tool catalog's edit rights, loading and error states.
+  // The Skills and Agent prompts pages share the tool catalog's edit rights, loading and error states.
   const catalogPending = (
     <Center h="100%">
       <Loader aria-label="Loading" />
@@ -155,7 +158,7 @@ export function App() {
   );
   const catalogUnavailable = catalogAccess.error && (
     <Center h="100%" p="md">
-      <Alert color="orange" variant="light" icon={<IconAlertCircle size={18} />} title={route.skills ? "Skills aren't available" : "The tool catalog isn't available"} maw={520}>
+      <Alert color="orange" variant="light" icon={<IconAlertCircle size={18} />} title={route.skills ? "Skills aren't available" : route.prompts ? "Agent prompts aren't available" : "The tool catalog isn't available"} maw={520}>
         <Stack gap="xs" align="flex-start">
           <Text size="sm">{catalogAccess.error.message}</Text>
           <Button size="xs" variant="light" onClick={() => void catalogAccess.refetch()}>
@@ -172,6 +175,13 @@ export function App() {
       <Suspense fallback={catalogPending}>
         <SkillsPage route={route.skills} go={go.openSkills} canEdit={catalogAccess.data.canEdit}
           readOnlyReason={catalogAccess.data.reason || "You may not edit skills."} />
+      </Suspense>
+    );
+  } else if (route.prompts) {
+    main = catalogAccess.isPending ? catalogPending : catalogAccess.error ? catalogUnavailable : (
+      <Suspense fallback={catalogPending}>
+        <PromptsPage route={route.prompts} go={go.openPrompts} canEdit={catalogAccess.data.canEdit}
+          readOnlyReason={catalogAccess.data.reason || "You may not edit prompt templates."} agents={promptAgents} />
       </Suspense>
     );
   } else if (route.catalog) {
@@ -273,7 +283,7 @@ export function App() {
           threadsError={threads.error}
           activeProjectId={activeProjectId}
           projectPageOpen={!!pageProject}
-          newChatOpen={!route.agentId && !route.projectId && !route.catalog && !route.skills}
+          newChatOpen={!route.agentId && !route.projectId && !route.catalog && !route.skills && !route.prompts}
           onNewChat={() => {
             go.chooseAgent();
             nav.close();
@@ -290,6 +300,13 @@ export function App() {
             open: route.skills !== null,
             onOpen: () => {
               go.openSkills();
+              nav.close();
+            },
+          }}
+          prompts={{
+            open: route.prompts !== null,
+            onOpen: () => {
+              go.openPrompts();
               nav.close();
             },
           }}

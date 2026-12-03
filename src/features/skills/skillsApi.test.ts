@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/http";
 import {
+  classifyTools,
   deleteAgentDefaults,
   deleteSkill,
   getPublishedSkills,
@@ -121,15 +122,25 @@ describe("skills API client", () => {
   it("lists the catalog's tools, from what is published or else the draft", async () => {
     const tool = (name: string, state: string, draft: object, published: object | null) =>
       ({ name, state, draft: { group: "x", ...draft }, published: published && { group: "x", ...published }, updatedBy: "oid-1" });
+    // The API writes what the agent reads (the description with its sections); an older API sends none.
+    const asRead = "Search people.\n\nDo not use this tool for:\nClients: use insights_get.";
     const { call } = stubFetch(json({ items: [
-      tool("contacts_search", "changed", { description: "New text", enabled: true }, { description: "Search people.", not_for: "Clients: use insights_get.", enabled: false }),
+      { ...tool("contacts_search", "changed", { description: "New text", enabled: true }, { description: "Search people.", not_for: "Clients: use insights_get.", enabled: false }), agentDescription: asRead },
       tool("orders_get", "draft", { description: "Get one order." }, null),
     ] }));
     expect(await listCatalogTools(token)).toEqual([
-      { name: "contacts_search", state: "changed", description: "Search people.", not_for: "Clients: use insights_get.", enabled: false },
-      { name: "orders_get", state: "draft", description: "Get one order.", not_for: "", enabled: true },
+      { name: "contacts_search", state: "changed", description: "Search people.", not_for: "Clients: use insights_get.", agentDescription: asRead, enabled: false },
+      { name: "orders_get", state: "draft", description: "Get one order.", not_for: "", agentDescription: "Get one order.", enabled: true },
     ]);
     expect(call(0).url).toMatch(/\/api\/catalog\/tools$/);
+  });
+
+  it("asks the API how a skill's tools classify it", async () => {
+    const answer = { actionType: "ACT", sensitivity: "Confidential", unknown: ["send_email"] };
+    const { call } = stubFetch(json(answer));
+    expect(await classifyTools(["orders_get", "send_email"], token)).toEqual(answer);
+    expect(call(0)).toMatchObject({ method: "POST", body: { tools: ["orders_get", "send_email"] } });
+    expect(call(0).url).toMatch(/\/api\/catalog\/classification$/);
   });
 
   it("rejects with the API's reason and problems", async () => {

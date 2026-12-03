@@ -1,9 +1,12 @@
-import { ActionIcon, Alert, Badge, Box, Button, Group, Paper, Select, Skeleton, Stack, Table, Text, TextInput, ThemeIcon, Title, Tooltip, UnstyledButton, VisuallyHidden } from "@mantine/core";
-import { IconAlertCircle, IconArrowDown, IconArrowUp, IconCheck, IconCopy, IconPencil, IconPlayerPlay, IconPlus, IconSearch, IconX } from "@tabler/icons-react";
-import { type KeyboardEvent, useMemo } from "react";
+import { ActionIcon, Alert, Badge, Box, Button, Group, Menu, Paper, Select, Skeleton, Stack, Table, Text, TextInput, ThemeIcon, Title, Tooltip, UnstyledButton, VisuallyHidden } from "@mantine/core";
+import { IconAlertCircle, IconArrowDown, IconArrowUp, IconCheck, IconCopy, IconDownload, IconPencil, IconPlayerPlay, IconPlus, IconSearch, IconX } from "@tabler/icons-react";
+import { type KeyboardEvent, useMemo, useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import type { CatalogEntry, CatalogKind } from "@/features/catalog/spec/catalogSchema";
+import { getRegister } from "./catalogApi";
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
 import { StateBadge, WhoWhen } from "@/ui/entryUi";
+import { toast } from "@/ui/toast";
 import { CATALOG_STATE_HINTS } from "./catalogUi";
 import { useCatalogList, useReadOnlyReason } from "./useCatalog";
 import classes from "./catalog.module.css";
@@ -92,6 +95,44 @@ function Steps({ hasBackends, hasTools, kind, go, canEdit }: { hasBackends: bool
   );
 }
 
+/**
+ * The register: every tool and skill the agents get, in the governance template's shape. The API
+ * writes it from what is published, so it is downloaded, never edited.
+ */
+function RegisterMenu() {
+  const { getApiToken } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const download = async (format: "yaml" | "json") => {
+    setBusy(true);
+    try {
+      const text = await getRegister(format, getApiToken);
+      const url = URL.createObjectURL(new Blob([text], { type: format === "json" ? "application/json" : "application/yaml" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `tool-and-skill-register.${format}`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.error("Couldn't download the register", error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Menu position="bottom-end">
+      <Menu.Target>
+        <Tooltip label="Every published tool and skill: when to use it, its inputs and output, sensitivity and action type">
+          <Button variant="default" leftSection={<IconDownload size={16} />} loading={busy}>Register</Button>
+        </Tooltip>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item onClick={() => void download("yaml")}>Download as YAML</Menu.Item>
+        <Menu.Item onClick={() => void download("json")}>Download as JSON</Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+
 export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: Go; canEdit: boolean }) {
   const { kind } = route;
   const readOnly = useReadOnlyReason();
@@ -161,11 +202,14 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
             </>
           )}
         </Group>
-        <Tooltip label={readOnly} disabled={canEdit}>
-          <Button leftSection={<IconPlus size={16} />} onClick={() => go({ ...emptyCatalogRoute(kind), newFrom: "1" })} disabled={!canEdit}>
-            New {label}
-          </Button>
-        </Tooltip>
+        <Group gap="xs">
+          {kind === "tools" && <RegisterMenu />}
+          <Tooltip label={readOnly} disabled={canEdit}>
+            <Button leftSection={<IconPlus size={16} />} onClick={() => go({ ...emptyCatalogRoute(kind), newFrom: "1" })} disabled={!canEdit}>
+              New {label}
+            </Button>
+          </Tooltip>
+        </Group>
       </Group>
 
       {shown.length === 0 ? (
@@ -198,6 +242,11 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
                         <Text ff="monospace" fw={700} size="sm">{e.name}</Text>
                         {e.draft.enabled === false && <Badge size="xs" variant="outline" color="gray">off</Badge>}
                         {kind === "tools" && e.draft.mode === "sse" && <Badge size="xs" variant="light" color="gray">SSE</Badge>}
+                        {kind === "tools" && str(e.draft.action_type) && (
+                          <Tooltip label={`Action type${str(e.draft.sensitivity) ? `; sensitivity ${str(e.draft.sensitivity)}` : ""}`}>
+                            <Badge size="xs" variant="light" color={e.draft.action_type === "READ" ? "gray" : e.draft.action_type === "ACT" ? "red" : "orange"}>{str(e.draft.action_type)}</Badge>
+                          </Tooltip>
+                        )}
                       </Group>
                       {kind === "tools" && <Text size="xs" c="dimmed" lineClamp={1}>{str(e.draft.description)}</Text>}
                       {kind === "backends" && <Text size="xs" c="dimmed">{usage.get(e.name) ? `${usage.get(e.name)} ${usage.get(e.name) === 1 ? "tool" : "tools"}` : "no tools yet"}</Text>}
