@@ -1,0 +1,94 @@
+import { MantineProvider } from "@mantine/core";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { Markdown, type MarkdownExtensions, closedFence, isOpenFenceOf } from "./Markdown";
+
+describe("closedFence", () => {
+  it("reads the language and body of a closed fence", () => {
+    expect(closedFence("```mermaid\nflowchart LR\n  A --> B\n```\n")).toEqual({ lang: "mermaid", body: "flowchart LR\n  A --> B" });
+    expect(closedFence("~~~~chart\n{}\n~~~~")).toEqual({ lang: "chart", body: "{}" });
+    expect(closedFence("```\n```")).toEqual({ lang: "", body: "" });
+  });
+
+  it("is null while the fence is still open, and for other text", () => {
+    expect(closedFence("```mermaid\nflowchart LR\n  A --> B")).toBeNull();
+    expect(closedFence("```mermaid\n")).toBeNull();
+    expect(closedFence("````mermaid\nA\n```")).toBeNull();
+    expect(closedFence("A paragraph.")).toBeNull();
+  });
+
+  it("is null for text that is more than one fence", () => {
+    expect(closedFence("```mermaid\nA\n```\n\n[ref]: https://example.com\n\n```\ncode\n```")).toBeNull();
+  });
+});
+
+describe("isOpenFenceOf", () => {
+  it("is true for a fence of one of the languages, also while its language is still arriving", () => {
+    expect(isOpenFenceOf("```followups\nShow it by", ["followups"])).toBe(true);
+    expect(isOpenFenceOf("```follo", ["followups"])).toBe(true);
+    expect(isOpenFenceOf("```", ["followups"])).toBe(true);
+  });
+
+  it("is false for another language and for text that is no fence", () => {
+    expect(isOpenFenceOf("```python\nprint(1)", ["followups"])).toBe(false);
+    expect(isOpenFenceOf("```py", ["followups"])).toBe(false);
+    expect(isOpenFenceOf("```follo\nx", ["followups"])).toBe(false);
+    expect(isOpenFenceOf("Follow up with", ["followups"])).toBe(false);
+  });
+});
+
+const EXTENSIONS: MarkdownExtensions = {
+  fences: { mermaid: ({ body }) => <div data-testid="diagram">{body}</div>, followups: ({ body }) => <div data-testid="followups">{body}</div> },
+  quietFences: ["followups"],
+  table: ({ children }) => <table data-testid="rich-table">{children}</table>,
+};
+
+const show = (text: string, extensions?: MarkdownExtensions) =>
+  render(
+    <MantineProvider>
+      <Markdown text={text} extensions={extensions} />
+    </MantineProvider>,
+  );
+
+describe("Markdown extensions", () => {
+  const answer = "Here it is:\n\n```mermaid\nflowchart LR\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
+
+  it("gives a closed fence of a known language to its component, and a table to the table component", () => {
+    show(answer, EXTENSIONS);
+    expect(screen.getByTestId("diagram")).toHaveTextContent("flowchart LR");
+    expect(screen.getByTestId("rich-table")).toHaveTextContent("1");
+    expect(screen.getByText("Here it is:")).toBeInTheDocument();
+  });
+
+  it("keeps a fence that is still streaming as code", () => {
+    show("```mermaid\nflowchart LR\n  A -->", EXTENSIONS);
+    expect(screen.queryByTestId("diagram")).not.toBeInTheDocument();
+    expect(screen.getByText(/flowchart LR/).tagName).toBe("PRE");
+  });
+
+  it("shows nothing of a quiet fence until it is closed", () => {
+    const { rerender } = show("Done.\n\n```followups\nShow it by reg", EXTENSIONS);
+    expect(screen.getByText("Done.")).toBeInTheDocument();
+    expect(screen.queryByText(/Show it by reg/)).not.toBeInTheDocument();
+    rerender(
+      <MantineProvider>
+        <Markdown text={"Done.\n\n```followups\nShow it by region\n```"} extensions={EXTENSIONS} />
+      </MantineProvider>,
+    );
+    expect(screen.getByTestId("followups")).toHaveTextContent("Show it by region");
+  });
+
+  it("keeps a fence of another language, or one named like an object method, as code", () => {
+    show("```python\nprint(1)\n```\n\n```constructor\nx\n```", EXTENSIONS);
+    expect(screen.queryByTestId("diagram")).not.toBeInTheDocument();
+    expect(screen.getByText("print(1)").tagName).toBe("PRE");
+    expect(screen.getByText("x").tagName).toBe("PRE");
+  });
+
+  it("renders plain markdown without extensions", () => {
+    show(answer);
+    expect(screen.queryByTestId("diagram")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("rich-table")).not.toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
+  });
+});

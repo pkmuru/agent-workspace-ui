@@ -127,7 +127,9 @@ function sameCall(a: ToolCallView, b: ToolCallView): boolean {
     a.resultText === b.resultText &&
     a.resultNote === b.resultNote &&
     a.error === b.error &&
-    a.declined === b.declined
+    a.declined === b.declined &&
+    // An artifact is not compared (it can be megabytes and does not change), only whether it has arrived.
+    (a.artifact === undefined) === (b.artifact === undefined)
   );
 }
 
@@ -197,6 +199,7 @@ export function buildTranscript(
         resultText,
         result: parsed?.value,
         resultNote: parsed?.note,
+        ...(result?.artifact !== undefined && result.artifact !== null ? { artifact: result.artifact as unknown } : {}),
         error: result?.status === "error" ? "error" : undefined,
         declined: status === "error" && isDeclinedResult(resultText),
       };

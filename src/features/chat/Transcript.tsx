@@ -1,11 +1,12 @@
 import { Alert, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconAlertCircle, IconRefresh } from "@tabler/icons-react";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { GenericApproval } from "@/features/tool-ui/GenericApproval";
 import type { ActivityStep, AssistantItem, InterruptResponse, PendingInterrupt, Turn } from "@/lib/agent-server/agentTypes";
 import { ActivityGroup } from "./ActivityGroup";
 import { ReferenceChips } from "./ContextChips";
-import { Markdown } from "@/ui/Markdown";
+import { type FollowUpActions, FollowUpContext } from "@/features/rich-content/followups/FollowUps";
+import { RichMarkdown } from "@/features/rich-content/RichMarkdown";
 import { ToolOutput } from "./ToolOutput";
 import type { AgentChat } from "./useAgentChat";
 import classes from "./Transcript.module.css";
@@ -27,7 +28,7 @@ const AssistantContent = memo(function AssistantContent({
 }: InteractionProps & { item: AssistantItem }) {
   return (
     <>
-      {item.text && <Markdown text={item.text} />}
+      {item.text && <RichMarkdown text={item.text} />}
       {item.toolCalls.map((call) => {
         const interrupt = interrupts.find((i) => i.toolCallId === call.id);
         return (
@@ -51,11 +52,13 @@ const AssistantContent = memo(function AssistantContent({
  * the answer. Memoised, and unchanged turns keep their identity (see groupTurns), so a
  * streamed token re-renders only the turn it belongs to.
  */
-const TurnView = memo(function TurnView({ turn, running, durationSeconds, ...interaction }: InteractionProps & {
+const TurnView = memo(function TurnView({ turn, running, durationSeconds, followUps, ...interaction }: InteractionProps & {
   turn: Turn;
   /** The agent is working on this turn now. */
   running: boolean;
   durationSeconds?: number;
+  /** What this turn's follow-up buttons do; null for every turn but the last, which hides them. */
+  followUps: FollowUpActions | null;
 }) {
   return (
     <Stack gap="md">
@@ -72,15 +75,24 @@ const TurnView = memo(function TurnView({ turn, running, durationSeconds, ...int
         </Stack>
       )}
       <ActivityGroup steps={turn.steps} running={running} durationSeconds={durationSeconds} interrupts={interaction.interrupts} />
-      {turn.assistant.map((item) => (
-        <AssistantContent key={item.id} item={item} {...interaction} />
-      ))}
+      <FollowUpContext.Provider value={followUps}>
+        {turn.assistant.map((item) => (
+          <AssistantContent key={item.id} item={item} {...interaction} />
+        ))}
+      </FollowUpContext.Provider>
     </Stack>
   );
 });
 
-export function Transcript({ chat, durations }: { chat: AgentChat; durations: Record<string, number> }) {
+export function Transcript({ chat, durations, onFollowUp }: {
+  chat: AgentChat;
+  durations: Record<string, number>;
+  /** Sends a follow-up the answer offered, as the composer would. Keep its identity. */
+  onFollowUp: (text: string) => void;
+}) {
   const { transcript, turns, running, interrupts, interruptAnswers, error } = chat;
+  const followUpsDisabled = running || chat.blockedByInterrupt;
+  const followUps = useMemo(() => ({ send: onFollowUp, disabled: followUpsDisabled }), [onFollowUp, followUpsDisabled]);
   const toolCallIds = new Set(transcript.flatMap((i) => (i.kind === "assistant" ? i.toolCalls.map((t) => t.id) : [])));
   // Interrupts not tied to a visible tool call (e.g. interrupt() in a graph node) render on their own.
   const looseInterrupts = interrupts.filter((i) => !i.toolCallId || !toolCallIds.has(i.toolCallId));
@@ -96,7 +108,7 @@ export function Transcript({ chat, durations }: { chat: AgentChat; durations: Re
     <Stack gap="xl" className={classes.transcript}>
       {turns.map((turn, index) => (
         <TurnView key={turn.id} turn={turn} running={running && index === turns.length - 1}
-          durationSeconds={durations[turn.id]} {...interaction} />
+          durationSeconds={durations[turn.id]} followUps={index === turns.length - 1 ? followUps : null} {...interaction} />
       ))}
 
       {running && turns.length === 0 && <ActivityGroup steps={NO_STEPS} running interrupts={interrupts} />}

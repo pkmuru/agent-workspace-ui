@@ -1,6 +1,8 @@
 import { Alert, Badge, Group, Loader, Paper, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { type ReactNode, memo } from "react";
+import { Blocks } from "@/features/rich-content/Blocks";
+import { blocksOf } from "@/features/rich-content/toolBlocks";
 import { GenericApproval } from "@/features/tool-ui/GenericApproval";
 import { toolPresentation } from "@/features/tool-ui/presentation";
 import type { ToolUi } from "@/features/tool-ui/toolUiTypes";
@@ -39,6 +41,7 @@ function StatusBadge({ call }: { call: ToolCallView }) {
  * What a tool call shows the user in the conversation:
  * - something to answer (an approval, a tool asking for input);
  * - a tool's own result view (inbox, articles ...): the agent's reply relies on it;
+ * - the blocks a tool returned (a table, a chart, a diagram, an image);
  * - a failure: a short message.
  * null when there is nothing for the user; the raw call is in the "Reasoning and tool calls" group.
  */
@@ -69,6 +72,10 @@ function userContent({ call, interrupt, answer, onAnswer, onRespond, running, ui
       )
     );
   }
+
+  // A tool without a view of its own that returned blocks (a table, a chart, an image ...).
+  const blocks = blocksOf(call);
+  if (blocks) return <Blocks blocks={blocks} />;
 
   if (call.status === "error") {
     const text = call.resultText || call.error || "The tool failed.";

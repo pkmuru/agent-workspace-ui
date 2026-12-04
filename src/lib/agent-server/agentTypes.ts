@@ -21,6 +21,8 @@ export interface ToolCallView {
   resultText?: string;
   /** Parsed JSON result when the result is JSON, otherwise undefined. */
   result?: unknown;
+  /** What the tool returned beside its result, for the UI only: the model does not read it (LangChain's tool artifact). */
+  artifact?: unknown;
   /** Text the agent framework put before the JSON result (e.g. the HITL "reviewer edited" notice). */
   resultNote?: string;
   error?: string;

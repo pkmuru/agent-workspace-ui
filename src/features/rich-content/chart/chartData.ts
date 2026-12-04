@@ -1,0 +1,59 @@
+import type { ChartBlock, Row } from "@/features/rich-content/blockSchema";
+import { numberOf } from "@/features/rich-content/table/sortRows";
+
+/**
+ * Series colours, in a fixed order: a series keeps its colour whatever else is shown.
+ * Checked for colour-blind separation on both surfaces (adjacent pairs); the lighter
+ * four are below 3:1 on white, which is why a chart always has its "Show data" table.
+ */
+export const SERIES_COLORS = {
+  light: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"],
+  dark: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"],
+} as const;
+
+/** More series or slices than colours are not drawn in made-up colours. */
+export const MAX_SERIES = SERIES_COLORS.light.length;
+
+export interface ChartSeries {
+  key: string;
+  label: string;
+}
+
+export interface ChartPoint {
+  [key: string]: string | number | null;
+}
+
+/** The series to draw (the first eight) and how many were left out. */
+export function seriesOf(block: ChartBlock): { series: ChartSeries[]; dropped: number } {
+  const series = block.series.slice(0, MAX_SERIES).map((s) => ({ key: s.key, label: s.label ?? s.key }));
+  return { series, dropped: block.series.length - series.length };
+}
+
+/** The rows as the chart library wants them: the category as text, every series value a number or null. */
+export function pointsOf(data: readonly Row[], x: string, series: readonly ChartSeries[]): ChartPoint[] {
+  return data.map((row) => {
+    const point: ChartPoint = { [x]: row[x] === null || row[x] === undefined ? "" : String(row[x]) };
+    for (const s of series) point[s.key] = numberOf(row[s.key]);
+    return point;
+  });
+}
+
+export interface Slice {
+  name: string;
+  value: number;
+}
+
+/**
+ * The slices of a pie or donut: one per row, from the first series. Only values above
+ * zero can be a share; beyond eight slices the smallest are added up as "Other".
+ */
+export function slicesOf(data: readonly Row[], x: string, valueKey: string): Slice[] {
+  const slices = data
+    .map((row) => ({ name: String(row[x] ?? ""), value: numberOf(row[valueKey]) ?? 0 }))
+    .filter((slice) => slice.value > 0);
+  if (slices.length <= MAX_SERIES) return slices;
+  const bySize = [...slices].sort((a, b) => b.value - a.value);
+  const kept = new Set(bySize.slice(0, MAX_SERIES - 1));
+  const other = bySize.slice(MAX_SERIES - 1).reduce((sum, slice) => sum + slice.value, 0);
+  return [...slices.filter((slice) => kept.has(slice)), { name: "Other", value: other }];
+}

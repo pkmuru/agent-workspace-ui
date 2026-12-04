@@ -1,0 +1,12 @@
+/* A block inside a markdown answer: the answer's own table and image rules (margins) stop at the frame. */
+.frame {
+  margin-block: var(--mantine-spacing-xs);
+}
+
+.frame :where(table) {
+  margin-bottom: 0;
+}
+
+.frame :where(img, svg) {
+  margin-bottom: 0;
+}

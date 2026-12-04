@@ -54,6 +54,7 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
     },
     [send, skills.takeSelection],
   );
+  const onFollowUp = useCallback((text: string) => onSend(text, []), [onSend]);
 
   // Follow new content only while the user is at the bottom.
   useLayoutEffect(() => {
@@ -125,7 +126,7 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
             ) : empty && !chat.error ? (
               <EmptyState agent={agent} onPick={(text) => onSend(text, [])} disabled={chat.running} />
             ) : (
-              <Transcript chat={chat} durations={durations} />
+              <Transcript chat={chat} durations={durations} onFollowUp={onFollowUp} />
             )}
           </Box>
         </ScrollArea>

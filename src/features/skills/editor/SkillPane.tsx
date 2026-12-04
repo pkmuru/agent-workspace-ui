@@ -7,7 +7,7 @@ import { LIMITS } from "@/features/skills/spec/skillChecks";
 import type { SkillSpec } from "@/features/skills/skillSchema";
 import { MOD_KEY } from "@/features/skills/skillsUi";
 import { CodeEditor, type CodeEditorHandle } from "@/ui/CodeEditor";
-import { Markdown } from "@/ui/Markdown";
+import { RichMarkdown } from "@/features/rich-content/RichMarkdown";
 import classes from "@/features/skills/skills.module.css";
 
 /** The DOM id of a SKILL.md field, to jump to it from a check. */
@@ -21,7 +21,11 @@ interface ReferenceProps {
   completions?: CompletionSource;
 }
 
-/** Markdown text in CodeMirror, with Write / Split / Preview (Split on wide screens, Write below ~1,100px). */
+/**
+ * Markdown text in CodeMirror, with Write / Split / Preview (Split on wide screens, Write below ~1,100px).
+ * The preview draws tables, charts, diagrams and follow-ups as the chat does, so an author sees
+ * what an example in the skill will look like to the user.
+ */
 function MarkdownText({ value, onChange, readOnly, ariaLabel, label, preview = true, textRef, completions }: ReferenceProps & {
   value: string;
   onChange: (value: string) => void;
@@ -54,7 +58,7 @@ function MarkdownText({ value, onChange, readOnly, ariaLabel, label, preview = t
   });
 
   const editor = <CodeEditor ref={codeEditor} value={value} onChange={onChange} readOnly={readOnly} ariaLabel={ariaLabel} minHeight={320} completions={completions} />;
-  const rendered = <Box className={classes.preview}>{value.trim() ? <Markdown text={value} /> : <Text size="sm" c="dimmed">Nothing to preview.</Text>}</Box>;
+  const rendered = <Box className={classes.preview}>{value.trim() ? <RichMarkdown text={value} /> : <Text size="sm" c="dimmed">Nothing to preview.</Text>}</Box>;
   return (
     <Stack gap={6}>
       <Group justify="space-between" wrap="nowrap">

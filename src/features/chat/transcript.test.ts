@@ -34,6 +34,21 @@ describe("buildTranscript", () => {
     expect(items[1]).toEqual({ kind: "user", id: "h2", text: "plain" });
   });
 
+  it("keeps a tool message's artifact on its call, also when it arrives after the result", () => {
+    const artifact = { ui: { type: "table", rows: [] } };
+    const before: Message[] = [messages[0], messages[1], messages[2]];
+    const after: Message[] = [messages[0], messages[1], { ...messages[2], artifact } as Message];
+    const cache = createTranscriptCache();
+    const callOf = (msgs: Message[]) => {
+      const item = buildTranscript(msgs, { running: false, interrupts: [] }, cache)[1];
+      return item.kind === "assistant" ? item.toolCalls[0] : undefined;
+    };
+    expect(callOf(before)).not.toHaveProperty("artifact");
+    const withArtifact = callOf(after);
+    expect(withArtifact?.artifact).toBe(artifact);
+    expect(callOf(after)).toBe(withArtifact);
+  });
+
   it("joins text content blocks", () => {
     const items = buildTranscript(messages, { running: false, interrupts: [] });
     expect(items[2].kind === "assistant" && items[2].text).toBe("Pick one");
