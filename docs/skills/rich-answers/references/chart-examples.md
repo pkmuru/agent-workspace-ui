@@ -62,6 +62,7 @@ Each example is a whole `chart` code block as it stands in an answer.
 | Mistake | What the user sees | Write instead |
 |---|---|---|
 | Values as text: `"revenue": "12.4 m"` | An empty chart | `"revenue": 12.4`, with the unit in the title |
+| A `key` in `series` that is not in `data` (`"Revenue"` for `"revenue"`) | An empty chart | The same spelling as in `data` |
 | A trailing comma or a `//` comment | The JSON as code | Valid JSON only |
 | The block inside a list item | The JSON as code | The block on its own lines, after the list |
 | More than 8 series | Only the first 8 | Fewer series, or two charts |

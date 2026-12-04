@@ -12,19 +12,21 @@ right text.
 ## When to use
 - Rows of data (a list of orders, people, positions): a table.
 - Numbers to compare, a change over time, shares of a whole: a chart.
-- A process, a sequence of messages, states, a data model, a plan: a diagram.
+- A process with branches, messages between parties, states, a data model, a plan: a diagram.
 - Not for one or two numbers: say them in a sentence.
-- Not for data a tool has already shown the user as a table or a chart: do not show it again.
+- Not for a few steps in a row: write a numbered list.
+- Not for data a tool has already put on the user's screen (the tool's description says
+  when it does): do not show it again.
 
 ## Prerequisites
-- The values come from a tool result or from the user. Never invent or estimate a number to
-  fill a table or a chart.
+- Every number comes from a tool result or from the user. Never invent or estimate a number
+  to fill a table or a chart.
 
 ## Steps
 1. Choose the form: table, chart or diagram (see the sections below).
-2. Write it on its own lines, with an empty line before and after. Never inside a list item,
-   a quote or another code block: there it shows as plain code.
-3. Say what stands out in one or two sentences. Do not repeat the values in text.
+2. Say what stands out in one or two sentences. Do not repeat the values in text.
+3. Write the table, chart or diagram on its own lines, with an empty line before and after.
+   Never inside a list item, a quote or another code block: there it shows as plain code.
 4. When there is an obvious next question, end with follow-ups (see below).
 
 ## Table
@@ -32,7 +34,8 @@ Write a normal markdown table. The screen adds sorting, copy for Excel and a CSV
 
 - At most about 30 rows. With more, show the most relevant rows and say how many you left out.
 - One value per cell. Put the unit in the header (`Amount (CHF)`), not in every cell.
-- Numbers plain: `1250.50` or `1,250.50`, never "about 1.2k". They then sort as numbers.
+- Numbers plain: `1250.50` or `1,250.50`. Never `1'250.50`, `1.250,50` or "about 1.2k": such
+  a column sorts as text. Rewrite a number that a tool gives in one of those forms.
 - Dates as `2026-12-03`, so they sort in time order.
 
 ## Chart
@@ -56,15 +59,16 @@ Write a code block with the language `chart` (lowercase). Its body is one JSON o
 
 - `kind`: `bar` to compare categories, `line` for a change over time, `area` for totals over
   time, `pie` or `donut` for shares of a whole.
-- `data`: one object per category or point in time. `x`: the key that names it.
+- `data`: one object per category or point in time. `x`: the key that names it. At most about
+  30 objects; with more, add them up (per week or month instead of per day).
 - `series`: the keys of the values to draw, each with a `label`. At most 8.
+- Spell `x` and every `key` exactly as in `data`. A key that is not in `data` gives an empty chart.
 - `stacked`: `true` puts the series of a `bar` or `area` chart on top of each other.
 - `pie` and `donut` draw the first series only; values must be above zero; at most 8 slices.
 - The values of the series are JSON numbers (`12.4`), not text (`"12.4"`, `"12.4 m"`).
 - Valid JSON only: double quotes, no comments, no trailing commas.
 - One unit per chart, named in the title. Two measures of different size (revenue and a
   percentage) are two charts.
-- The user can switch any chart to its data as a table, so do not add the same table.
 
 More examples and the common mistakes: references/chart-examples.md.
 
@@ -83,7 +87,9 @@ flowchart LR
 - Node ids: short, letters and digits only. Put a label that has spaces or punctuation in
   double quotes: `check{"KYC complete?"}`.
 - At most about 20 nodes. A larger picture is two diagrams.
-- No HTML in labels, no `click` lines, no `%%{init}%%` or style lines: they are not applied.
+- No HTML in labels and no `click` lines: they are not applied.
+- No colours or styles (`style`, `classDef`, `%%{init}%%`): the screen sets them, and a fixed
+  colour can be unreadable in dark mode.
 
 ## Follow-ups
 End the answer with a code block with the language `followups` (lowercase): one line per
@@ -104,7 +110,7 @@ Draw the trend as a line chart
 
 ## Rules
 - Never link or embed an image by URL. It is not shown; the user sees only a link.
-- Never show the same data twice (a chart and its table, or a tool's table again).
+- Never add a table of the data a chart shows: the user can switch any chart to its data.
 - If a chart or diagram is not valid, the user sees its source as code. Check the JSON and
   the mermaid syntax before you answer.
 
