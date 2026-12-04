@@ -15,6 +15,8 @@ src/
   features/threads/          threads hook and the chat row (ThreadLink, threadRow)
   features/chat/             a conversation: ChatView, transcript, composer, useAgentChat, the "/" menu
   features/tool-ui/          tool name -> UI: registry.tsx, plus email/, people/, knowledge/
+  features/rich-content/     what an answer shows beyond text: blocks (blockSchema.ts), RichMarkdown;
+                             parts table/, chart/, diagram/, image/
   features/projects/         project page, dialogs, hook, API calls and schema
   features/catalog/          the tool catalog; parts spec/ (pure logic), editor/, test-panel/
   features/skills/           the Skills pages; parts editor/ and spec/ (pure logic)
@@ -35,8 +37,8 @@ src/
    `useThreads`). Code that ties features together goes in `app/`.
 2. Imports go one way: `app/` → `features/` → common folders (`api`, `auth`, `config`, `ui`, `lib`,
    `assets`, `test`). `main.tsx` imports only `app/` and the common folders.
-3. Features import each other only along `FEATURE_DEPS`: chat → agents, tool-ui, skills;
-   threads → agents; projects → threads.
+3. Features import each other only along `FEATURE_DEPS`: chat → agents, tool-ui, skills,
+   rich-content; skills → rich-content; threads → agents; projects → threads.
 4. A feature is one flat folder (no `hooks/`, `utils/` or `components/`). A big one is split by
    part, never by kind (`tool-ui/email`, `catalog/editor`). Tool folders never import each other.
 5. Inside catalog: CatalogPage → `editor/` → `test-panel/` → `spec/`. Parts may use the catalog
@@ -131,6 +133,29 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   `features/chat/ActivityGroup.tsx`, whose details (`features/chat/ToolCallDetails.tsx`) hold the
   raw call. Tools without an entry appear only in the group, named from the tool name (`search_drs`
   → "Search Drs").
+- `src/features/rich-content/`: tables, charts, diagrams and images in a conversation. A
+  **block** is one of them as data (`blockSchema.ts`, zod: `table`, `chart`, `diagram`, `image`).
+  A block reaches the user in two ways. The model writes it in its answer: `RichMarkdown.tsx`
+  is `ui/Markdown` with extensions, where a markdown table becomes `table/MarkdownTable.tsx`,
+  a ` ```mermaid ` fence a diagram and a ` ```chart ` fence (JSON) a chart. Or a tool returns it:
+  `{"ui": <block> | [<block>, ...]}` in the tool message's artifact (the model does not read
+  it, so it may hold every row) or in its JSON result; `toolBlocks.ts` reads it and
+  `features/chat/ToolOutput.tsx` shows it (`Blocks.tsx`) for a tool that has no view of its own
+  in the registry. `table/DataTableBlock.tsx` (mantine-datatable) sorts, pages, copies for Excel
+  and downloads CSV (`table/csv.ts`, which stops text from running as a formula);
+  `chart/ChartBlock.tsx` (`@mantine/charts`) has "Show data", the same rows as a table;
+  `diagram/DiagramBlock.tsx` draws mermaid with `securityLevel: "strict"`; `image/ImageBlock.tsx`
+  shows image data only (base64, 5 MB at most), never a URL. The three libraries load with the
+  first block that needs them (`lazyBlocks.tsx`, and `import("mermaid")`). A new kind of block
+  is a schema in `blockSchema.ts`, a component in its own part and a case in `Blocks.tsx`.
+  A ` ```followups ` fence at the end of an answer (one line per follow-up) becomes buttons that
+  send the line (`followups/`): `Transcript.tsx` gives `FollowUpContext` the send action for the
+  last turn and `null` for the turns before it, so only the newest answer offers them, and not
+  while a run is active or waits for an answer. The skill editor's preview (`SkillPane.tsx`)
+  uses `RichMarkdown` too, so an author sees a skill's examples as the user will; there the
+  buttons do nothing. What the agents are told about all of this is the `rich-answers` skill,
+  kept in `docs/skills/rich-answers/` (publish it on the Skills page); `skillExamples.test.ts`
+  reads its examples as the chat would.
 - URL: `?agent=<assistant id>&thread=<thread id>`; `?project=<id>` is a project page and
   `?agent=…&project=<id>` a new chat that is filed in that project once the server creates it;
   `?catalog=…` is the tool catalog and `?skills…` the Skills pages (`app/useRoute.ts`, with
@@ -161,6 +186,11 @@ pace with the stream):
 - Markdown is split into top-level blocks (`marked` lexer), each memoised, so while a reply
   streams only its last block is parsed again. Remote images in model output are shown as links,
   never loaded.
+- A ` ```mermaid ` or ` ```chart ` fence is drawn only once its closing line is there
+  (`closedFence` in `ui/Markdown.tsx`); while it streams it is a code block, so no diagram is
+  drawn per token. A ` ```followups ` fence shows nothing until then (`quietFences`). The `extensions` object given to `Markdown` is created once (`RichMarkdown.tsx`).
+- A tool's blocks are checked once per call (`blocksOf`, a `WeakMap` on the call). An artifact
+  is never compared or printed: `sameCall` looks only at whether it has arrived.
 - Raw text (tool call details, JSON fallback, inspector payloads) goes through `CodePreview`, which
   shows the first lines and a "Show all (size)" button instead of putting megabytes in the page.
 - The event inspector subscribes only while open, renders the latest 500 rows, gets updates in
@@ -182,13 +212,16 @@ npm test          # architecture rules (src/test/architecture.test.ts),
                   # skills: API calls, route URLs, checks, SKILL.md, bundle diff, the editor's files column,
                   # the References drawer and the "/" suggestions,
                   # prompts: API calls, route URLs, which template writes whose prompt, the editor,
-                  # chat "/" menu: /query rules, skill_selection, send with references, the composer
+                  # chat "/" menu: /query rules, skill_selection, send with references, the composer,
+                  # rich content: block schema, a tool's blocks, CSV and copy, sort order, chart data,
+                  # the markdown extensions (closed fence, table)
 npm run build     # typecheck + production build (emits index.html and redirect.html)
 ```
 
 ## Versions (Nov 2026)
 
-React 19.3, Vite 8, TypeScript 7, Mantine 9.8, `@langchain/langgraph-sdk` 1.17, `marked` 18.1,
+React 19.3, Vite 8, TypeScript 7, Mantine 9.8 (with `@mantine/charts` on Recharts 3, and
+`mantine-datatable` 9), `mermaid` 11, `@langchain/langgraph-sdk` 1.17, `marked` 18.1,
 `jmespath` 0.16 (the reference JMESPath for JavaScript; the catalog's Try select and select check),
 `@azure/msal-browser` 5.30 / `@azure/msal-react` 5.8.
 
