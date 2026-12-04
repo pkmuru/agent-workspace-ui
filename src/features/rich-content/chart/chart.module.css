@@ -1,0 +1,291 @@
+/* Chart chrome: quiet, so the data is the only loud thing. The series colours come from chartData.ts. */
+.chart {
+  --chart-surface: var(--mantine-color-body);
+  --chart-grid: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
+  --chart-axis: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+  --chart-ink: var(--mantine-color-dimmed);
+  --chart-cursor: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.07));
+  font-variant-numeric: tabular-nums;
+}
+
+/* A click on the plot is not keyboard focus: the ring is for the arrow keys only. */
+.chart :global(.recharts-surface):focus:not(:focus-visible),
+.chart :global(.recharts-wrapper):focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* What the pointer picks out comes forward smoothly, and what it leaves steps back the same way. */
+.chart :global(.recharts-rectangle),
+.chart :global(.recharts-line-curve),
+.chart :global(.recharts-area-area),
+.chart :global(.recharts-area-curve),
+.chart :global(.recharts-dot) {
+  transition: fill-opacity 160ms ease, stroke-opacity 160ms ease, stroke-width 160ms ease;
+}
+
+/* A marker lets the pointer through to the line under it, so pointing at a marker picks out its line. */
+.chart :global(.recharts-dot),
+.activeDot {
+  pointer-events: none;
+}
+
+.tick {
+  fill: var(--chart-ink);
+  transition: fill 120ms ease;
+}
+
+.tick[data-active] {
+  fill: var(--mantine-color-text);
+  font-weight: 700;
+}
+
+/* The marker under the pointer arrives with a small pop. */
+.activeDot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 180ms ease-out;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activeDot,
+  .tooltip,
+  .slice {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* The legend: one button per series. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: var(--mantine-radius-xl);
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-text);
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.legendItem:hover,
+.legendItem:focus-visible {
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+}
+
+.legendItem[data-dim] {
+  opacity: 0.45;
+}
+
+.legendItem[data-off] {
+  color: var(--mantine-color-dimmed);
+  text-decoration: line-through;
+}
+
+.swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background-color: var(--swatch);
+}
+
+.swatch[data-shape="line"] {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.legendItem[data-off] .swatch {
+  opacity: 0.35;
+}
+
+/* The tooltip: the value leads, the name follows. */
+.tooltip {
+  min-width: 140px;
+  max-width: 280px;
+  padding: 8px 10px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background-color: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-md);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  animation: rise 140ms ease-out;
+}
+
+.tooltipLabel {
+  margin-bottom: 6px;
+  font-weight: 700;
+  color: var(--mantine-color-text);
+  overflow-wrap: anywhere;
+}
+
+.tooltipRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline: -6px;
+  padding: 3px 6px;
+  border-radius: var(--mantine-radius-sm);
+  transition: background-color 120ms ease;
+}
+
+.tooltipRow[data-picked] {
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+}
+
+.tooltipRow[data-picked] .tooltipName {
+  color: var(--mantine-color-text);
+}
+
+.tooltipNote {
+  min-width: 4ch;
+  color: var(--mantine-color-dimmed);
+  text-align: right;
+}
+
+.tooltipKey {
+  flex: none;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  background-color: var(--swatch);
+}
+
+.tooltipName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mantine-color-dimmed);
+}
+
+.tooltipValue {
+  font-weight: 600;
+  color: var(--mantine-color-text);
+}
+
+.tooltipTotal {
+  margin-top: 4px;
+  padding-top: 7px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  border-radius: 0;
+}
+
+/* A slice comes forward when the pointer is on it or on its row. */
+.slice {
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), fill-opacity 160ms ease, filter 200ms ease;
+}
+
+.slice[data-active] {
+  transform: scale(1.045);
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.22));
+}
+
+/* A pie or donut beside the list of its slices. */
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-lg);
+}
+
+.pie {
+  position: relative;
+  flex: none;
+}
+
+/* What the hole of a donut says: the total, or the slice under the pointer. */
+.center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 52px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.centerValue {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--mantine-color-text);
+  font-variant-numeric: normal;
+}
+
+.centerLabel {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+}
+
+.slices {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  flex: 1 1 220px;
+  max-width: 300px;
+  font-size: var(--mantine-font-size-xs);
+}
+
+.sliceRow {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--mantine-radius-sm);
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.sliceRow[data-active] {
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+}
+
+.sliceRow[data-dim] {
+  opacity: 0.5;
+}
+
+.sliceName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sliceValue {
+  font-weight: 600;
+  text-align: right;
+}
+
+.slicePercent {
+  min-width: 4ch;
+  color: var(--mantine-color-dimmed);
+  text-align: right;
+}

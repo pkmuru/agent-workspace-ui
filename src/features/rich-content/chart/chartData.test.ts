@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChartBlock } from "@/features/rich-content/blockSchema";
-import { MAX_SERIES, pointsOf, seriesOf, slicesOf } from "./chartData";
+import { MAX_SERIES, peakOf, pointsOf, seriesOf, slicesOf, tickFormatOf } from "./chartData";
 
 describe("seriesOf", () => {
   it("labels a series with its key when it has no label, and draws at most eight", () => {
@@ -25,6 +25,27 @@ describe("pointsOf", () => {
       { month: "1", pnl: 1200, cost: 3 },
       { month: "Feb", pnl: null, cost: null },
     ]);
+  });
+});
+
+describe("peakOf", () => {
+  const series = [{ key: "a", label: "a" }, { key: "b", label: "b" }];
+  const points = [{ x: "1", a: 40, b: 70 }, { x: "2", a: -90, b: null }, { x: "3", a: -30, b: 20 }];
+
+  it("is the value farthest from zero", () => {
+    expect(peakOf(points, series, false)).toBe(90);
+  });
+
+  it("adds up a stack on each side of zero", () => {
+    expect(peakOf(points, series, true)).toBe(110);
+  });
+});
+
+describe("tickFormatOf", () => {
+  it("writes ticks in full on an axis below 10,000 and short on one that reaches it", () => {
+    expect(tickFormatOf(9_999)(2500)).toBe((2500).toLocaleString());
+    expect(tickFormatOf(10_000)(2500)).toMatch(/^2[.,]5\s?K$/i);
+    expect(tickFormatOf(4_000_000)(1_500_000)).toMatch(/^1[.,]5\s?M$/i);
   });
 });
 

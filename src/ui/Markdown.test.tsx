@@ -66,6 +66,24 @@ describe("Markdown extensions", () => {
     expect(screen.getByText(/flowchart LR/).tagName).toBe("PRE");
   });
 
+  it("draws a fence that sits in a list item, once it is closed", () => {
+    const { rerender } = show("1. The flow:\n   ```mermaid\n   flowchart LR\n     A -->", EXTENSIONS);
+    expect(screen.queryByTestId("diagram")).not.toBeInTheDocument();
+    rerender(
+      <MantineProvider>
+        <Markdown text={"1. The flow:\n   ```mermaid\n   flowchart LR\n     A --> B\n   ```\n2. Next"} extensions={EXTENSIONS} />
+      </MantineProvider>,
+    );
+    expect(screen.getByTestId("diagram")).toHaveTextContent("flowchart LR A --> B");
+    expect(screen.getByText("Next")).toBeInTheDocument();
+  });
+
+  it("draws a fence in an answer that is rendered whole (it has a reference definition)", () => {
+    show("See [the guide][1].\n\n```Mermaid\nflowchart LR\n```\n\n```python\nprint(1)\n```\n\n[1]: https://example.com\n", EXTENSIONS);
+    expect(screen.getByTestId("diagram")).toHaveTextContent("flowchart LR");
+    expect(screen.getByText("print(1)").tagName).toBe("PRE");
+  });
+
   it("shows nothing of a quiet fence until it is closed", () => {
     const { rerender } = show("Done.\n\n```followups\nShow it by reg", EXTENSIONS);
     expect(screen.getByText("Done.")).toBeInTheDocument();

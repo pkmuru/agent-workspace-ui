@@ -1,33 +1,63 @@
-import { Box, Text, useComputedColorScheme } from "@mantine/core";
-import { IconDownload } from "@tabler/icons-react";
+import { Modal, Text, useComputedColorScheme } from "@mantine/core";
+import { IconArrowsMaximize, IconDownload, IconPhotoDown } from "@tabler/icons-react";
 import { memo, useEffect, useState } from "react";
 import { BlockAction, BlockFrame } from "@/features/rich-content/BlockFrame";
 import { BlockFallback } from "@/features/rich-content/lazyBlocks";
-import { downloadText } from "@/features/rich-content/download";
+import { downloadText, downloadUrl } from "@/features/rich-content/download";
 import { fileBaseName } from "@/features/rich-content/table/csv";
 import { CodePreview } from "@/ui/CodePreview";
 import { CopyIcon } from "@/ui/entryUi";
+import { toast } from "@/ui/toast";
+import classes from "./diagram.module.css";
+import { DiagramCanvas } from "./DiagramCanvas";
+import { svgSize, svgToPng } from "./diagramImage";
+import { diagramConfig } from "./diagramTheme";
 
 let nextId = 0;
+/** The tallest a diagram gets in the conversation; the large view shows it in full. */
+const MAX_HEIGHT = 520;
+/** Below this share of its drawn size the text of a diagram is hard to read. */
+const READABLE = 0.7;
+
+/** About the width of an answer: what a diagram has to fit in to be read without zooming. */
+const COLUMN = 720;
+const LEFT_TO_RIGHT = /^(\s*(?:flowchart|graph)\s+)(?:LR|RL)\b/m;
+
+/** How much of its drawn size a diagram keeps when it is fitted in the conversation. */
+function fitOf(svg: string): number {
+  const size = svgSize(svg);
+  return size ? Math.min(1, COLUMN / size.width, MAX_HEIGHT / size.height) : 1;
+}
 
 /**
- * Draws mermaid source as SVG. The library is large, so it loads with the first
- * diagram. "strict" makes mermaid escape the text in the source and drop its click
- * handlers: the source comes from a model or a tool, not from us.
+ * Draws mermaid source as SVG. The library is large, so it loads with the first diagram.
+ * A left-to-right flowchart too wide to read in the conversation is also drawn top to
+ * bottom, and the one that stays larger is kept.
  */
 async function drawDiagram(code: string, dark: boolean): Promise<string> {
   const { default: mermaid } = await import("mermaid");
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "default", suppressErrorRendering: true });
+  mermaid.initialize(diagramConfig(dark));
   const { svg } = await mermaid.render(`rich-diagram-${nextId++}`, code);
-  return svg;
+  if (fitOf(svg) >= READABLE || !LEFT_TO_RIGHT.test(code)) return svg;
+  try {
+    const turned = (await mermaid.render(`rich-diagram-${nextId++}`, code.replace(LEFT_TO_RIGHT, "$1TB"))).svg;
+    return fitOf(turned) > fitOf(svg) ? turned : svg;
+  } catch {
+    return svg;
+  }
 }
 
 type Drawing = { state: "loading" } | { state: "drawn"; svg: string } | { state: "failed"; message: string };
 
-/** A diagram (flowchart, sequence, entity-relationship, Gantt ...) from mermaid source. */
+/**
+ * A diagram (flowchart, sequence, entity-relationship, Gantt ...) from mermaid source, in
+ * the app's own look (`diagramTheme.ts`). It can be moved and zoomed, opened large, and
+ * saved as a PNG (for a slide or a document) or an SVG.
+ */
 export const DiagramBlock = memo(function DiagramBlock({ code, title }: { code: string; title?: string }) {
   const dark = useComputedColorScheme("light") === "dark";
   const [drawing, setDrawing] = useState<Drawing>({ state: "loading" });
+  const [large, setLarge] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -40,6 +70,19 @@ export const DiagramBlock = memo(function DiagramBlock({ code, title }: { code: 
     };
   }, [code, dark]);
 
+  const name = fileBaseName(title, "diagram");
+  const savePng = (svg: string) => {
+    svgToPng(svg, dark ? "#242424" : "#ffffff").then(
+      (blob) => {
+        const url = URL.createObjectURL(blob);
+        downloadUrl(`${name}.png`, url);
+        // The browser has started the download by now; the URL only holds the memory.
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      () => toast.error("The picture could not be made", "Download the SVG instead."),
+    );
+  };
+
   return (
     <BlockFrame
       title={title}
@@ -47,19 +90,25 @@ export const DiagramBlock = memo(function DiagramBlock({ code, title }: { code: 
         <>
           <CopyIcon value={code} label="Copy diagram source" />
           {drawing.state === "drawn" && (
-            <BlockAction
-              label="Download SVG"
-              icon={IconDownload}
-              onClick={() => downloadText(`${fileBaseName(title, "diagram")}.svg`, drawing.svg, "image/svg+xml")}
-            />
+            <>
+              <BlockAction label="Download PNG" icon={IconPhotoDown} onClick={() => savePng(drawing.svg)} />
+              <BlockAction label="Download SVG" icon={IconDownload} onClick={() => downloadText(`${name}.svg`, drawing.svg, "image/svg+xml")} />
+              <BlockAction label="Open large" icon={IconArrowsMaximize} onClick={() => setLarge(true)} />
+            </>
           )}
         </>
       }
     >
       {drawing.state === "loading" && <BlockFallback />}
       {drawing.state === "drawn" && (
-        // The SVG is mermaid's own output, made under securityLevel "strict".
-        <Box style={{ overflowX: "auto", textAlign: "center" }} data-testid="diagram" dangerouslySetInnerHTML={{ __html: drawing.svg }} />
+        <>
+          <DiagramCanvas svg={drawing.svg} maxHeight={MAX_HEIGHT} />
+          <Modal opened={large} onClose={() => setLarge(false)} title={title ?? "Diagram"} size="calc(100vw - 96px)" centered>
+            <div className={classes.stage}>
+              <DiagramCanvas svg={drawing.svg} maxHeight={MAX_HEIGHT} fill wheel grow={2} />
+            </div>
+          </Modal>
+        </>
       )}
       {drawing.state === "failed" && (
         <>

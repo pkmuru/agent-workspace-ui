@@ -19,6 +19,11 @@ export interface ChartSeries {
   label: string;
 }
 
+/** A series or slice with the colour it is drawn in. */
+export interface DrawnSeries extends ChartSeries {
+  color: string;
+}
+
 export interface ChartPoint {
   [key: string]: string | number | null;
 }
@@ -36,6 +41,36 @@ export function pointsOf(data: readonly Row[], x: string, series: readonly Chart
     for (const s of series) point[s.key] = numberOf(row[s.key]);
     return point;
   });
+}
+
+/**
+ * The largest distance from zero the value axis has to reach: the largest value, or for
+ * stacked series the largest sum of a row's values on one side of zero.
+ */
+export function peakOf(points: readonly ChartPoint[], series: readonly ChartSeries[], stacked: boolean): number {
+  let peak = 0;
+  for (const point of points) {
+    let above = 0;
+    let below = 0;
+    for (const s of series) {
+      const value = point[s.key];
+      if (typeof value !== "number") continue;
+      if (!stacked) peak = Math.max(peak, Math.abs(value));
+      else if (value > 0) above += value;
+      else below -= value;
+    }
+    peak = Math.max(peak, above, below);
+  }
+  return peak;
+}
+
+export const formatValue = (value: number) => value.toLocaleString();
+
+const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+
+/** How the value axis writes its ticks: in full, or short (10K, 1.5M) on an axis that reaches 10,000. One style per axis. */
+export function tickFormatOf(peak: number): (value: number) => string {
+  return peak >= 10_000 ? (value) => compact.format(value) : formatValue;
 }
 
 export interface Slice {

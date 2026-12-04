@@ -1,6 +1,6 @@
 import { Anchor, Code, Typography } from "@mantine/core";
 import { Lexer } from "marked";
-import { type ComponentType, memo, useMemo } from "react";
+import { type ComponentType, createContext, memo, useContext, useMemo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import classes from "./Markdown.module.css";
@@ -13,6 +13,41 @@ export function textContent(node: unknown): string {
   return Array.isArray(n.children) ? n.children.map(textContent).join("") : "";
 }
 
+/** The fence components of the block being rendered and the block's source: what a fence inside other markdown needs. */
+const BlockContext = createContext<{ text: string; fences: Record<string, ComponentType<{ body: string }>> } | null>(null);
+
+type CodeNode = Parameters<Extract<Components["pre"], (...args: never[]) => unknown>>[0]["node"];
+
+/**
+ * The component for a fence that is not a block of its own: one inside a list item or a
+ * quote, or in text that is rendered whole. Null for a language without a component and
+ * for a fence that is still streaming (its source does not end in a closing line yet).
+ */
+function innerFence(block: { text: string; fences: Record<string, ComponentType<{ body: string }>> }, node: CodeNode) {
+  const code = node?.children[0];
+  const names = code?.type === "element" ? code.properties.className : undefined;
+  const language = (Array.isArray(names) ? names : []).map(String).find((name) => name.startsWith("language-"));
+  const lang = language?.slice("language-".length).toLowerCase();
+  if (lang === undefined || !Object.hasOwn(block.fences, lang)) return null;
+  const start = node?.position?.start.offset;
+  const end = node?.position?.end.offset;
+  if (start === undefined || end === undefined) return null;
+  const lines = block.text.slice(start, end).trimEnd().split("\n");
+  const open = /^(`{3,}|~{3,})/.exec(lines[0]);
+  // The last line, without the indent or quote marks of what it sits in.
+  const last = lines[lines.length - 1].replace(/^[ \t>]*/, "").trimEnd();
+  const closed = open !== null && lines.length > 1 && last.length >= open[1].length && last === open[1][0].repeat(last.length);
+  return closed ? block.fences[lang] : null;
+}
+
+/** Fenced code: one block element with the raw text, or what its language draws (a diagram, a chart). */
+function Pre({ node }: { node?: CodeNode }) {
+  const block = useContext(BlockContext);
+  const body = textContent(node?.children[0]).replace(/\n$/, "");
+  const Fence = block ? innerFence(block, node) : null;
+  return Fence ? <Fence body={body} /> : <Code block>{body}</Code>;
+}
+
 // Created once: new plugin/component objects on every render make react-markdown
 // rebuild its pipeline and React remount the overridden elements.
 const remarkPlugins = [remarkGfm];
@@ -22,8 +57,8 @@ const components: Components = {
       {children}
     </Anchor>
   ),
-  // Fenced code: one block element with the raw text (react-markdown wraps it in <pre><code>).
-  pre: ({ node }) => <Code block>{textContent(node?.children[0]).replace(/\n$/, "")}</Code>,
+  // react-markdown wraps fenced code in <pre><code>.
+  pre: Pre,
   code: ({ children }) => <Code>{children}</Code>,
   // Never load remote images from model output: an injected image URL can carry
   // conversation data to another server. Show them as links instead.
@@ -88,16 +123,23 @@ function componentsFor(extensions: MarkdownExtensions | undefined): Components {
 }
 
 const MarkdownBlock = memo(function MarkdownBlock({ text, extensions }: { text: string; extensions?: MarkdownExtensions }) {
-  const fence = extensions?.fences ? closedFence(text) : null;
-  if (fence && extensions?.fences && Object.hasOwn(extensions.fences, fence.lang)) {
-    const Fence = extensions.fences[fence.lang];
+  const fences = extensions?.fences;
+  const inner = useMemo(() => (fences ? { text, fences } : null), [text, fences]);
+  const fence = fences ? closedFence(text) : null;
+  // Models also write "Mermaid".
+  const lang = fence?.lang.toLowerCase();
+  if (fences && fence && lang !== undefined && Object.hasOwn(fences, lang)) {
+    const Fence = fences[lang];
     return <Fence body={fence.body} />;
   }
   if (!fence && extensions?.quietFences && isOpenFenceOf(text, extensions.quietFences)) return null;
   return (
-    <ReactMarkdown remarkPlugins={remarkPlugins} components={componentsFor(extensions)}>
-      {text}
-    </ReactMarkdown>
+    // A fence deeper in this block (in a list item, or in text rendered whole) finds its component through the context.
+    <BlockContext.Provider value={inner}>
+      <ReactMarkdown remarkPlugins={remarkPlugins} components={componentsFor(extensions)}>
+        {text}
+      </ReactMarkdown>
+    </BlockContext.Provider>
   );
 });
 
