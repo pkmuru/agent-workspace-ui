@@ -4,7 +4,8 @@ import { theme } from "@/ui/theme";
 
 /*
  * How a diagram looks: the app's own type and greys, with colour kept for what it means.
- * A step is a white card, a decision is amber, and the parties of a sequence are ink.
+ * A step is a white card (it comes forward under the pointer), a decision is amber, and
+ * the parties of a sequence are ink.
  * Mermaid's stock theme (lilac boxes, yellow notes) is not used.
  */
 const INK = "#1c1c1c";
@@ -87,6 +88,20 @@ const light = {
   // Entity-relationship: plain rows under a soft header.
   attributeBackgroundColorOdd: WHITE,
   attributeBackgroundColorEven: SOFTER,
+  // An xychart that mermaid still draws (bars with a line over them) wears the chart colours too.
+  xyChart: {
+    backgroundColor: "transparent",
+    titleColor: INK,
+    xAxisTitleColor: TEXT_2,
+    xAxisLabelColor: TEXT_2,
+    xAxisTickColor: HAIRLINE,
+    xAxisLineColor: BORDER,
+    yAxisTitleColor: TEXT_2,
+    yAxisLabelColor: TEXT_2,
+    yAxisTickColor: HAIRLINE,
+    yAxisLineColor: BORDER,
+    plotColorPalette: SERIES_COLORS.light.join(","),
+  },
   // Pies wear the chart colours.
   ...pie,
   pieStrokeColor: WHITE,
@@ -110,6 +125,15 @@ const css = `
   }
   .node polygon.label-container:not(.outer-path) { fill: ${AMBER_SOFT}; stroke: ${AMBER}; }
   .nodeLabel, .node .label text { font-weight: 500; }
+  .node .label-container, .statediagram-state .basic, rect.actor, .entityBox, .task {
+    transition: stroke 120ms ease, stroke-width 120ms ease, filter 120ms ease;
+  }
+  .node:hover .label-container, .statediagram-state:hover .basic, .entityBox:hover {
+    stroke: ${INK};
+    stroke-width: 2px;
+    filter: drop-shadow(0 3px 8px rgba(28, 28, 28, 0.2));
+  }
+  .task:hover { filter: brightness(1.08) drop-shadow(0 2px 4px rgba(28, 28, 28, 0.25)); }
   .edgePaths path.flowchart-link, .transition, .relationshipLine { stroke-width: 1.5px; }
   .edgeLabel, .edgeLabel p, .edgeLabel text, .edgeLabel tspan { fill: ${TEXT_2}; color: ${TEXT_2}; font-size: 12px; }
   .cluster rect { rx: 10px; ry: 10px; stroke-dasharray: 4 3; }

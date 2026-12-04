@@ -1,7 +1,7 @@
 import { type CSSProperties, useMemo, useState } from "react";
 import { Pie, PieChart, type PieSectorShapeProps, Sector, Tooltip } from "recharts";
 import classes from "./chart.module.css";
-import { type Slice, formatValue, tickFormatOf } from "./chartData";
+import { type Slice, formatShare, formatValue, tickFormatOf } from "./chartData";
 import { ChartTooltip } from "./ChartTooltip";
 
 export interface DrawnSlice extends Slice {
@@ -27,7 +27,7 @@ export function ShareChart({ slices, donut }: { slices: readonly DrawnSlice[]; d
   const [active, setActive] = useState<number | null>(null);
   const total = useMemo(() => slices.reduce((sum, slice) => sum + slice.value, 0), [slices]);
   const data = useMemo(() => slices.map((slice) => ({ name: slice.name, value: slice.value, fill: slice.color })), [slices]);
-  const shareOf = (value: number) => `${total > 0 ? Math.round((value / total) * 100) : 0}%`;
+  const shareOf = (value: number) => formatShare(value, total);
   const shown = active === null ? undefined : slices[active];
 
   return (

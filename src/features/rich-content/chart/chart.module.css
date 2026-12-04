@@ -250,7 +250,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   flex: 1 1 220px;
-  max-width: 300px;
+  max-width: 400px;
   font-size: var(--mantine-font-size-xs);
 }
 
@@ -273,10 +273,9 @@
   opacity: 0.5;
 }
 
+/* A long name wraps: an agent may have put the amount in it. */
 .sliceName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .sliceValue {

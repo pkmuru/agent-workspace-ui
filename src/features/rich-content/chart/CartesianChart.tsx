@@ -17,7 +17,7 @@ import {
   YAxis,
 } from "recharts";
 import classes from "./chart.module.css";
-import { type ChartPoint, type DrawnSeries, peakOf, tickFormatOf } from "./chartData";
+import { type ChartPoint, type DrawnSeries, formatShare, peakOf, tickFormatOf } from "./chartData";
 import { ChartTooltip } from "./ChartTooltip";
 
 export type CartesianKind = "bar" | "line" | "area";
@@ -69,7 +69,7 @@ function PointTooltip({ active, payload, label, series, stack, picked }: {
   const shares = whole && total > 0 && values.every((value) => (value ?? 0) >= 0);
   const rows = series.map((s, at) => {
     const value = values[at];
-    return { key: s.key, name: s.label, color: s.color, value, note: shares && value !== null ? `${Math.round((value / total) * 100)}%` : undefined };
+    return { key: s.key, name: s.label, color: s.color, value, note: shares && value !== null ? formatShare(value, total) : undefined };
   });
   return <ChartTooltip label={label === undefined ? undefined : String(label)} rows={rows} total={whole ? total : undefined} picked={picked} />;
 }

@@ -88,6 +88,8 @@ flowchart LR
   double quotes: `check{"KYC complete?"}`.
 - At most about 20 nodes. A larger picture is two diagrams.
 - No HTML in labels and no `click` lines: they are not applied.
+- Never a mermaid `pie` or `xychart-beta` for numbers: write a `chart` block (see Chart). It
+  has a legend, exact values on hover and the data as a table.
 - No colours or styles (`style`, `classDef`, `%%{init}%%`): the screen sets them, and a fixed
   colour can be unreadable in dark mode.
 

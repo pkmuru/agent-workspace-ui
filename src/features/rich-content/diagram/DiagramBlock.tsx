@@ -1,8 +1,9 @@
 import { Modal, Text, useComputedColorScheme } from "@mantine/core";
 import { IconArrowsMaximize, IconDownload, IconPhotoDown } from "@tabler/icons-react";
-import { memo, useEffect, useState } from "react";
+import { Suspense, memo, useEffect, useMemo, useState } from "react";
 import { BlockAction, BlockFrame } from "@/features/rich-content/BlockFrame";
-import { BlockFallback } from "@/features/rich-content/lazyBlocks";
+import { chartOfMermaid } from "@/features/rich-content/chart/mermaidChart";
+import { BlockFallback, LazyChart } from "@/features/rich-content/lazyBlocks";
 import { downloadText, downloadUrl } from "@/features/rich-content/download";
 import { fileBaseName } from "@/features/rich-content/table/csv";
 import { CodePreview } from "@/ui/CodePreview";
@@ -50,11 +51,31 @@ async function drawDiagram(code: string, dark: boolean): Promise<string> {
 type Drawing = { state: "loading" } | { state: "drawn"; svg: string } | { state: "failed"; message: string };
 
 /**
+ * What mermaid source shows. A pie or an xychart is a chart, so it is drawn as one (to
+ * point at, with a legend and "Show data"), not as mermaid's still picture; everything
+ * else is a diagram.
+ */
+export const DiagramBlock = memo(function DiagramBlock({ code, title }: { code: string; title?: string }) {
+  const chart = useMemo(() => {
+    const read = chartOfMermaid(code);
+    return read && title ? { ...read, title } : read;
+  }, [code, title]);
+  if (chart) {
+    return (
+      <Suspense fallback={<BlockFallback height={280} />}>
+        <LazyChart block={chart} />
+      </Suspense>
+    );
+  }
+  return <MermaidDiagram code={code} title={title} />;
+});
+
+/**
  * A diagram (flowchart, sequence, entity-relationship, Gantt ...) from mermaid source, in
  * the app's own look (`diagramTheme.ts`). It can be moved and zoomed, opened large, and
  * saved as a PNG (for a slide or a document) or an SVG.
  */
-export const DiagramBlock = memo(function DiagramBlock({ code, title }: { code: string; title?: string }) {
+const MermaidDiagram = memo(function MermaidDiagram({ code, title }: { code: string; title?: string }) {
   const dark = useComputedColorScheme("light") === "dark";
   const [drawing, setDrawing] = useState<Drawing>({ state: "loading" });
   const [large, setLarge] = useState(false);

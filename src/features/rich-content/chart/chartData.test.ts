@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChartBlock } from "@/features/rich-content/blockSchema";
-import { MAX_SERIES, peakOf, pointsOf, seriesOf, slicesOf, tickFormatOf } from "./chartData";
+import { MAX_SERIES, formatShare, peakOf, pointsOf, seriesOf, slicesOf, tickFormatOf } from "./chartData";
 
 describe("seriesOf", () => {
   it("labels a series with its key when it has no label, and draws at most eight", () => {
@@ -46,6 +46,17 @@ describe("tickFormatOf", () => {
     expect(tickFormatOf(9_999)(2500)).toBe((2500).toLocaleString());
     expect(tickFormatOf(10_000)(2500)).toMatch(/^2[.,]5\s?K$/i);
     expect(tickFormatOf(4_000_000)(1_500_000)).toMatch(/^1[.,]5\s?M$/i);
+  });
+});
+
+describe("formatShare", () => {
+  it("rounds a large share and keeps a decimal for a small one", () => {
+    expect(formatShare(59.01, 100)).toBe("59%");
+    expect(formatShare(6.06, 100)).toBe("6.1%");
+    expect(formatShare(0.79, 100)).toBe("0.8%");
+    expect(formatShare(0.012, 100)).toBe("<0.1%");
+    expect(formatShare(0, 100)).toBe("0%");
+    expect(formatShare(5, 0)).toBe("0%");
   });
 });
 

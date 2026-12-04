@@ -143,8 +143,13 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   `features/chat/ToolOutput.tsx` shows it (`Blocks.tsx`) for a tool that has no view of its own
   in the registry. `table/DataTableBlock.tsx` (mantine-datatable) sorts, pages, copies for Excel
   and downloads CSV (`table/csv.ts`, which stops text from running as a formula);
-  `chart/ChartBlock.tsx` (`@mantine/charts`) has "Show data", the same rows as a table;
-  `diagram/DiagramBlock.tsx` draws mermaid with `securityLevel: "strict"`; `image/ImageBlock.tsx`
+  `chart/ChartBlock.tsx` (Recharts: `CartesianChart.tsx` for bars, lines and areas, `ShareChart.tsx`
+  for a pie or donut) lets the reader switch between bars, lines and areas, point at a legend entry
+  to pick a series out or click it to hide it, and has "Show data", the same rows as a table;
+  `diagram/DiagramBlock.tsx` draws mermaid with `securityLevel: "strict"` in the app's own look
+  (`diagramTheme.ts`), on a view that can be moved and zoomed (`DiagramCanvas.tsx`), opened large
+  and saved as PNG or SVG (`diagramImage.ts`); a mermaid `pie` or `xychart-beta` is read as a
+  chart block (`chart/mermaidChart.ts`) and drawn by `ChartBlock`; `image/ImageBlock.tsx`
   shows image data only (base64, 5 MB at most), never a URL. The three libraries load with the
   first block that needs them (`lazyBlocks.tsx`, and `import("mermaid")`). A new kind of block
   is a schema in `blockSchema.ts`, a component in its own part and a case in `Blocks.tsx`.
@@ -188,7 +193,8 @@ pace with the stream):
   never loaded.
 - A ` ```mermaid ` or ` ```chart ` fence is drawn only once its closing line is there
   (`closedFence` in `ui/Markdown.tsx`); while it streams it is a code block, so no diagram is
-  drawn per token. A ` ```followups ` fence shows nothing until then (`quietFences`). The `extensions` object given to `Markdown` is created once (`RichMarkdown.tsx`).
+  drawn per token. The same holds for a fence inside a list item or in an answer rendered whole
+  (`innerFence`: the block's source says whether the fence is closed). A ` ```followups ` fence shows nothing until then (`quietFences`). The `extensions` object given to `Markdown` is created once (`RichMarkdown.tsx`).
 - A tool's blocks are checked once per call (`blocksOf`, a `WeakMap` on the call). An artifact
   is never compared or printed: `sameCall` looks only at whether it has arrived.
 - Raw text (tool call details, JSON fallback, inspector payloads) goes through `CodePreview`, which

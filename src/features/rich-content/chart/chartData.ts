@@ -66,6 +66,14 @@ export function peakOf(points: readonly ChartPoint[], series: readonly ChartSeri
 
 export const formatValue = (value: number) => value.toLocaleString();
 
+/** A part of a whole as a percentage: whole numbers from 10%, one decimal below, so a small part is not said as "0%". */
+export function formatShare(value: number, total: number): string {
+  if (!(total > 0) || !(value > 0)) return "0%";
+  const percent = (value / total) * 100;
+  if (percent >= 9.95) return `${Math.round(percent)}%`;
+  return percent < 0.05 ? "<0.1%" : `${percent.toFixed(1)}%`;
+}
+
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 
 /** How the value axis writes its ticks: in full, or short (10K, 1.5M) on an axis that reaches 10,000. One style per axis. */
