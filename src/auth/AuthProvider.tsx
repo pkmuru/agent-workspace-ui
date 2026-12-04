@@ -1,4 +1,4 @@
-import { type EventMessage, EventType, InteractionRequiredAuthError, InteractionStatus, InteractionType, type PublicClientApplication } from "@azure/msal-browser";
+import { AuthError, BrowserAuthErrorCodes, type EventMessage, EventType, InteractionRequiredAuthError, InteractionStatus, InteractionType, type PublicClientApplication } from "@azure/msal-browser";
 import { MsalProvider, useIsAuthenticated, useMsal } from "@azure/msal-react";
 import { Alert, Button, Center, Loader, Stack, Text } from "@mantine/core";
 import { IconAlertCircle, IconRefresh } from "@tabler/icons-react";
@@ -18,6 +18,19 @@ export function AuthProvider({ msal, children }: { msal: PublicClientApplication
 function messageOf(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   return "Sign-in did not complete.";
+}
+
+/**
+ * True when a silent token request failed in a way only a visit to Entra ID can fix.
+ *
+ * A refresh token lasts 24 hours. After that MSAL renews through a hidden iframe, and when
+ * Entra ID cannot answer inside it (session ended, third-party cookies blocked, a sign-in page
+ * that refuses to be framed) MSAL reports only "timed_out", not an interaction-required error.
+ */
+function needsInteraction(error: unknown): boolean {
+  if (error instanceof InteractionRequiredAuthError) return true;
+  // Offline, a redirect would only replace the app with the browser's error page.
+  return error instanceof AuthError && error.errorCode === BrowserAuthErrorCodes.timedOut && navigator.onLine;
 }
 
 /**
@@ -63,8 +76,8 @@ function MsalGate({ children }: { children: ReactNode }) {
         const result = await instance.acquireTokenSilent({ scopes, account: active });
         return result.accessToken;
       } catch (error) {
-        if (redirectIfNeeded && error instanceof InteractionRequiredAuthError) {
-          // Consent or MFA needed: hand over to Entra ID. The page navigates away.
+        if (redirectIfNeeded && needsInteraction(error)) {
+          // Consent, MFA or a fresh sign-in needed: hand over to Entra ID. The page navigates away.
           await instance.acquireTokenRedirect({ scopes, account: active });
         }
         throw error;
