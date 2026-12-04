@@ -148,7 +148,9 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   to pick a series out or click it to hide it, and has "Show data", the same rows as a table;
   `diagram/DiagramBlock.tsx` draws mermaid with `securityLevel: "strict"` in the app's own look
   (`diagramTheme.ts`), on a view that can be moved and zoomed (`DiagramCanvas.tsx`), opened large
-  and saved as PNG or SVG (`diagramImage.ts`); a mermaid `pie` or `xychart-beta` is read as a
+  and saved as PNG or SVG (`diagramImage.ts`); a flowchart mermaid refuses is tried again as
+  `mermaidRepair.ts` rewrites it (labels with brackets or quotes, a node called `end`), and
+  the ">" of a label is written as `#gt;` because mermaid drops it from SVG text; a mermaid `pie` or `xychart-beta` is read as a
   chart block (`chart/mermaidChart.ts`) and drawn by `ChartBlock`; `image/ImageBlock.tsx`
   shows image data only (base64, 5 MB at most), never a URL. The three libraries load with the
   first block that needs them (`lazyBlocks.tsx`, and `import("mermaid")`). A new kind of block

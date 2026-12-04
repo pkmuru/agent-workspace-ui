@@ -86,6 +86,8 @@ flowchart LR
   parties, `stateDiagram-v2` for states, `erDiagram` for a data model, `gantt` for a plan.
 - Node ids: short, letters and digits only. Put a label that has spaces or punctuation in
   double quotes: `check{"KYC complete?"}`.
+- Never name a node `end`, write arrows as `-->` (not "→"), and put no double quote inside a
+  label.
 - At most about 20 nodes. A larger picture is two diagrams.
 - No HTML in labels and no `click` lines: they are not applied.
 - Never a mermaid `pie` or `xychart-beta` for numbers: write a `chart` block (see Chart). It

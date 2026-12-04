@@ -13,16 +13,25 @@ import classes from "./diagram.module.css";
 import { DiagramCanvas } from "./DiagramCanvas";
 import { svgSize, svgToPng } from "./diagramImage";
 import { diagramConfig } from "./diagramTheme";
+import { keepComparisons, repairFlowchart } from "./mermaidRepair";
 
 let nextId = 0;
 /** The tallest a diagram gets in the conversation; the large view shows it in full. */
 const MAX_HEIGHT = 520;
+/** A long chain of steps may be taller, as far as its text needs to stay readable: the page scrolls past it. */
+const TALLEST = 960;
 /** Below this share of its drawn size the text of a diagram is hard to read. */
 const READABLE = 0.7;
 
 /** About the width of an answer: what a diagram has to fit in to be read without zooming. */
 const COLUMN = 720;
 const LEFT_TO_RIGHT = /^(\s*(?:flowchart|graph)\s+)(?:LR|RL)\b/m;
+
+/** The height a diagram may take: the usual one, or more for one that would be too small to read in it. */
+function heightFor(svg: string): number {
+  const size = svgSize(svg);
+  return size ? Math.min(TALLEST, Math.max(MAX_HEIGHT, size.height * READABLE)) : MAX_HEIGHT;
+}
 
 /** How much of its drawn size a diagram keeps when it is fitted in the conversation. */
 function fitOf(svg: string): number {
@@ -32,12 +41,18 @@ function fitOf(svg: string): number {
 
 /**
  * Draws mermaid source as SVG. The library is large, so it loads with the first diagram.
- * A left-to-right flowchart too wide to read in the conversation is also drawn top to
- * bottom, and the one that stays larger is kept.
+ * Source that mermaid refuses is tried again as `repairFlowchart` rewrites it (a model
+ * often writes a label the grammar rejects); in valid source `keepComparisons` saves the
+ * ">" of a label. A left-to-right flowchart too wide to read in
+ * the conversation is also drawn top to bottom, and the one that stays larger is kept.
  */
-async function drawDiagram(code: string, dark: boolean): Promise<string> {
+async function drawDiagram(source: string, dark: boolean): Promise<string> {
   const { default: mermaid } = await import("mermaid");
   mermaid.initialize(diagramConfig(dark));
+  const valid = await mermaid.parse(source, { suppressErrors: true });
+  const rewritten = valid ? keepComparisons(source) : repairFlowchart(source);
+  // Without a rewrite that parses, the source is drawn as it is: its own error is the one to show.
+  const code = rewritten && (await mermaid.parse(rewritten, { suppressErrors: true })) ? rewritten : source;
   const { svg } = await mermaid.render(`rich-diagram-${nextId++}`, code);
   if (fitOf(svg) >= READABLE || !LEFT_TO_RIGHT.test(code)) return svg;
   try {
@@ -123,7 +138,7 @@ const MermaidDiagram = memo(function MermaidDiagram({ code, title }: { code: str
       {drawing.state === "loading" && <BlockFallback />}
       {drawing.state === "drawn" && (
         <>
-          <DiagramCanvas svg={drawing.svg} maxHeight={MAX_HEIGHT} />
+          <DiagramCanvas svg={drawing.svg} maxHeight={heightFor(drawing.svg)} />
           <Modal opened={large} onClose={() => setLarge(false)} title={title ?? "Diagram"} size="calc(100vw - 96px)" centered>
             <div className={classes.stage}>
               <DiagramCanvas svg={drawing.svg} maxHeight={MAX_HEIGHT} fill wheel grow={2} />
