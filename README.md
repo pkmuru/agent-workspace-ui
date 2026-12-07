@@ -15,6 +15,7 @@ render as interactive components, not markdown:
 | Needs a person (`select_person`) | People picker searching **our** `/api/people` API | The tool calls `interrupt({type: "user_input", ...})`; the browser resumes with the pick |
 | Wants to `send_email` | Compose-style approval card: Send / Edit / Don't send | `HumanInTheLoopMiddleware` interrupt, resumed with `command.resume` |
 | Searches the IT knowledge base (helpdesk agent) | Article cards with the best match highlighted | Tool result rendered by tool name |
+| Makes a PowerPoint deck (catalog tool `documents_create_presentation`) | A file card: Download, then open it in PowerPoint from the browser's downloads | Our API builds and keeps the file (`POST /api/files/presentations`) and returns `{"ui": {"type": "file", "id", ...}}`; the card downloads it with our API's token |
 | Anything else | Unknown tools show as JSON until they get a renderer | — |
 
 The app talks to three services, each with its own access token:

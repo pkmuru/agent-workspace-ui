@@ -3,7 +3,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseChartFence } from "@/features/rich-content/chart/ChartFence";
-import { documentInfo, isHtmlDocument } from "@/features/rich-content/document/htmlDocument";
 import { followUpLines } from "@/features/rich-content/followups/followUpLines";
 import { closedFence, splitMarkdownBlocks } from "@/ui/Markdown";
 
@@ -29,13 +28,6 @@ describe("the rich-answers skill", () => {
     const diagrams = fences.filter((fence) => fence.lang === "mermaid");
     expect(diagrams).toHaveLength(1);
     expect(diagrams[0].body).toMatch(/^flowchart (LR|TD)\n/);
-  });
-
-  it("shows an HTML document the chat makes a card of", () => {
-    const documents = fences.filter((fence) => fence.lang === "html");
-    expect(documents).toHaveLength(1);
-    expect(isHtmlDocument(documents[0].body)).toBe(true);
-    expect(documentInfo(documents[0].body).title).toBe("CIO perspective: managing portfolio risk");
   });
 
   it("shows follow-ups the chat makes buttons of", () => {

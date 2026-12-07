@@ -10,13 +10,15 @@ Code is grouped by feature: each feature is one folder. The import rules below a
 ```
 src/
   main.tsx                   entry: config check, providers, render
-  app/                       the shell: App.tsx (layout, pages), useRoute.ts (URL), sidebar/
+  app/                       the shell: App.tsx (layout, the page and the chat window), useRoute.ts (URL),
+                             liveChats.ts (the chats kept mounted), sidebar/
   features/agents/           agent chooser, avatar, assistants hook
   features/threads/          threads hook and the chat row (ThreadLink, threadRow)
   features/chat/             a conversation: ChatView, transcript, composer, useAgentChat, the "/" menu
   features/tool-ui/          tool name -> UI: registry.tsx, plus email/, people/, knowledge/
   features/rich-content/     what an answer shows beyond text: blocks (blockSchema.ts), RichMarkdown;
-                             parts table/, chart/, diagram/, image/
+                             parts table/, chart/, diagram/, image/, document/ (HTML documents),
+                             file/ (Office files a tool made)
   features/projects/         project page, dialogs, hook, API calls and schema
   features/catalog/          the tool catalog; parts spec/ (pure logic), editor/, test-panel/
   features/skills/           the Skills pages; parts editor/ and spec/ (pure logic)
@@ -134,7 +136,8 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   raw call. Tools without an entry appear only in the group, named from the tool name (`search_drs`
   → "Search Drs").
 - `src/features/rich-content/`: tables, charts, diagrams and images in a conversation. A
-  **block** is one of them as data (`blockSchema.ts`, zod: `table`, `chart`, `diagram`, `image`).
+  **block** is one of them as data (`blockSchema.ts`, zod: `table`, `chart`, `diagram`, `image`,
+  `file`).
   A block reaches the user in two ways. The model writes it in its answer: `RichMarkdown.tsx`
   is `ui/Markdown` with extensions, where a markdown table becomes `table/MarkdownTable.tsx`,
   a ` ```mermaid ` fence a diagram and a ` ```chart ` fence (JSON) a chart. Or a tool returns it:
@@ -152,19 +155,48 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   `mermaidRepair.ts` rewrites it (labels with brackets or quotes, a node called `end`), and
   the ">" of a label is written as `#gt;` because mermaid drops it from SVG text; a mermaid `pie` or `xychart-beta` is read as a
   chart block (`chart/mermaidChart.ts`) and drawn by `ChartBlock`; `image/ImageBlock.tsx`
-  shows image data only (base64, 5 MB at most), never a URL. The three libraries load with the
+  shows image data only (base64, 5 MB at most), never a URL; `file/FileBlock.tsx` is an Office
+  file a tool made (a PowerPoint deck from the catalog tool `documents_create_presentation`,
+  which our API builds). Our API keeps the
+  file and the block holds only its id: the card downloads it from `GET /api/files/{id}` with the
+  user's API token (`file/filesApi.ts`), never from a URL, so the token cannot go to a host an
+  agent names. The user opens it in the Office app from the browser's downloads (Office cannot
+  send our token, so there is no "open in PowerPoint" link). The three libraries load with the
   first block that needs them (`lazyBlocks.tsx`, and `import("mermaid")`). A new kind of block
   is a schema in `blockSchema.ts`, a component in its own part and a case in `Blocks.tsx`.
   A ` ```followups ` fence at the end of an answer (one line per follow-up) becomes buttons that
   send the line (`followups/`): `Transcript.tsx` gives `FollowUpContext` the send action for the
   last turn and `null` for the turns before it, so only the newest answer offers them, and not
-  while a run is active or waits for an answer. The skill editor's preview (`SkillPane.tsx`)
+  while a run is active or waits for an answer. A ` ```html ` fence that holds a whole page
+  (a doctype, `<html>` or `<body>`) is a card (`document/DocumentCard.tsx`); a snippet stays
+  code. The card opens the page in `ChatView`'s panel (`DocumentPreviewContext`): beside the
+  conversation, over it in a window narrower than 75em, and a docked window expands for it
+  and docks again when it closes. Side by side the document takes half the width, from 420px to
+  1100px (a page is seldom designed wider), and the conversation keeps at least 400px; the line
+  between them can be dragged (`features/chat/DocumentDivider.tsx`, the width kept in this
+  browser, a double-click resets it). The page is shown in an iframe with `srcdoc` and
+  `sandbox="allow-popups allow-popups-to-escape-sandbox"` (no scripts, forms or same origin), after
+  `prepareForPreview` (`document/htmlDocument.ts`) has put a content security policy first in its
+  `<head>` (inline styles, `data:` images and fonts, nothing else), removed scripts, `<base>`,
+  `<link>`, `<meta http-equiv>` and embedded frames, and made web links open in a new tab. There is
+  no "open in a new tab" for the page: a `blob:` URL would run with the app's origin; Download
+  saves the source. Without a chat (the skill editor) the card opens the page in a dialog.
+  The skill editor's preview (`SkillPane.tsx`)
   uses `RichMarkdown` too, so an author sees a skill's examples as the user will; there the
   buttons do nothing. What the agents are told about all of this is the `rich-answers` skill,
   kept in `docs/skills/rich-answers/` (publish it on the Skills page); `skillExamples.test.ts`
   reads its examples as the chat would.
-- URL: `?agent=<assistant id>&thread=<thread id>`; `?project=<id>` is a project page and
-  `?agent=…&project=<id>` a new chat that is filed in that project once the server creates it;
+- The shell shows a page and a chat window (`app/App.tsx`, `App.module.css`). The page is Home
+  (the agent chooser), a project's page or one of the catalog pages. The window covers the page
+  ("full") or is docked beside it ("side"; under `sm` a bar under the page), and stays until the
+  user closes it: going to a page docks it, and `ChatView` is never remounted for it, so an
+  answer keeps streaming. The page under a full window stays mounted, hidden, with its unsaved
+  edits. One chat is open at a time; a chat still answering when another is opened or the window
+  is closed stays mounted, hidden, until its run settles (`app/liveChats.ts`), and its row says
+  "answering". A reload or closing the tab still ends a run (`useStream` cancels it).
+- URL: the page, then the chat: `agent=<assistant id>&thread=<thread id>` and `chat=side` when
+  the window is docked. `?project=<id>` is a project page and
+  `?agent=…&project=<id>` a new chat over it, filed in that project once the server creates it;
   `?catalog=…` is the tool catalog and `?skills…` the Skills pages (`app/useRoute.ts`, with
   `features/skills/skillsRoute.ts`: `?skills`, `?skills=agents`, `?skills&name=…[&file=…]` to
   read a skill, `&tab=edit[&file=…&refs=…]` its editor, `&tab=changes|history`).
@@ -197,6 +229,10 @@ pace with the stream):
   (`closedFence` in `ui/Markdown.tsx`); while it streams it is a code block, so no diagram is
   drawn per token. The same holds for a fence inside a list item or in an answer rendered whole
   (`innerFence`: the block's source says whether the fence is closed). A ` ```followups ` fence shows nothing until then (`quietFences`). The `extensions` object given to `Markdown` is created once (`RichMarkdown.tsx`).
+- A ` ```html ` document streams as a "Writing…" card (`streamingFences`, `openFence`), which
+  reads its title with a pattern, not a parser; one still open when the run has ended (stopped,
+  failed) is an "Unfinished" card that opens what arrived. The card of a closed one parses it once
+  (`documentInfo`); the preview's `srcdoc` is built once per document, and only when it is opened.
 - A tool's blocks are checked once per call (`blocksOf`, a `WeakMap` on the call). An artifact
   is never compared or printed: `sameCall` looks only at whether it has arrived.
 - Raw text (tool call details, JSON fallback, inspector payloads) goes through `CodePreview`, which
@@ -204,6 +240,9 @@ pace with the stream):
 - The event inspector subscribes only while open, renders the latest 500 rows, gets updates in
   batches, keeps full payloads for only the last 20 state and tool-result events, and builds
   "Copy" JSON on click.
+- A chat that is not shown is still rendered as its answer streams. Only chats that are
+  answering are kept (`nextLiveChats`); don't keep the others mounted. `ChatView` puts its
+  scroll position back when it is shown again.
 
 The transcript is not virtualised. Every message stays in the DOM, which is fine for normal
 conversation lengths and keeps browser find (Ctrl+F) working.
@@ -222,7 +261,9 @@ npm test          # architecture rules (src/test/architecture.test.ts),
                   # prompts: API calls, route URLs, which template writes whose prompt, the editor,
                   # chat "/" menu: /query rules, skill_selection, send with references, the composer,
                   # rich content: block schema, a tool's blocks, CSV and copy, sort order, chart data,
-                  # the markdown extensions (closed fence, table)
+                  # the file card (download with the token, expired file),
+                  # the markdown extensions (closed and streaming fence, table),
+                  # HTML documents (card, the preview's page and what it removes)
 npm run build     # typecheck + production build (emits index.html and redirect.html)
 ```
 

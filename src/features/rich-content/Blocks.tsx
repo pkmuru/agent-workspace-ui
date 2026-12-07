@@ -3,6 +3,7 @@ import { Suspense, memo } from "react";
 import type { Block } from "./blockSchema";
 import { BlockFallback, LazyChart, LazyDataTable } from "./lazyBlocks";
 import { DiagramBlock } from "@/features/rich-content/diagram/DiagramBlock";
+import { FileBlock } from "@/features/rich-content/file/FileBlock";
 import { ImageBlock } from "@/features/rich-content/image/ImageBlock";
 
 function BlockView({ block }: { block: Block }) {
@@ -23,6 +24,8 @@ function BlockView({ block }: { block: Block }) {
       return <DiagramBlock code={block.code} title={block.title} />;
     case "image":
       return <ImageBlock block={block} />;
+    case "file":
+      return <FileBlock block={block} />;
   }
 }
 

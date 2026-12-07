@@ -1,0 +1,116 @@
+/* A file a tool made (a PowerPoint deck): a card that downloads it. Looks like the HTML
+   document's card (document/document.module.css). */
+
+.card {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  width: 100%;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  text-align: left;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.card:hover:not([data-busy]) {
+  border-color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+  box-shadow: 0 6px 18px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 6%);
+  transform: translateY(-1px);
+}
+
+.card:active {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  transform: none;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+.card[data-busy] {
+  cursor: progress;
+}
+
+/* The file's icon, in the colour of the Office app that opens it. */
+.tile {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: linear-gradient(145deg, light-dark(#fff, var(--mantine-color-dark-5)), light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6)));
+  color: var(--app-color);
+}
+
+.card[data-app="powerpoint"] {
+  --app-color: #c43e1c;
+}
+
+.card[data-app="excel"] {
+  --app-color: #107c41;
+}
+
+.card[data-app="word"] {
+  --app-color: #185abd;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  display: block;
+}
+
+/* Looks like a button; the whole card is the button. It fills on hover. */
+.action {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding-inline: 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-default);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  color: var(--mantine-color-text);
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.card:hover:not([data-busy]) .action {
+  border-color: transparent;
+  background: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-contrast);
+}
+
+@container (max-width: 420px) {
+  .actionLabel {
+    display: none;
+  }
+
+  .action {
+    padding-inline: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .card:hover:not([data-busy]) {
+    transform: none;
+    transition: none;
+  }
+}

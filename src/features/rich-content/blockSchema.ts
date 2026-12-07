@@ -48,7 +48,29 @@ export const ImageBlockSchema = z.object({
   alt: z.string().optional(),
 });
 
-export const BlockSchema = z.discriminatedUnion("type", [TableBlockSchema, ChartBlockSchema, DiagramBlockSchema, ImageBlockSchema]);
+/** The Office files a tool may offer: PowerPoint, Excel, Word. */
+export const OFFICE_FILE_TYPES = [
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+] as const;
+
+export const FileBlockSchema = z.object({
+  type: z.literal("file"),
+  /**
+   * The file's id in our API, which keeps it for the user (GET /api/files/{id}). Never a URL:
+   * the download carries the user's token, so it goes to our API and nowhere else.
+   */
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+  name: z.string().min(1).max(200),
+  mime: z.enum(OFFICE_FILE_TYPES),
+  /** In bytes. */
+  size: z.number().int().nonnegative().optional(),
+  /** What it holds, in a few words: "7 slides". */
+  summary: z.string().max(200).optional(),
+});
+
+export const BlockSchema = z.discriminatedUnion("type", [TableBlockSchema, ChartBlockSchema, DiagramBlockSchema, ImageBlockSchema, FileBlockSchema]);
 
 export type Cell = z.infer<typeof CellSchema>;
 export type Row = z.infer<typeof RowSchema>;
@@ -56,6 +78,7 @@ export type TableBlock = z.infer<typeof TableBlockSchema>;
 export type ChartBlock = z.infer<typeof ChartBlockSchema>;
 export type DiagramBlock = z.infer<typeof DiagramBlockSchema>;
 export type ImageBlock = z.infer<typeof ImageBlockSchema>;
+export type FileBlock = z.infer<typeof FileBlockSchema>;
 export type Block = z.infer<typeof BlockSchema>;
 
 /** The valid blocks of a `ui` value (one block or a list); what does not fit the schema is left out. */
