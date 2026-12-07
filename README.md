@@ -159,7 +159,8 @@ The Agent Server must also allow `Accept` and `Last-Event-ID`, and must **expose
 - **HTML documents**: when an agent writes a whole HTML page, the answer shows a card with its
   title and first lines ("Writing…" while it streams). The card opens the page beside the chat
   (over it on a narrow screen; a docked chat expands for it), with **Preview** / **Code**, copy,
-  download as `.html`, and a button that gives it the whole width. The page shows as written but
+  download as `.html`, and a button that gives it the whole width. Drag the line between the
+  chat and the page to share the width differently; it is kept, and a double-click resets it. The page shows as written but
   runs no script and loads nothing from the web (images must be `data:` URLs); its web links
   open in a new tab.
 - **Projects**: each chat's "⋯" menu (**Move to project ▸**, **Remove from project**, delete), the

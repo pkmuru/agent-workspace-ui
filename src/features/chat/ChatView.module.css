@@ -19,13 +19,42 @@
   height: 100%;
 }
 
-/* Side by side: the conversation keeps a column, the document takes the rest. */
-.root[data-preview="split"] > .conversation {
-  flex: 0 0 clamp(360px, 40%, 560px);
+/* Side by side: the document takes half the width, from 420px (readable) to 1100px (a page is
+   seldom designed wider: more is empty margin), or the width the user dragged it to; the
+   conversation keeps at least 400px and has the rest. */
+.root[data-preview="split"] > .document {
+  position: relative;
+  flex: 0 0 var(--document-width, clamp(420px, 50%, 1100px));
+  min-width: 420px;
+  max-width: calc(100% - 400px);
+  border-left: 1px solid var(--mantine-color-default-border);
 }
 
-.root[data-preview="split"] > .document {
-  border-left: 1px solid var(--mantine-color-default-border);
+/* The line to drag, over the document's left border; wider than it looks, for the pointer. */
+.divider {
+  position: absolute;
+  inset: 0 auto 0 -5px;
+  width: 9px;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.divider:hover,
+.divider:focus-visible,
+.root[data-resizing] .divider {
+  outline: none;
+  background: linear-gradient(to right, transparent 3px, var(--mantine-primary-color-filled) 3px 6px, transparent 6px);
+}
+
+/* While dragged: the frame would take the pointer, and text would be selected. */
+.root[data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.root[data-resizing] iframe {
+  pointer-events: none;
 }
 
 /* No room for both, or the document uses the whole width. */

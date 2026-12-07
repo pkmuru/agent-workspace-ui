@@ -1,5 +1,5 @@
 import { ActionIcon, Box, Code, Group, ScrollArea, SegmentedControl, Text, Tooltip } from "@mantine/core";
-import { IconArrowLeft, IconArrowsMaximize, IconArrowsMinimize, IconDownload, IconFileTypeHtml, IconX } from "@tabler/icons-react";
+import { IconArrowLeft, IconArrowsMaximize, IconArrowsMinimize, IconBrowser, IconDownload, IconX } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { downloadText } from "@/features/rich-content/download";
 import { fileBaseName } from "@/features/rich-content/table/csv";
@@ -54,7 +54,7 @@ export function DocumentPanel({ doc, onClose, back = false, maximised, onToggleM
               </ActionIcon>
             </Tooltip>
           )}
-          <IconFileTypeHtml size={18} style={{ flexShrink: 0 }} aria-hidden />
+          <IconBrowser size={18} stroke={1.5} style={{ flexShrink: 0, color: "var(--mantine-color-red-6)" }} aria-hidden />
           <Text size="sm" fw={600} truncate>
             {doc.title}
           </Text>

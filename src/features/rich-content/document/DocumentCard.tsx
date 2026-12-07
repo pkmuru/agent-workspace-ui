@@ -1,5 +1,5 @@
 import { Badge, Box, Code, Loader, Modal, Text, UnstyledButton } from "@mantine/core";
-import { IconChevronRight, IconFileTypeHtml } from "@tabler/icons-react";
+import { IconBrowser, IconEye, IconLayoutSidebarRightExpand } from "@tabler/icons-react";
 import { useContext, useMemo, useState } from "react";
 import { DocumentPanel } from "./DocumentPanel";
 import { DocumentPreviewContext } from "./documentPreview";
@@ -24,7 +24,7 @@ export function HtmlDraft({ body }: { body: string }) {
   return (
     <Box className={classes.card} data-writing aria-busy>
       <span className={classes.tile} aria-hidden>
-        <Loader size={18} />
+        <Loader size={20} color="gray" />
       </span>
       <span className={classes.text}>
         <Text component="span" size="sm" fw={600} truncate className={classes.title}>
@@ -50,7 +50,7 @@ function DocumentCard({ source, unfinished = false }: { source: string; unfinish
       <UnstyledButton className={classes.card} data-shown={shown || undefined} aria-label={`Open the document ${info.title}`}
         onClick={() => (preview ? preview.open(doc) : setDialog(true))}>
         <span className={classes.tile} aria-hidden>
-          <IconFileTypeHtml size={22} />
+          <IconBrowser size={24} stroke={1.5} />
         </span>
         <span className={classes.text}>
           <Text component="span" size="sm" fw={600} truncate className={classes.title}>
@@ -62,22 +62,19 @@ function DocumentCard({ source, unfinished = false }: { source: string; unfinish
             </Text>
           )}
           <span className={classes.meta}>
-            <Badge component="span" size="xs" variant="light" radius="sm">
-              HTML
-            </Badge>
+            <Text component="span" size="xs" c="dimmed">
+              HTML document · {info.size}
+            </Text>
             {unfinished && (
               <Badge component="span" size="xs" variant="light" radius="sm" color="orange">
                 Unfinished
               </Badge>
             )}
-            <Text component="span" size="xs" c="dimmed">
-              {info.size}
-            </Text>
           </span>
         </span>
-        <span className={classes.open}>
-          {shown ? "Showing" : "Preview"}
-          {!shown && <IconChevronRight size={14} />}
+        <span className={classes.action}>
+          {shown ? <IconEye size={16} stroke={1.75} /> : <IconLayoutSidebarRightExpand size={16} stroke={1.75} />}
+          <span className={classes.actionLabel}>{shown ? "Showing" : "Preview"}</span>
         </span>
       </UnstyledButton>
       {/* No chat around it (a skill's preview): the document opens in a dialog. */}

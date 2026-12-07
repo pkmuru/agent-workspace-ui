@@ -1,7 +1,7 @@
 import { ActionIcon, Box, Button, Center, Group, Loader, ScrollArea, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconArrowsExchange, IconFolder, IconX } from "@tabler/icons-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { AgentAvatar } from "@/features/agents/AgentAvatar";
 import type { AgentInfo } from "@/features/agents/useAssistants";
@@ -12,6 +12,7 @@ import { ChatActionsContext } from "@/features/tool-ui/ChatActions";
 import { useAgentClient } from "@/lib/agent-server/AgentClientContext";
 import type { MessageReference, TranscriptItem } from "@/lib/agent-server/agentTypes";
 import { Composer } from "./Composer";
+import { DocumentDivider, storedDocumentWidth } from "./DocumentDivider";
 import type { SkillControls } from "./ContextChips";
 import { CONTEXT_SOURCES } from "./contextSources";
 import { EmptyState } from "./EmptyState";
@@ -62,6 +63,8 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
   // it where there is no room. Shown only while the window is full.
   const [preview, setPreview] = useState<HtmlDocument | null>(null);
   const [maximised, setMaximised] = useState(false);
+  const [documentWidth, setDocumentWidth] = useState(storedDocumentWidth);
+  const [resizing, setResizing] = useState(false);
   const narrow = !useMediaQuery(ROOM_FOR_SPLIT, true, { getInitialValueInEffect: false });
   const panelShown = preview !== null && view === "full";
   const layout = !panelShown ? "none" : narrow || maximised ? "cover" : "split";
@@ -153,7 +156,7 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
   return (
     <ChatActionsContext.Provider value={actions}>
       <DocumentPreviewContext.Provider value={documentPreview}>
-        <div className={classes.root} data-preview={layout} style={{ display: hidden ? "none" : undefined }}>
+        <div className={classes.root} data-preview={layout} data-resizing={resizing || undefined} style={{ display: hidden ? "none" : undefined }}>
           <Stack gap={0} className={classes.conversation}>
             <Group px={compact ? "sm" : { base: "sm", sm: "lg" }} py={8} gap="sm" wrap="nowrap" justify="space-between"
               style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}>
@@ -252,7 +255,8 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
             </Box>
           </Stack>
           {panelShown && preview && (
-            <div className={classes.document}>
+            <div className={classes.document} style={documentWidth ? ({ "--document-width": `${documentWidth}px` } as CSSProperties) : undefined}>
+              {layout === "split" && <DocumentDivider className={classes.divider} onResize={setDocumentWidth} onDragging={setResizing} />}
               <DocumentPanel key={preview.source} doc={preview} onClose={closeDocument} back={narrow} maximised={maximised}
                 onToggleMaximised={narrow ? undefined : () => setMaximised((m) => !m)} />
             </div>
