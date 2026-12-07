@@ -47,7 +47,7 @@ describe("an HTML document in an answer", () => {
   it("says it is being written while it streams", () => {
     show(<HtmlDraft body={"<!DOCTYPE html>\n<html><head><title>Risk view</title>"} />, { open: vi.fn(), shown: null, writing: true });
     expect(screen.getByText("Risk view")).toBeInTheDocument();
-    expect(screen.getByText("Writing… · 2 lines")).toBeInTheDocument();
+    expect(screen.getByText("Writing the document…")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 

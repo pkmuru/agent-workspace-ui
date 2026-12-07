@@ -87,7 +87,7 @@ export function DocumentPanel({ doc, onClose, back = false, maximised, onToggleM
       {/* Both stay mounted, so the page keeps its scroll position while the code is shown. */}
       <Box className={classes.panelBody}>
         <iframe className={classes.frame} title={doc.title} srcDoc={srcDoc}
-          sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer"
+          sandbox="allow-popups allow-popups-to-escape-sandbox"
           style={{ display: tab === "preview" ? undefined : "none" }} />
         <ScrollArea h="100%" style={{ display: tab === "code" ? undefined : "none" }}>
           <Code block className={classes.code}>

@@ -21,7 +21,6 @@ export function HtmlDraft({ body }: { body: string }) {
   if (!mayBeHtmlDocument(body)) return <Code block>{body}</Code>;
   if (!writing) return isHtmlDocument(body) ? <DocumentCard source={body} unfinished /> : <Code block>{body}</Code>;
   const title = draftTitle(body);
-  const lines = body.split("\n").length;
   return (
     <Box className={classes.card} data-writing aria-busy>
       <span className={classes.tile} aria-hidden>
@@ -32,7 +31,7 @@ export function HtmlDraft({ body }: { body: string }) {
           {title ?? "HTML document"}
         </Text>
         <Text component="span" size="xs" c="dimmed">
-          Writing… · {lines} {lines === 1 ? "line" : "lines"}
+          Writing the document…
         </Text>
       </span>
     </Box>
@@ -72,7 +71,7 @@ function DocumentCard({ source, unfinished = false }: { source: string; unfinish
               </Badge>
             )}
             <Text component="span" size="xs" c="dimmed">
-              {info.size} · {info.lines} lines
+              {info.size}
             </Text>
           </span>
         </span>

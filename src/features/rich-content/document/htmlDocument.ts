@@ -42,7 +42,6 @@ export interface DocumentInfo {
   /** The meta description, else the first paragraph with text; may be empty. */
   excerpt: string;
   size: string;
-  lines: number;
 }
 
 /** What the card says about a document. Parsed without running or loading anything. */
@@ -55,7 +54,6 @@ export function documentInfo(source: string): DocumentInfo {
     title: shorten(title, 120),
     excerpt: shorten(clean(description?.getAttribute("content")) || paragraph || "", 240),
     size: byteSize(source),
-    lines: source.split("\n").length,
   };
 }
 
@@ -79,7 +77,10 @@ const BASE_STYLE =
  */
 const REMOVED = "script, base, link, meta[http-equiv], iframe, frame, frameset, object, embed";
 
-/** Links that may open: on the web, mail or phone. Others (`javascript:`, `data:`, `file:`) lose their target. */
+/**
+ * Links that may open (on the web, mail or phone), in a new tab without a referrer: the only
+ * way out of the page. Others (`javascript:`, `data:`, `file:`) lose their target.
+ */
 const LINK = /^(https?:|mailto:|tel:)/i;
 
 /**
@@ -90,10 +91,6 @@ const LINK = /^(https?:|mailto:|tel:)/i;
 export function prepareForPreview(source: string): string {
   const doc = new DOMParser().parseFromString(source, "text/html");
   for (const element of doc.querySelectorAll(REMOVED)) element.remove();
-  // The document's own referrer policy would replace ours.
-  for (const meta of doc.querySelectorAll("meta[name]")) {
-    if (meta.getAttribute("name")?.toLowerCase() === "referrer") meta.remove();
-  }
   for (const link of doc.querySelectorAll("a[href], area[href]")) {
     const href = (link.getAttribute("href") ?? "").trim();
     if (href.startsWith("#")) continue;
@@ -107,11 +104,8 @@ export function prepareForPreview(source: string): string {
   const policy = doc.createElement("meta");
   policy.setAttribute("http-equiv", "Content-Security-Policy");
   policy.setAttribute("content", POLICY);
-  const referrer = doc.createElement("meta");
-  referrer.setAttribute("name", "referrer");
-  referrer.setAttribute("content", "no-referrer");
   const style = doc.createElement("style");
   style.textContent = BASE_STYLE;
-  doc.head.prepend(policy, referrer, style);
+  doc.head.prepend(policy, style);
   return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
 }

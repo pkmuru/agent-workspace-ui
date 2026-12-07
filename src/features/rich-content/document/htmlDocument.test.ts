@@ -36,7 +36,6 @@ describe("what the card says", () => {
     const info = documentInfo(PAGE);
     expect(info.title).toBe("CIO Perspective: Managing Portfolio Risk");
     expect(info.excerpt).toBe("CIO recommends a diversified, disciplined approach rather than concentrated market bets.");
-    expect(info.lines).toBe(13);
     expect(info.size).toMatch(/^\d+ bytes$/);
   });
 
@@ -73,14 +72,12 @@ describe("the page the preview shows", () => {
     const doc = parse(
       prepareForPreview(`<html><head>
         <meta http-equiv="refresh" content="0;url=https://example.com/?q=secret">
-        <meta name="referrer" content="unsafe-url">
         <base href="https://example.com/">
         <link rel="stylesheet" href="https://example.com/a.css">
         <script>alert(1)</script>
       </head><body><p>Hi</p><iframe src="https://example.com"></iframe><object data="x.swf"></object></body></html>`),
     );
     expect(doc.querySelectorAll("script, base, link, iframe, object, meta[http-equiv=refresh]")).toHaveLength(0);
-    expect([...doc.querySelectorAll("meta[name=referrer]")].map((m) => m.getAttribute("content"))).toEqual(["no-referrer"]);
     expect(doc.querySelectorAll("meta[http-equiv]")).toHaveLength(1);
     expect(doc.body.textContent).toContain("Hi");
   });

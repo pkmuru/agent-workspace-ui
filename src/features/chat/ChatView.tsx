@@ -1,6 +1,7 @@
 import { ActionIcon, Box, Button, Center, Group, Loader, ScrollArea, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconArrowsExchange, IconFolder, IconX } from "@tabler/icons-react";
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { AgentAvatar } from "@/features/agents/AgentAvatar";
 import type { AgentInfo } from "@/features/agents/useAssistants";
@@ -20,8 +21,8 @@ import { Transcript } from "./Transcript";
 import { type AgentChat, useAgentChat } from "./useAgentChat";
 import classes from "./ChatView.module.css";
 
-/** Narrower than this, a document covers the conversation instead of sharing the width with it. */
-const SPLIT_WIDTH = 960;
+/** A window this wide leaves room for a document beside the conversation (and the sidebar); narrower, it covers it. */
+const ROOM_FOR_SPLIT = "(min-width: 75em)";
 
 interface ChatViewProps {
   agent: AgentInfo;
@@ -52,7 +53,6 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
   const { getApiToken } = useAuth();
   const { client } = useAgentClient();
   const chat = useAgentChat({ client, assistantId: agent.id, threadId, onThreadId });
-  const root = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const pinnedToBottom = useRef(true);
   const savedTop = useRef(0);
@@ -62,7 +62,7 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
   // it where there is no room. Shown only while the window is full.
   const [preview, setPreview] = useState<HtmlDocument | null>(null);
   const [maximised, setMaximised] = useState(false);
-  const narrow = useNarrow(root, SPLIT_WIDTH, view);
+  const narrow = !useMediaQuery(ROOM_FOR_SPLIT, true, { getInitialValueInEffect: false });
   const panelShown = preview !== null && view === "full";
   const layout = !panelShown ? "none" : narrow || maximised ? "cover" : "split";
   // The conversation shares the width: its header is the docked one.
@@ -153,7 +153,7 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
   return (
     <ChatActionsContext.Provider value={actions}>
       <DocumentPreviewContext.Provider value={documentPreview}>
-        <div ref={root} className={classes.root} data-preview={layout} style={{ display: hidden ? "none" : undefined }}>
+        <div className={classes.root} data-preview={layout} style={{ display: hidden ? "none" : undefined }}>
           <Stack gap={0} className={classes.conversation}>
             <Group px={compact ? "sm" : { base: "sm", sm: "lg" }} py={8} gap="sm" wrap="nowrap" justify="space-between"
               style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}>
@@ -261,30 +261,6 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
       </DocumentPreviewContext.Provider>
     </ChatActionsContext.Provider>
   );
-}
-
-/**
- * Whether the element is narrower than `width`. Set only when that changes, not on every
- * pixel; measured again before paint when the window changes `view`, so a document opened
- * from the docked window does not flash over the conversation first.
- */
-function useNarrow(ref: RefObject<HTMLElement | null>, width: number, view: string): boolean {
-  const [narrow, setNarrow] = useState(false);
-  useLayoutEffect(() => {
-    const measured = ref.current?.getBoundingClientRect().width ?? 0;
-    // No width: the chat is not on screen, and what was measured stays.
-    if (measured > 0) setNarrow(measured < width);
-  }, [ref, width, view]);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width > 0) setNarrow(entry.contentRect.width < width);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref, width]);
-  return narrow;
 }
 
 /**
