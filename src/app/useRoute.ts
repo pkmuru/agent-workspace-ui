@@ -5,59 +5,96 @@ import { emptySkillsRoute, type SkillsRoute, parseSkillsRoute, writeSkillsRoute 
 import { mayLeave } from "@/lib/leaveGuard";
 
 /**
- * Where the user is, kept in the URL so reload and back/forward work:
- *   /                          agent chooser
- *   /?agent=<assistant id>     new chat with that agent
- *   /?agent=…&thread=<id>      an existing conversation
+ * Where the user is, kept in the URL so reload and back/forward work. There are two halves: the
+ * page, and the chat window that is open over it ("full") or docked beside it ("side").
+ *   /                          Home: the agent chooser
  *   /?project=<id>             a project's page
- *   /?agent=…&project=<id>     new chat in that project (kept after the thread is created)
  *   /?catalog=tools|backends…  the tool catalog (see features/catalog/catalogRoute.ts)
  *   /?skills…                  the Skills pages (see features/skills/skillsRoute.ts)
  *   /?prompts…                 the Agent prompts pages (see features/prompts/promptsRoute.ts)
+ * and after any of them:
+ *   agent=<assistant id>       a new chat with that agent
+ *   agent=…&thread=<id>        an existing conversation
+ *   chat=side                  the chat is docked beside the page; without it, it covers the page
+ * So /?agent=…&thread=… is a chat over Home, and /?agent=…&project=<id> a new chat over that
+ * project's page: a chat created while a project page is the page is filed in that project.
  */
+export type ChatViewMode = "full" | "side";
+
 export interface Route {
+  /** The open chat; no agent, no chat window. */
   agentId: string | null;
   threadId: string | null;
-  /** The project of a new chat, or the project page when there is no agent. */
+  /** Where the chat window is; "full" when there is none. */
+  chatView: ChatViewMode;
+  /** The page is this project's page. */
   projectId: string | null;
-  /** The tool catalog pages; the other fields are null then. */
+  /** The page is the tool catalog. */
   catalog: CatalogRoute | null;
-  /** The Skills pages; the other fields are null then. */
+  /** The page is one of the Skills pages. */
   skills: SkillsRoute | null;
-  /** The Agent prompts pages; the other fields are null then. */
+  /** The page is one of the Agent prompts pages. */
   prompts: PromptsRoute | null;
-  /** Changes whenever a different chat is opened; used as the chat view's key. */
+  /** Changes whenever a different chat is opened, and only then: a chat stays mounted across pages. */
   session: number;
 }
 
 export type Place = Omit<Route, "session">;
+type Page = Pick<Place, "projectId" | "catalog" | "skills" | "prompts">;
 
-const nowhere: Place = { agentId: null, threadId: null, projectId: null, catalog: null, skills: null, prompts: null };
+const noPage: Page = { projectId: null, catalog: null, skills: null, prompts: null };
+const nowhere: Place = { agentId: null, threadId: null, chatView: "full", ...noPage };
 
 /** The place a query string names. */
 export function readPlace(search: string): Place {
   const params = new URLSearchParams(search);
+  const agentId = params.get("agent");
+  const chat: Place = { ...nowhere, agentId, threadId: agentId ? params.get("thread") : null, chatView: agentId && params.get("chat") === "side" ? "side" : "full" };
   const catalog = parseCatalogRoute(params);
-  if (catalog) return { ...nowhere, catalog };
+  if (catalog) return { ...chat, catalog };
   const skills = parseSkillsRoute(params);
-  if (skills) return { ...nowhere, skills };
+  if (skills) return { ...chat, skills };
   const prompts = parsePromptsRoute(params);
-  if (prompts) return { ...nowhere, prompts };
-  return { ...nowhere, agentId: params.get("agent"), threadId: params.get("thread"), projectId: params.get("project") };
+  if (prompts) return { ...chat, prompts };
+  return { ...chat, projectId: params.get("project") };
 }
 
 /** The query string for a place (without "?"); the inverse of readPlace. */
 export function placeSearch(place: Place): string {
-  if (!place.catalog && place.skills) return writeSkillsRoute(place.skills);
-  if (!place.catalog && place.prompts) return writePromptsRoute(place.prompts);
   const params = new URLSearchParams();
-  if (place.catalog) writeCatalogRoute(place.catalog, params);
-  else {
-    if (place.agentId) params.set("agent", place.agentId);
-    if (place.agentId && place.threadId) params.set("thread", place.threadId);
-    if (place.projectId) params.set("project", place.projectId);
+  if (place.agentId) {
+    params.set("agent", place.agentId);
+    if (place.threadId) params.set("thread", place.threadId);
   }
-  return params.toString();
+  let page = "";
+  if (place.catalog) {
+    const catalog = new URLSearchParams();
+    writeCatalogRoute(place.catalog, catalog);
+    page = catalog.toString();
+  } else if (place.skills) page = writeSkillsRoute(place.skills);
+  else if (place.prompts) page = writePromptsRoute(place.prompts);
+  else if (place.projectId) params.set("project", place.projectId);
+  if (place.agentId && place.chatView === "side") params.set("chat", "side");
+  return [page, params.toString()].filter(Boolean).join("&");
+}
+
+/**
+ * Go to a page. The chat stays open: it docks at the side when the user went there ("push"), and
+ * stays where it is when the page only tidies its URL ("replace").
+ */
+export function withPage(place: Place, page: Partial<Page>, mode: "push" | "replace" = "push"): Place {
+  return { ...place, ...noPage, ...page, chatView: place.agentId && mode === "push" ? "side" : place.chatView };
+}
+
+/** Open a chat. The page stays; the chat takes the side if one is docked there, else it covers the page. */
+export function withChat(place: Place, agentId: string, threadId: string | null): Place {
+  return { ...place, agentId, threadId, chatView: place.agentId ? place.chatView : "full" };
+}
+
+/** The route after going to a place: a different chat is a new session; `fresh` is a new chat with the same agent. */
+export function nextRoute(prev: Route, place: Place, fresh = false): Route {
+  const sameChat = prev.agentId === place.agentId && prev.threadId === place.threadId;
+  return { ...place, session: fresh || !sameChat ? prev.session + 1 : prev.session };
 }
 
 function read(session: number): Route {
@@ -73,14 +110,20 @@ function write(place: Place, mode: "push" | "replace") {
 }
 
 export interface RouteActions {
-  /** Back to the agent chooser. */
+  /** Home, the agent chooser. An open chat docks at the side, as for every page below. */
   chooseAgent: () => void;
-  /** Start a new chat with an agent, optionally inside a project. */
+  /** Start a new chat with an agent, optionally inside a project (the page becomes that project's). */
   startChat: (agentId: string, projectId?: string | null) => void;
   openThread: (agentId: string, threadId: string) => void;
   openProject: (projectId: string) => void;
-  /** The server created the thread for the current new chat; keeps the chat mounted. */
-  threadCreated: (threadId: string) => void;
+  /** The server created the thread of the new chat opened in `session`; keeps the chat mounted. */
+  threadCreated: (threadId: string, session: number) => void;
+  /** Cover the page with the chat, or dock it beside the page. No history entry. */
+  setChatView: (view: ChatViewMode) => void;
+  /** Close the chat window; the page stays. */
+  closeChat: () => void;
+  /** The page is gone (its project was deleted): Home, without a history entry and without moving the chat. */
+  closePage: () => void;
   /**
    * A tool catalog page. "replace" changes the URL without a history entry and without asking
    * the leave guard (filters as they are typed, a new entry that was just saved).
@@ -95,6 +138,13 @@ export interface RouteActions {
 export function useRoute(): [Route, RouteActions] {
   const [route, setRoute] = useState<Route>(() => read(0));
   const current = useRef(window.location.href);
+  // The route as of the last change, for the actions: two in one event must see each other.
+  const latest = useRef(route);
+
+  const show = useCallback((place: Place, fresh = false) => {
+    latest.current = nextRoute(latest.current, place, fresh);
+    setRoute(latest.current);
+  }, []);
 
   useEffect(() => {
     const onPop = () => {
@@ -104,36 +154,46 @@ export function useRoute(): [Route, RouteActions] {
         return;
       }
       current.current = window.location.href;
-      setRoute((prev) => read(prev.session + 1));
+      show(readPlace(window.location.search));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  }, [show]);
 
-  const go = useCallback((place: Place, mode: "push" | "replace" = "push") => {
+  const go = useCallback((place: Place, mode: "push" | "replace" = "push", fresh = false) => {
     if (mode === "push" && !mayLeave(placeSearch(place))) return;
     write(place, mode);
     current.current = window.location.href;
-    setRoute((prev) => ({ ...place, session: prev.session + 1 }));
-  }, []);
+    show(place, fresh);
+  }, [show]);
 
-  const chat = (agentId: string | null, threadId: string | null, projectId: string | null): Place => ({ ...nowhere, agentId, threadId, projectId });
+  const toPage = useCallback((page: Partial<Page>, mode: "push" | "replace" = "push") => go(withPage(latest.current, page, mode), mode), [go]);
 
   const actions: RouteActions = {
-    chooseAgent: useCallback(() => go(chat(null, null, null)), [go]),
-    startChat: useCallback((agentId: string, projectId?: string | null) => go(chat(agentId, null, projectId ?? null)), [go]),
-    openThread: useCallback((agentId: string, threadId: string) => go(chat(agentId, threadId, null)), [go]),
-    openProject: useCallback((projectId: string) => go(chat(null, null, projectId)), [go]),
-    threadCreated: useCallback((threadId: string) => {
-      setRoute((prev) => {
-        write({ ...prev, threadId }, "replace");
-        current.current = window.location.href;
-        return { ...prev, threadId };
-      });
+    chooseAgent: useCallback(() => toPage({}), [toPage]),
+    startChat: useCallback((agentId: string, projectId?: string | null) => {
+      const page = projectId ? { ...noPage, projectId } : {};
+      go({ ...latest.current, ...page, agentId, threadId: null, chatView: "full" }, "push", true);
+    }, [go]),
+    openThread: useCallback((agentId: string, threadId: string) => go(withChat(latest.current, agentId, threadId)), [go]),
+    openProject: useCallback((projectId: string) => toPage({ projectId }), [toPage]),
+    threadCreated: useCallback((threadId: string, session: number) => {
+      const prev = latest.current;
+      // The user may have opened another chat before the server answered.
+      if (prev.session !== session || !prev.agentId || prev.threadId) return;
+      latest.current = { ...prev, threadId };
+      write(latest.current, "replace");
+      current.current = window.location.href;
+      setRoute(latest.current);
     }, []),
-    openCatalog: useCallback((catalog: CatalogRoute, mode: "push" | "replace" = "push") => go({ ...nowhere, catalog }, mode), [go]),
-    openSkills: useCallback((skills: SkillsRoute = emptySkillsRoute(), mode: "push" | "replace" = "push") => go({ ...nowhere, skills }, mode), [go]),
-    openPrompts: useCallback((prompts: PromptsRoute = emptyPromptsRoute(), mode: "push" | "replace" = "push") => go({ ...nowhere, prompts }, mode), [go]),
+    setChatView: useCallback((chatView: ChatViewMode) => {
+      if (latest.current.agentId && latest.current.chatView !== chatView) go({ ...latest.current, chatView }, "replace");
+    }, [go]),
+    closeChat: useCallback(() => go({ ...latest.current, agentId: null, threadId: null, chatView: "full" }), [go]),
+    closePage: useCallback(() => toPage({}, "replace"), [toPage]),
+    openCatalog: useCallback((catalog: CatalogRoute, mode: "push" | "replace" = "push") => toPage({ catalog }, mode), [toPage]),
+    openSkills: useCallback((skills: SkillsRoute = emptySkillsRoute(), mode: "push" | "replace" = "push") => toPage({ skills }, mode), [toPage]),
+    openPrompts: useCallback((prompts: PromptsRoute = emptyPromptsRoute(), mode: "push" | "replace" = "push") => toPage({ prompts }, mode), [toPage]),
   };
 
   return [route, actions];

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { emptyCatalogRoute } from "@/features/catalog/catalogRoute";
 import { emptySkillsRoute } from "@/features/skills/skillsRoute";
-import { type Place, placeSearch, readPlace } from "./useRoute";
+import { nextRoute, type Place, placeSearch, readPlace, withChat, withPage } from "./useRoute";
 
-const nowhere: Place = { agentId: null, threadId: null, projectId: null, catalog: null, skills: null, prompts: null };
+const nowhere: Place = { agentId: null, threadId: null, chatView: "full", projectId: null, catalog: null, skills: null, prompts: null };
 
 describe("route URLs", () => {
   it("reads and writes the Skills page as a bare ?skills", () => {
@@ -35,5 +35,61 @@ describe("route URLs", () => {
 
   it("drops a thread without an agent", () => {
     expect(placeSearch({ ...nowhere, threadId: "t1" })).toBe("");
+    expect(readPlace("?thread=t1")).toEqual(nowhere);
+  });
+});
+
+describe("a chat beside a page", () => {
+  const chat = { ...nowhere, agentId: "a1", threadId: "t1" };
+
+  it("keeps the chat in the URL of every page, docked or over it", () => {
+    const places: Place[] = [
+      { ...chat, chatView: "side" },
+      { ...chat, chatView: "side", projectId: "p1" },
+      { ...chat, chatView: "side", catalog: emptyCatalogRoute("tools") },
+      { ...chat, catalog: emptyCatalogRoute("tools") },
+      { ...chat, chatView: "side", skills: { ...emptySkillsRoute(), name: "contacts" } },
+      { ...chat, chatView: "side", prompts: readPlace("?prompts").prompts },
+    ];
+    for (const place of places) expect(readPlace(`?${placeSearch(place)}`)).toEqual(place);
+    expect(placeSearch(places[2])).toBe("catalog=tools&agent=a1&thread=t1&chat=side");
+    expect(placeSearch(places[4])).toBe("skills&name=contacts&agent=a1&thread=t1&chat=side");
+  });
+
+  it("reads the links of before as a chat over the page", () => {
+    expect(readPlace("?agent=a1&thread=t1&project=p1")).toEqual({ ...chat, projectId: "p1" });
+    expect(readPlace("?agent=a1&project=p1")).toEqual({ ...nowhere, agentId: "a1", projectId: "p1" });
+  });
+
+  it("docks a chat only when there is one", () => {
+    expect(readPlace("?catalog=tools&chat=side").chatView).toBe("full");
+    expect(placeSearch({ ...nowhere, chatView: "side" })).toBe("");
+  });
+
+  it("docks the open chat when the user goes to a page, not when a page tidies its URL", () => {
+    const catalog = emptyCatalogRoute("tools");
+    expect(withPage(chat, { catalog })).toEqual({ ...chat, chatView: "side", catalog });
+    expect(withPage(chat, { catalog }, "replace")).toEqual({ ...chat, catalog });
+    expect(withPage(nowhere, { catalog })).toEqual({ ...nowhere, catalog });
+    // One page at a time: the project page gives way to the catalog.
+    expect(withPage({ ...chat, projectId: "p1" }, { catalog }).projectId).toBeNull();
+  });
+
+  it("opens a chat over the page, or at the side when one is docked there", () => {
+    const page = { ...nowhere, skills: emptySkillsRoute() };
+    expect(withChat(page, "a1", "t1")).toEqual({ ...page, agentId: "a1", threadId: "t1" });
+    expect(withChat({ ...page, agentId: "a1", threadId: "t1", chatView: "side" }, "a2", "t2").chatView).toBe("side");
+  });
+
+  it("starts a session for another chat only", () => {
+    const route = { ...chat, session: 3 };
+    expect(nextRoute(route, withPage(chat, { catalog: emptyCatalogRoute("tools") })).session).toBe(3);
+    expect(nextRoute(route, { ...chat, chatView: "side" }).session).toBe(3);
+    expect(nextRoute(route, withChat(chat, "a1", "t2")).session).toBe(4);
+    expect(nextRoute(route, nowhere).session).toBe(4);
+    // A new chat with the same agent is another chat.
+    const fresh = { ...nowhere, agentId: "a1" };
+    expect(nextRoute({ ...fresh, session: 3 }, fresh).session).toBe(3);
+    expect(nextRoute({ ...fresh, session: 3 }, fresh, true).session).toBe(4);
   });
 });

@@ -1,4 +1,4 @@
-import { ActionIcon, Group, Menu, NavLink, Text } from "@mantine/core";
+import { ActionIcon, Group, Loader, Menu, NavLink, Text } from "@mantine/core";
 import { IconCheck, IconDots, IconFolder, IconFolderMinus, IconFolderPlus, IconFolderShare, IconTrash } from "@tabler/icons-react";
 import type { AgentInfo } from "@/features/agents/useAssistants";
 import type { ThreadSummary } from "./useThreads";
@@ -10,6 +10,8 @@ export interface ThreadLinkProps {
   thread: ThreadSummary;
   agent?: AgentInfo;
   active: boolean;
+  /** Its agent is answering right now (the chat may be in the background). */
+  busy?: boolean;
   /** The project the chat is in, if any. */
   project?: ProjectRef;
   /** Every project, for "Move to project". */
@@ -23,8 +25,8 @@ export interface ThreadLinkProps {
 }
 
 /** One chat in the sidebar or on a project page, with its "⋯" menu. */
-export function ThreadLink({ thread, agent, active, project, projects, onOpen, onDelete, onMove, onNewProject }: ThreadLinkProps) {
-  const waiting = thread.status === "interrupted";
+export function ThreadLink({ thread, agent, active, busy, project, projects, onOpen, onDelete, onMove, onNewProject }: ThreadLinkProps) {
+  const waiting = !busy && thread.status === "interrupted";
   const title = thread.title || "Untitled conversation";
   return (
     <NavLink
@@ -37,6 +39,14 @@ export function ThreadLink({ thread, agent, active, project, projects, onOpen, o
           <Text span size="xs" c="dimmed" truncate>
             {agent?.name ?? thread.graphId ?? "Unknown agent"}
           </Text>
+          {busy && (
+            <Group gap={4} wrap="nowrap" component="span" style={{ flexShrink: 0 }}>
+              <Text span size="xs" c="dimmed">
+                · answering
+              </Text>
+              <Loader size={10} aria-hidden />
+            </Group>
+          )}
           {waiting && (
             <Text span size="xs" c="orange" style={{ flexShrink: 0 }}>
               · needs you

@@ -1,0 +1,49 @@
+/* The page and, beside or over it, the chat window. data-chat says where the window is:
+   "none" (closed), "full" (it covers the page), "side" (docked beside it) or "bar" (docked
+   where there is no room beside the page: a bar under it). */
+.stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.page,
+.chat {
+  min-width: 0;
+  min-height: 0;
+}
+
+.page {
+  flex: 1;
+}
+
+/* Hidden, never unmounted: an unsaved edit on the page is still there when the chat is minimised. */
+.stage[data-chat="full"] > .page {
+  display: none;
+}
+
+/* Closed: the chats still answering stay mounted in it. */
+.stage[data-chat="none"] > .chat {
+  display: none;
+}
+
+.stage[data-chat="full"] > .chat {
+  flex: 1;
+}
+
+.stage[data-chat="side"] > .chat {
+  flex: none;
+  width: clamp(340px, 32vw, 460px);
+  border-left: 1px solid var(--mantine-color-default-border);
+}
+
+.stage[data-chat="bar"] {
+  flex-direction: column;
+}
+
+.stage[data-chat="bar"] > .chat {
+  flex: none;
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}

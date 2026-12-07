@@ -1,0 +1,34 @@
+/* The conversation and, beside it or over it, an HTML document it opened. The conversation
+   stays mounted in every layout (hidden with display: none), so nothing in it resets. */
+
+.root {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+}
+
+.conversation {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.document {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+/* Side by side: the conversation keeps a column, the document takes the rest. */
+.root[data-preview="split"] > .conversation {
+  flex: 0 0 clamp(360px, 40%, 560px);
+}
+
+.root[data-preview="split"] > .document {
+  border-left: 1px solid var(--mantine-color-default-border);
+}
+
+/* No room for both, or the document uses the whole width. */
+.root[data-preview="cover"] > .conversation {
+  display: none;
+}

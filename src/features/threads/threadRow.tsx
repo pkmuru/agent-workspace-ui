@@ -16,6 +16,8 @@ export interface ThreadRowContext {
   projectOf: (threadId: string) => ProjectRef | undefined;
   agentForThread: (thread: ThreadSummary) => AgentInfo | undefined;
   activeThreadId: string | null;
+  /** The chats whose agent is answering right now, open or in the background. */
+  busyThreadIds: ReadonlySet<string>;
   actions: ThreadActions;
 }
 
@@ -27,6 +29,7 @@ export function threadRow(thread: ThreadSummary, ctx: ThreadRowContext) {
       thread={thread}
       agent={ctx.agentForThread(thread)}
       active={thread.id === ctx.activeThreadId}
+      busy={ctx.busyThreadIds.has(thread.id)}
       project={ctx.projectOf(thread.id)}
       projects={ctx.projects}
       onOpen={() => ctx.actions.open(thread)}

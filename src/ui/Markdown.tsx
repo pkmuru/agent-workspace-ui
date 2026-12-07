@@ -78,6 +78,8 @@ export interface MarkdownExtensions {
   fences?: Record<string, ComponentType<{ body: string }>>;
   /** Languages of `fences` that show nothing until closed: their source would flash as code at the end of an answer. */
   quietFences?: readonly string[];
+  /** Fenced code by language, while it streams: this component shows in place of the code until the fence is closed. */
+  streamingFences?: Record<string, ComponentType<{ body: string }>>;
   /** Draws a table in place of the plain one. */
   table?: Components["table"];
 }
@@ -110,6 +112,20 @@ export function isOpenFenceOf(block: string, languages: readonly string[]): bool
   return block.includes("\n") ? languages.includes(open[1]) : languages.some((language) => language.startsWith(open[1]));
 }
 
+/**
+ * The language and the body so far of a block that is one fence still streaming: its
+ * language line is complete and its closing line not there yet. Null for anything else.
+ */
+export function openFence(block: string): { lang: string; body: string } | null {
+  const open = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)[^\n]*\n/.exec(block);
+  if (!open) return null;
+  const body = block.slice(open[0].length);
+  // A closing line: the fence is closed, or the block is more than one fence (text rendered whole).
+  const fenceChar = open[1][0] === "`" ? "`" : "~";
+  if (new RegExp(`^ {0,3}${fenceChar}{${open[1].length},}[ \\t]*$`, "m").test(body)) return null;
+  return { lang: open[2], body };
+}
+
 const extendedComponents = new WeakMap<MarkdownExtensions, Components>();
 
 function componentsFor(extensions: MarkdownExtensions | undefined): Components {
@@ -133,6 +149,13 @@ const MarkdownBlock = memo(function MarkdownBlock({ text, extensions }: { text: 
     return <Fence body={fence.body} />;
   }
   if (!fence && extensions?.quietFences && isOpenFenceOf(text, extensions.quietFences)) return null;
+  const streamingFences = extensions?.streamingFences;
+  const streaming = !fence && streamingFences ? openFence(text) : null;
+  const streamingLang = streaming?.lang.toLowerCase();
+  if (streamingFences && streaming && streamingLang !== undefined && Object.hasOwn(streamingFences, streamingLang)) {
+    const Streaming = streamingFences[streamingLang];
+    return <Streaming body={streaming.body} />;
+  }
   return (
     // A fence deeper in this block (in a list item, or in text rendered whole) finds its component through the context.
     <BlockContext.Provider value={inner}>

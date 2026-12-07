@@ -1,7 +1,7 @@
 import { MantineProvider } from "@mantine/core";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Markdown, type MarkdownExtensions, closedFence, isOpenFenceOf } from "./Markdown";
+import { Markdown, type MarkdownExtensions, closedFence, isOpenFenceOf, openFence } from "./Markdown";
 
 describe("closedFence", () => {
   it("reads the language and body of a closed fence", () => {
@@ -37,9 +37,28 @@ describe("isOpenFenceOf", () => {
   });
 });
 
+describe("openFence", () => {
+  it("reads the language and the body so far of a fence still streaming", () => {
+    expect(openFence("```html\n<!DOCTYPE html>\n<ht")).toEqual({ lang: "html", body: "<!DOCTYPE html>\n<ht" });
+    expect(openFence("~~~html\n")).toEqual({ lang: "html", body: "" });
+  });
+
+  it("is null before the language line is complete, once the fence is closed, and for other text", () => {
+    expect(openFence("```htm")).toBeNull();
+    expect(openFence("```html\n<p>Hi</p>\n```")).toBeNull();
+    expect(openFence("```html\n<p>Hi</p>\n```\n\n[1]: https://example.com")).toBeNull();
+    expect(openFence("A paragraph.")).toBeNull();
+  });
+});
+
 const EXTENSIONS: MarkdownExtensions = {
-  fences: { mermaid: ({ body }) => <div data-testid="diagram">{body}</div>, followups: ({ body }) => <div data-testid="followups">{body}</div> },
+  fences: {
+    mermaid: ({ body }) => <div data-testid="diagram">{body}</div>,
+    followups: ({ body }) => <div data-testid="followups">{body}</div>,
+    html: ({ body }) => <div data-testid="document">{body}</div>,
+  },
   quietFences: ["followups"],
+  streamingFences: { html: ({ body }) => <div data-testid="writing">{body}</div> },
   table: ({ children }) => <table data-testid="rich-table">{children}</table>,
 };
 
@@ -94,6 +113,19 @@ describe("Markdown extensions", () => {
       </MantineProvider>,
     );
     expect(screen.getByTestId("followups")).toHaveTextContent("Show it by region");
+  });
+
+  it("shows the streaming component of a fence while it streams, then its fence component", () => {
+    const { rerender } = show("Here it is:\n\n```HTML\n<!DOCTYPE html>\n<p>Hi", EXTENSIONS);
+    expect(screen.getByTestId("writing")).toHaveTextContent("<!DOCTYPE html> <p>Hi");
+    expect(screen.queryByTestId("document")).not.toBeInTheDocument();
+    rerender(
+      <MantineProvider>
+        <Markdown text={"Here it is:\n\n```HTML\n<!DOCTYPE html>\n<p>Hi</p>\n```"} extensions={EXTENSIONS} />
+      </MantineProvider>,
+    );
+    expect(screen.queryByTestId("writing")).not.toBeInTheDocument();
+    expect(screen.getByTestId("document")).toHaveTextContent("<!DOCTYPE html> <p>Hi</p>");
   });
 
   it("keeps a fence of another language, or one named like an object method, as code", () => {

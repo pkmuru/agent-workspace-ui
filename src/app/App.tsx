@@ -1,5 +1,5 @@
 import { ActionIcon, Alert, AppShell, Box, Burger, Button, Center, Group, Loader, Modal, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { IconAlertCircle, IconLayoutSidebarLeftExpand } from "@tabler/icons-react";
 import { Suspense, lazy, useCallback, useMemo, useState } from "react";
 import type { ProjectActions } from "@/app/sidebar/ProjectSection";
@@ -24,6 +24,8 @@ import { type ThreadSummary, useThreads } from "@/features/threads/useThreads";
 import { useAgentClient } from "@/lib/agent-server/AgentClientContext";
 import { BrandMark } from "@/ui/BrandMark";
 import { Toaster } from "@/ui/toast";
+import classes from "./App.module.css";
+import { type LiveChat, useLiveChats } from "./liveChats";
 import { useRoute } from "./useRoute";
 
 // Catalog admins only: loaded when first opened, so the chat does not carry it.
@@ -75,6 +77,11 @@ export function App() {
   const [desktopNav, desktopNavToggle] = useDisclosure(true);
   const [inspectorOpen, inspector] = useDisclosure(false);
   const [lastAgentId, setLastAgentId] = useState(readLastAgent);
+  const live = useLiveChats(route);
+  // Where the chat window is: over the page, beside it, or (no room beside it) a bar under it.
+  const roomBeside = useMediaQuery("(min-width: 48em)", true, { getInitialValueInEffect: false });
+  const chatView = !route.agentId ? null : route.chatView === "full" ? "full" : roomBeside ? "side" : "bar";
+  const pageShown = chatView !== "full";
 
   const agentsById = useMemo(() => new Map((assistants.agents ?? []).map((a) => [a.id, a])), [assistants.agents]);
   const agentForThread = useCallback(
@@ -92,22 +99,21 @@ export function App() {
   };
 
   const { moveThread } = projects;
-  const onThreadId = useCallback(
-    (threadId: string) => {
-      go.threadCreated(threadId);
-      // A new chat started inside a project is filed there as soon as the server creates it.
-      if (route.projectId) moveThread(threadId, route.projectId);
-      threads.refresh();
-    },
-    [go, threads, route.projectId, moveThread],
-  );
+  // Everything it needs comes from the chat itself: it may be in the background by now.
+  const onThreadId = (chat: LiveChat, threadId: string) => {
+    live.setThread(chat.session, threadId);
+    go.threadCreated(threadId, chat.session);
+    // A new chat started inside a project is filed there as soon as the server creates it.
+    if (chat.projectId) moveThread(threadId, chat.projectId);
+    threads.refresh();
+  };
 
-  // The project being looked at: its page, the project of the open chat, or of the new chat.
-  const chatProject = route.agentId
-    ? (projects.projectOf(route.threadId) ?? projects.projects.find((p) => p.id === route.projectId))
-    : undefined;
-  const pageProject = !route.agentId && route.projectId ? groups.projects.find((g) => g.project.id === route.projectId) : undefined;
-  const activeProjectId = route.agentId ? (chatProject?.id ?? null) : route.projectId;
+  // A chat's project: the one it is filed in, or the one a new chat will be filed in.
+  const projectOfChat = (chat: LiveChat) =>
+    projects.projectOf(chat.threadId) ?? (chat.threadId ? undefined : projects.projects.find((p) => p.id === chat.projectId));
+  const pageProject = route.projectId ? groups.projects.find((g) => g.project.id === route.projectId) : undefined;
+  // The project being looked at: its page, or the project of the chat that covers the page.
+  const activeProjectId = pageShown ? route.projectId : ((live.active && projectOfChat(live.active)?.id) ?? null);
 
   const threadActions: ThreadActions = {
     open: (thread) => {
@@ -121,7 +127,8 @@ export function App() {
       threads.remove(thread.id);
       // Drop the link too, so the project's count stays right.
       if (filed) moveThread(thread.id, null);
-      if (thread.id === route.threadId) go.chooseAgent();
+      live.forget(thread.id);
+      if (thread.id === route.threadId) go.closeChat();
     },
     move: (thread, projectId) => moveThread(thread.id, projectId),
     newProjectFor: (thread) => setDialog({ kind: "create", moveThread: thread }),
@@ -143,10 +150,10 @@ export function App() {
     projectOf: projects.projectOf,
     agentForThread,
     activeThreadId: route.threadId,
+    busyThreadIds: live.busyThreadIds,
     actions: threadActions,
   };
 
-  const currentAgent = route.agentId ? agentsById.get(route.agentId) : undefined;
   // The agents by the id each sends to our API (two assistants of one graph send the same).
   const promptAgents = useMemo(() => assistants.agents?.flatMap((a) => (a.skillsAgentId ? [{ id: a.skillsAgentId, name: a.name }] : [])), [assistants.agents]);
 
@@ -169,23 +176,24 @@ export function App() {
     </Center>
   );
 
-  let main: React.ReactNode;
+  // The page: one of the catalog pages, a project's page, or Home (the agent chooser).
+  let page: React.ReactNode;
   if (route.skills) {
-    main = catalogAccess.isPending ? catalogPending : catalogAccess.error ? catalogUnavailable : (
+    page = catalogAccess.isPending ? catalogPending : catalogAccess.error ? catalogUnavailable : (
       <Suspense fallback={catalogPending}>
         <SkillsPage route={route.skills} go={go.openSkills} canEdit={catalogAccess.data.canEdit}
           readOnlyReason={catalogAccess.data.reason || "You may not edit skills."} />
       </Suspense>
     );
   } else if (route.prompts) {
-    main = catalogAccess.isPending ? catalogPending : catalogAccess.error ? catalogUnavailable : (
+    page = catalogAccess.isPending ? catalogPending : catalogAccess.error ? catalogUnavailable : (
       <Suspense fallback={catalogPending}>
         <PromptsPage route={route.prompts} go={go.openPrompts} canEdit={catalogAccess.data.canEdit}
           readOnlyReason={catalogAccess.data.reason || "You may not edit prompt templates."} agents={promptAgents} />
       </Suspense>
     );
   } else if (route.catalog) {
-    main = catalogAccess.isPending ? (
+    page = catalogAccess.isPending ? (
       <Center h="100%">
         <Loader aria-label="Loading the tool catalog" />
       </Center>
@@ -195,16 +203,16 @@ export function App() {
           openSkill={(name) => go.openSkills({ ...emptySkillsRoute(), name })} />
       </Suspense>
     );
-  } else if (!route.agentId && pageProject) {
+  } else if (pageProject) {
     const { project } = pageProject;
-    main = (
+    page = (
       <ProjectPage key={project.id} project={project} threads={pageProject.threads} {...rowContext}
         onNewChat={() => projectActions.newChatIn(project)}
         onRename={() => projectActions.renameProject(project)}
         onDelete={() => projectActions.deleteProject(project)} />
     );
-  } else if (!route.agentId && route.projectId) {
-    main = projects.loading ? (
+  } else if (route.projectId) {
+    page = projects.loading ? (
       <Center h="100%">
         <Loader aria-label="Loading projects" />
       </Center>
@@ -220,41 +228,58 @@ export function App() {
         </Alert>
       </Center>
     );
-  } else if (!route.agentId) {
-    main = (
+  } else {
+    page = (
       <ScrollArea h="100%">
         <AgentPicker agents={assistants.agents} loading={assistants.loading} error={assistants.error}
           onRetry={assistants.reload} onSelect={(agent) => startChat(agent)} lastUsedId={lastAgentId} />
       </ScrollArea>
     );
-  } else if (currentAgent) {
-    main = (
-      <ChatView key={route.session} agent={currentAgent} threadId={route.threadId} onThreadId={onThreadId}
-        onSwitchAgent={go.chooseAgent} onSettled={threads.refresh}
-        project={chatProject} onOpenProject={chatProject ? () => go.openProject(chatProject.id) : undefined} />
-    );
-  } else if (assistants.loading) {
-    main = (
-      <Center h="100%">
-        <Loader aria-label="Loading agents" />
-      </Center>
-    );
-  } else {
-    main = (
-      <Center h="100%" p="md">
-        <Alert color="orange" variant="light" icon={<IconAlertCircle size={18} />} title="This agent isn't available" maw={480}>
-          <Stack gap="xs" align="flex-start">
-            <Text size="sm">
-              {assistants.error?.message ?? "It may have been removed, or your account doesn't have access to it."}
-            </Text>
-            <Button size="xs" variant="light" onClick={go.chooseAgent}>
-              Choose another agent
-            </Button>
-          </Stack>
-        </Alert>
-      </Center>
-    );
   }
+
+  // The chat window: the open chat, and (hidden) the chats still answering in the background.
+  // Each keeps its place in this list, so moving the window or changing the page never remounts it.
+  const chatWindow = (
+    <>
+      {live.chats.map((chat) => {
+        const agent = agentsById.get(chat.agentId);
+        const project = projectOfChat(chat);
+        return agent && (
+          <ChatView key={chat.session} agent={agent} threadId={chat.threadId} onThreadId={(threadId) => onThreadId(chat, threadId)}
+            view={chatView ?? "full"} hidden={chat !== live.active}
+            onToggleView={() => go.setChatView(pageShown ? "full" : "side")} onClose={go.closeChat}
+            onRunningChange={(running) => live.setRunning(chat.session, running)}
+            onSwitchAgent={go.chooseAgent} onSettled={threads.refresh}
+            project={project} onOpenProject={project ? () => go.openProject(project.id) : undefined} />
+        );
+      })}
+      {live.active && !agentsById.has(live.active.agentId) && (assistants.loading ? (
+        <Center h="100%">
+          <Loader aria-label="Loading agents" />
+        </Center>
+      ) : (
+        <Center h="100%" p="md">
+          <Alert color="orange" variant="light" icon={<IconAlertCircle size={18} />} title="This agent isn't available" maw={480}>
+            <Stack gap="xs" align="flex-start">
+              <Text size="sm">
+                {assistants.error?.message ?? "It may have been removed, or your account doesn't have access to it."}
+              </Text>
+              <Button size="xs" variant="light" onClick={go.closeChat}>
+                Close the chat
+              </Button>
+            </Stack>
+          </Alert>
+        </Center>
+      ))}
+    </>
+  );
+
+  // A link to the page that is under the chat shows that page as it was left; else it opens the place.
+  const openPage = (under: boolean, open: () => void) => {
+    if (under && !pageShown) go.setChatView("side");
+    else open();
+    nav.close();
+  };
 
   const closeDialog = () => setDialog(null);
   const deleting = dialog?.kind === "delete" ? dialog.project : null;
@@ -282,33 +307,24 @@ export function App() {
           onDismissActionError={projects.clearActionError}
           threadsError={threads.error}
           activeProjectId={activeProjectId}
-          projectPageOpen={!!pageProject}
-          newChatOpen={!route.agentId && !route.projectId && !route.catalog && !route.skills && !route.prompts}
+          projectPageOpen={pageShown && !!pageProject}
+          newChatOpen={pageShown && !route.projectId && !route.catalog && !route.skills && !route.prompts}
           onNewChat={() => {
             go.chooseAgent();
             nav.close();
           }}
           projectActions={projectActions}
           catalog={catalogAccess.data ? {
-            open: !!route.catalog,
-            onOpen: () => {
-              go.openCatalog(emptyCatalogRoute(route.catalog?.kind ?? "tools"));
-              nav.close();
-            },
+            open: pageShown && !!route.catalog,
+            onOpen: () => openPage(!!route.catalog, () => go.openCatalog(emptyCatalogRoute(route.catalog?.kind ?? "tools"))),
           } : undefined}
           skills={{
-            open: route.skills !== null,
-            onOpen: () => {
-              go.openSkills();
-              nav.close();
-            },
+            open: pageShown && route.skills !== null,
+            onOpen: () => openPage(route.skills !== null, () => go.openSkills()),
           }}
           prompts={{
-            open: route.prompts !== null,
-            onOpen: () => {
-              go.openPrompts();
-              nav.close();
-            },
+            open: pageShown && route.prompts !== null,
+            onOpen: () => openPage(route.prompts !== null, () => go.openPrompts()),
           }}
           onHide={desktopNavToggle.close}
           foot={<SidebarFoot user={user} onSignOut={signOut} onOpenInspector={config.debugTools ? inspector.open : undefined} />}
@@ -327,7 +343,10 @@ export function App() {
               </Tooltip>
             </Box>
           )}
-          <Box style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{main}</Box>
+          <Box className={classes.stage} data-chat={chatView ?? "none"}>
+            <Box className={classes.page}>{page}</Box>
+            <Box className={classes.chat} component="section" aria-label="Chat">{chatWindow}</Box>
+          </Box>
         </Box>
       </AppShell.Main>
 
@@ -364,7 +383,7 @@ export function App() {
           if (!deleting) return;
           setDialog(null);
           projects.remove(deleting.id);
-          if (!route.agentId && route.projectId === deleting.id) go.chooseAgent();
+          if (route.projectId === deleting.id) go.closePage();
         }}
       />
       <Modal opened={dialog?.kind === "newChat"} onClose={closeDialog} size="xl"

@@ -151,6 +151,17 @@ The Agent Server must also allow `Accept` and `Last-Event-ID`, and must **expose
   the foot the signed-in user (Sign out), the event inspector and the light/dark switch. Each chat
   shows its agent and is flagged when it waits for the user. On phones a top bar with a menu
   button opens the sidebar as a drawer.
+- **Chat window**: a chat stays open until it is closed. It covers the page, or sits beside it:
+  going to another place in the sidebar docks it at the side, and the buttons at its top right
+  minimise it, expand it and close it (on phones a docked chat is a bar under the page). The
+  answer keeps streaming all the while, also when another chat is opened or the window is closed:
+  the chat's row says "answering" until it is done. A reload or closing the tab stops it.
+- **HTML documents**: when an agent writes a whole HTML page, the answer shows a card with its
+  title and first lines ("Writing…" while it streams). The card opens the page beside the chat
+  (over it on a narrow screen; a docked chat expands for it), with **Preview** / **Code**, copy,
+  download as `.html`, and a button that gives it the whole width. The page shows as written but
+  runs no script and loads nothing from the web (images must be `data:` URLs); its web links
+  open in a new tab.
 - **Projects**: each chat's "⋯" menu (**Move to project ▸**, **Remove from project**, delete), the
   project page, and the create / rename / delete dialogs.
 - **Skills**: see [Skills](#skills) below.
