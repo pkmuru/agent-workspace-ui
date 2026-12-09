@@ -17,6 +17,7 @@ import { DocumentDivider, storedDocumentWidth } from "./DocumentDivider";
 import type { SkillControls } from "./ContextChips";
 import { CONTEXT_SOURCES } from "./contextSources";
 import { EmptyState } from "./EmptyState";
+import { m365SkillSelection } from "./m365Message";
 import { type SkillChange, selectionToSend, skillRow, toggleSkill, updateSkills } from "./skillSelection";
 import { lastTurnId } from "./transcript";
 import { Transcript } from "./Transcript";
@@ -34,7 +35,7 @@ interface ChatViewProps {
   agent: AgentInfo;
   /**
    * A chat with a Microsoft 365 agent: `agent` is the assistant that relays every message to it,
-   * word for word (so no "/" menu and no skills).
+   * word for word, following the `m365-agent` skill (so no "/" menu and no skill chips).
    */
   m365Agent?: ChatM365Agent;
   /** null for a new conversation; the server assigns the id on the first message. */
@@ -138,13 +139,18 @@ export function ChatView({ agent, m365Agent, threadId, onThreadId, onSwitchAgent
   const sources = useMemo(() => (relayTo ? [] : CONTEXT_SOURCES.filter((s) => s.availableFor(agent))), [agent, relayTo]);
   const skills = useConversationSkills(agent, chat.skills);
 
-  const { send } = chat;
+  const { send, skills: streamedSkills } = chat;
   const onSend = useCallback(
     (text: string, references: MessageReference[]) => {
       pinnedToBottom.current = true;
-      void send(text, relayTo ? { m365Agent: relayTo } : { references, skillSelection: skills.takeSelection() });
+      void send(
+        text,
+        relayTo
+          ? { m365Agent: relayTo, skillSelection: m365SkillSelection(streamedSkills) }
+          : { references, skillSelection: skills.takeSelection() },
+      );
     },
-    [send, skills.takeSelection, relayTo],
+    [send, skills.takeSelection, relayTo, streamedSkills],
   );
   const onFollowUp = useCallback((text: string) => onSend(text, []), [onSend]);
 

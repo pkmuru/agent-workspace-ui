@@ -34,6 +34,11 @@ describe("buildTranscript", () => {
     expect(items[1]).toEqual({ kind: "user", id: "h2", text: "plain" });
   });
 
+  it("hides the line that names a Microsoft 365 agent", () => {
+    const msgs: Message[] = [{ id: "h1", type: "human", content: '<m365_agent id="T_1" time_zone="UTC"/>\n\nWhat is our leave policy?' }];
+    expect(buildTranscript(msgs, { running: false, interrupts: [] })[0]).toEqual({ kind: "user", id: "h1", text: "What is our leave policy?" });
+  });
+
   it("keeps a tool message's artifact on its call, also when it arrives after the result", () => {
     const artifact = { ui: { type: "table", rows: [] } };
     const before: Message[] = [messages[0], messages[1], messages[2]];

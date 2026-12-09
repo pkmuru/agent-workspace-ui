@@ -43,7 +43,8 @@ export interface ApiConfig {
     /** List them on the My Agents page. */
     enabled: boolean;
     /**
-     * The assistant (id or graph id) that relays the chats to Work IQ. Empty: the agents are
+     * The assistant (id or graph id) that relays the chats to Work IQ: an agent with Work IQ's `ask`
+     * tool, the `m365-agent` skill and its prompt part (docs/skills/m365-agent). Empty: the agents are
      * listed, but a chat with them can't be started yet. It is found even when `assistants.exclude`
      * lists it: exclude it when it only relays, so the agent choosers don't offer it.
      */

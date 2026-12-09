@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ActivityStep, AssistantItem, MessageReference, PendingInterrupt, ToolCallStatus, ToolCallView, TranscriptItem, Turn, UserItem } from "@/lib/agent-server/agentTypes";
 import { isReasoningPart, textOf } from "@/lib/agent-server/messages";
 import type { OpenToolCall } from "./interrupts";
+import { withoutM365Agent } from "./m365Message";
 
 type ToolMessage = Extract<Message, { type: "tool" }>;
 type AIMessage = Extract<Message, { type: "ai" }>;
@@ -174,7 +175,7 @@ export function buildTranscript(
     const id = m.id ?? `message-${index}`;
     if (m.type === "human") {
       const references = referencesOf(m.additional_kwargs);
-      items.push(reuse({ kind: "user", id, text: textOf(m.content), ...(references ? { references } : {}) }));
+      items.push(reuse({ kind: "user", id, text: withoutM365Agent(textOf(m.content)), ...(references ? { references } : {}) }));
       return;
     }
     if (!isAI(m)) return;

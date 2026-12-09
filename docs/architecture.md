@@ -128,7 +128,9 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   streamed `skill_mode` / `skill_pins` into the chips and the `skill_selection` run input, sent
   only when changed. A contact belongs to one message: its name goes in the text and a reference
   in `additional_kwargs.references`. `useAgentChat.send(text, { references, skillSelection })`
-  sends both; `useAgentChat` also returns the streamed `skills`.
+  sends both; `useAgentChat` also returns the streamed `skills`. A message to a Microsoft 365
+  agent (`send(text, { m365Agent })`) starts with a line that names it for the relay's model and
+  pins the `m365-agent` skill (`m365Message.ts`, pure); `buildTranscript` hides that line.
 - `src/features/tool-ui/registry.tsx`: **tool name → UI**. To add a renderer for a tool, add an
   entry with `renderResult`. For a tool that asks the user, add `input.render` (calls
   `respond(result)`). To customise an approval, add `renderApproval`. What a tool shows the user is

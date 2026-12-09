@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { ChatError, InterruptResponse, MessageReference, PendingInterrupt, TranscriptItem, Turn } from "@/lib/agent-server/agentTypes";
 import { toChatError } from "@/lib/agent-server/errors";
 import { normalizeInterrupts, resumeValue } from "./interrupts";
+import { type M365AgentRef, withM365Agent } from "./m365Message";
 import type { SkillSelection, StreamedSkills } from "./skillSelection";
 import { buildTranscript, createTranscriptCache, groupTurns, openToolCalls } from "./transcript";
 
@@ -27,8 +28,8 @@ export interface SendOptions {
   references?: MessageReference[];
   /** The conversation's new skill selection; only when the user changed it. */
   skillSelection?: SkillSelection;
-  /** The Microsoft 365 agent the assistant relays the message to: Work IQ's agent id, and its name once known. */
-  m365Agent?: { id: string; name?: string };
+  /** The Microsoft 365 agent the assistant relays the message to (see m365Message.ts). */
+  m365Agent?: M365AgentRef;
 }
 
 /** The skills part of the state an agent with the skills middleware streams back. */
@@ -152,15 +153,12 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
       const message = {
         id: newId(),
         type: "human" as const,
-        content,
+        // To a Microsoft 365 agent: a first line names it for the relay's model (the transcript hides it).
+        content: m365Agent ? withM365Agent(content, m365Agent, Intl.DateTimeFormat().resolvedOptions().timeZone) : content,
         ...(references?.length ? { additional_kwargs: { references } } : {}),
       };
-      const extra = {
-        // Sent only when the user changed it: the agent keeps the selection with the conversation.
-        ...(skillSelection ? { skill_selection: skillSelection } : {}),
-        // Sent with every message; the relay keeps the first. Work IQ answers in the user's time zone.
-        ...(m365Agent ? { m365_agent: { ...m365Agent, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone } } : {}),
-      };
+      // Sent only when it changed: the agent keeps the selection with the conversation.
+      const extra = skillSelection ? { skill_selection: skillSelection } : {};
       const isNewThread = !threadId;
       const m365Metadata = m365Agent ? { m365_agent_id: m365Agent.id, m365_agent_name: m365Agent.name } : {};
       await run(() =>
