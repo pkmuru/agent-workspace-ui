@@ -36,15 +36,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--mantine-color-default-border);
 }
 
 .action {
   flex-shrink: 0;
 }
 
-/* A long name, maker or id wraps, even inside a word, instead of being cut short. */
+/* A long name or maker wraps, even inside a word, instead of being cut short. */
 .wrap {
   min-width: 0;
   overflow-wrap: anywhere;

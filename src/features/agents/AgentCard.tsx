@@ -21,8 +21,9 @@ interface CardProps {
 
 /**
  * An agent's card: the logo, the name with its badges, the description, who built it, and at the
- * foot the id (with a copy button) and "Ask a question". Only the button starts a chat. Nothing is cut
- * short but a long description: a long name or id wraps.
+ * foot the id (with a copy button) and "Ask a question". Only the button starts a chat. A long name
+ * wraps; a long description is cut at three lines, and a long id at the end of its one line (the
+ * whole id shows on hover, and the copy button copies all of it).
  */
 function Card({ logo, name, badges, description, maker, id, onUse }: CardProps) {
   return (
@@ -48,7 +49,7 @@ function Card({ logo, name, badges, description, maker, id, onUse }: CardProps) 
       </div>
       <div className={classes.foot}>
         <Group gap={2} wrap="nowrap" miw={0}>
-          <Text size="xs" c="dimmed" ff="monospace" className={classes.wrap}>
+          <Text size="xs" c="dimmed" ff="monospace" truncate="end" title={id}>
             ID: {id}
           </Text>
           <CopyIcon value={id} label="Copy ID" />
