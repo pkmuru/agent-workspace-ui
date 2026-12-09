@@ -2,7 +2,7 @@
  * The My Agents page's place in the URL:
  *
  *   ?agents        every agent
- *   ?agents=ours   our agents only
+ *   ?agents=ours   STAAT agents only
  *   ?agents=m365   Microsoft 365 agents only
  */
 

@@ -185,8 +185,9 @@ The Agent Server must also allow `Accept` and `Last-Event-ID`, and must **expose
 
 ## My Agents
 
-**My Agents** in the sidebar lists our agents and the user's Microsoft 365 (Copilot) agents, with
-tabs All / Our agents / Microsoft 365 and a search. A card starts a new chat with that agent.
+**My Agents** in the sidebar lists the STAAT agents (ours) and the user's Microsoft 365 (Copilot)
+agents, with tabs All / STAAT Agents / Microsoft 365 and a search. Each card shows the agent's logo,
+name, description and who built it; a click starts a new chat with that agent.
 
 - **Microsoft 365 agents** come from our API (`GET /api/m365-agents`, through Work IQ). Work IQ can
   take a minute, so the app asks once at start, keeps the list for 10 minutes and never retries on

@@ -1,6 +1,5 @@
 import { Avatar } from "@mantine/core";
 import agentLogo from "@/assets/agent.svg";
-import copilotLogo from "@/assets/copilot.svg";
 import microsoftLogo from "@/assets/microsoft.svg";
 import { isMicrosoftCopilot, type M365Agent } from "./m365AgentsApi";
 import type { AgentInfo } from "./useAssistants";
@@ -20,11 +19,18 @@ export function MicrosoftLogo({ size = 14 }: { size?: number }) {
 }
 
 /**
- * The My Agents icon (sidebar and page header): a Copilot-style sparkle. To show the official
- * Microsoft Copilot logo instead, replace src/assets/copilot.svg (square). Decorative.
+ * The My Agents icon (sidebar and page header), drawn like the Tabler icons beside it: an outline
+ * in the text colour, as Copilot's "Agents". Decorative.
  */
-export function CopilotIcon({ size = 18 }: { size?: number }) {
-  return <img src={copilotLogo} width={size} height={size} alt="" style={{ display: "block", flexShrink: 0 }} />;
+export function AgentsIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ display: "block", flexShrink: 0 }}>
+      <path d="M9 4.5 4.3 10.7a2 2 0 0 0 0 2.6L9 19.5" />
+      <path d="M15 4.5l4.7 6.2a2 2 0 0 1 0 2.6L15 19.5" />
+      <path d="M13.5 5 10.5 19" />
+    </svg>
+  );
 }
 
 /**

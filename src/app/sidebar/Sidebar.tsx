@@ -1,7 +1,7 @@
 import { ActionIcon, Alert, Box, Group, NavLink, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
 import { IconAlertCircle, IconCirclePlusFilled, IconLayoutSidebarLeftCollapse, IconMessage2Cog, IconPlugConnected, IconSparkles } from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { CopilotIcon } from "@/features/agents/AgentAvatar";
+import { AgentsIcon } from "@/features/agents/AgentAvatar";
 import { type ThreadRowContext, threadRow } from "@/features/threads/threadRow";
 import { BrandMark } from "@/ui/BrandMark";
 import { type ProjectActions, ProjectSection } from "./ProjectSection";
@@ -78,7 +78,7 @@ export function Sidebar(props: SidebarProps) {
       <Stack gap={2} px="sm" py={6} component="nav" aria-label="Main">
         <NavLink className={`${classes.item} ${classes.newChat}`} label="New chat" leftSection={<IconCirclePlusFilled size={20} />}
           active={props.newChatOpen} onClick={props.onNewChat} aria-current={props.newChatOpen ? "page" : undefined} />
-        <NavLink className={classes.item} label="My Agents" leftSection={<CopilotIcon size={18} />}
+        <NavLink className={classes.item} label="My Agents" leftSection={<AgentsIcon size={18} />}
           active={props.agents.open} onClick={props.agents.onOpen} aria-current={props.agents.open ? "page" : undefined} />
         {props.catalog && (
           <NavLink className={classes.item} label="Tool catalog" leftSection={<IconPlugConnected size={18} />}

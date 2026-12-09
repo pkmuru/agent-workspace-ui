@@ -1,55 +1,53 @@
-import { Badge, Group, Stack, Text, UnstyledButton } from "@mantine/core";
-import { IconArrowRight } from "@tabler/icons-react";
+import { Badge, Group, Text, UnstyledButton } from "@mantine/core";
+import type { ReactNode } from "react";
 import { AgentAvatar, M365AgentAvatar, MicrosoftLogo } from "./AgentAvatar";
 import { isMicrosoftCopilot, type M365Agent } from "./m365AgentsApi";
 import type { AgentInfo } from "./useAssistants";
 import classes from "./AgentCard.module.css";
 
-function StartChat() {
+/** The card's text beside the logo: the name with its badges, the description, and who built it. */
+function CardBody({ name, badges, description, maker }: { name: string; badges?: ReactNode; description?: string | null; maker: ReactNode }) {
   return (
-    <Group gap={4} wrap="nowrap" className={classes.start}>
-      <Text size="sm" fw={600}>
-        Start chat
-      </Text>
-      <IconArrowRight size={16} />
-    </Group>
+    <div className={classes.body}>
+      <Group gap={6} wrap="nowrap">
+        <Text fw={600} lh={1.3} truncate style={{ minWidth: 0 }}>
+          {name}
+        </Text>
+        {badges}
+      </Group>
+      {description && (
+        <Text size="sm" c="dimmed" lh={1.4} lineClamp={2}>
+          {description}
+        </Text>
+      )}
+      <Group gap={6} wrap="nowrap" mt={4}>
+        {maker}
+      </Group>
+    </div>
   );
 }
 
-/** One of our agents: a click starts a chat with it. */
+/** One of our (STAAT) agents: a click starts a chat with it. */
 export function AgentCard({ agent, lastUsed, onSelect }: { agent: AgentInfo; lastUsed: boolean; onSelect: () => void }) {
   return (
     <UnstyledButton className={classes.card} onClick={onSelect} aria-label={`Start a chat with ${agent.name}`}>
-      <Group gap="sm" wrap="nowrap" align="flex-start" mb="sm">
-        <AgentAvatar agent={agent} />
-        <Stack gap={4} style={{ minWidth: 0 }}>
-          <Text fw={600} lh={1.3}>
-            {agent.name}
+      <AgentAvatar agent={agent} size={44} />
+      <CardBody
+        name={agent.name}
+        badges={
+          <>
+            {lastUsed && <Badge size="xs" variant="light" style={{ flexShrink: 0 }}>Last used</Badge>}
+            {!agent.isDefault && <Badge size="xs" variant="light" color="grape" style={{ flexShrink: 0 }}>Custom</Badge>}
+          </>
+        }
+        description={agent.description ?? "No description provided."}
+        maker={
+          <Text size="xs" c="dimmed" truncate>
+            Built by STAAT · {agent.graphId}
+            {agent.version ? ` · v${agent.version}` : ""}
           </Text>
-          <Group gap={4}>
-            {lastUsed && (
-              <Badge size="xs" variant="light">
-                Last used
-              </Badge>
-            )}
-            {!agent.isDefault && (
-              <Badge size="xs" variant="light" color="grape">
-                Custom
-              </Badge>
-            )}
-          </Group>
-        </Stack>
-      </Group>
-      <Text size="sm" c="dimmed" lineClamp={3} className={classes.description}>
-        {agent.description ?? "No description provided."}
-      </Text>
-      <Group justify="space-between" mt="md" wrap="nowrap">
-        <Text size="xs" c="dimmed" ff="monospace" truncate>
-          {agent.graphId}
-          {agent.version ? ` · v${agent.version}` : ""}
-        </Text>
-        <StartChat />
-      </Group>
+        }
+      />
     </UnstyledButton>
   );
 }
@@ -58,33 +56,21 @@ export function AgentCard({ agent, lastUsed, onSelect }: { agent: AgentInfo; las
 export function M365AgentCard({ agent, onSelect }: { agent: M365Agent; onSelect?: () => void }) {
   return (
     <UnstyledButton className={classes.card} onClick={onSelect} disabled={!onSelect} aria-label={`Start a chat with ${agent.name}`}>
-      <Group gap="sm" wrap="nowrap" align="flex-start" mb="sm">
-        <M365AgentAvatar agent={agent} />
-        <Stack gap={4} style={{ minWidth: 0 }}>
-          <Group gap={6}>
-            <Text fw={600} lh={1.3}>
-              {agent.name}
-            </Text>
-            {isMicrosoftCopilot(agent) && (
-              <Badge size="xs" variant="light" color="gray">
-                Built in
-              </Badge>
-            )}
-          </Group>
-          <Group gap={6} wrap="nowrap">
+      <M365AgentAvatar agent={agent} size={44} />
+      <CardBody
+        name={agent.name}
+        badges={isMicrosoftCopilot(agent) && <Badge size="xs" variant="light" color="gray" style={{ flexShrink: 0 }}>Built in</Badge>}
+        description={agent.description}
+        maker={
+          <>
             <MicrosoftLogo size={12} />
             <Text size="xs" c="dimmed" truncate>
-              {agent.provider ? `Microsoft 365 · by ${agent.provider}` : "Microsoft 365"}
+              {agent.provider ? `Built by ${agent.provider}` : "Microsoft 365"}
+              {onSelect ? "" : " · Chat coming soon"}
             </Text>
-          </Group>
-        </Stack>
-      </Group>
-      <Text size="sm" c="dimmed" lineClamp={3} className={classes.description}>
-        {agent.description}
-      </Text>
-      <Group justify="flex-end" mt="md">
-        {onSelect ? <StartChat /> : <Text size="xs" c="dimmed">Chat coming soon</Text>}
-      </Group>
+          </>
+        }
+      />
     </UnstyledButton>
   );
 }

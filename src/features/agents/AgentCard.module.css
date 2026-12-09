@@ -1,11 +1,14 @@
+/* An agent's card, compact as Copilot's: the logo on the left, the name, description and maker beside it. */
+
 .card {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
   height: 100%;
   border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-md);
+  border-radius: 12px;
   background: var(--mantine-color-body);
-  padding: var(--mantine-spacing-md);
+  padding: 14px 16px;
   transition:
     border-color 120ms ease,
     box-shadow 120ms ease;
@@ -22,10 +25,14 @@
   outline-offset: 2px;
 }
 
-.description {
-  flex: 1;
+.card:disabled {
+  cursor: default;
 }
 
-.start {
-  color: var(--mantine-primary-color-filled);
+.body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }

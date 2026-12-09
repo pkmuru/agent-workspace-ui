@@ -41,7 +41,7 @@ beforeEach(() => {
 });
 
 describe("My Agents", () => {
-  it("shows our agents while the Microsoft 365 agents still load", () => {
+  it("shows STAAT agents while the Microsoft 365 agents still load", () => {
     m365.query = { isPending: true, isFetching: true, error: null, data: undefined, refetch };
     show();
     expect(screen.getByRole("button", { name: "Start a chat with Helpdesk" })).toBeInTheDocument();
@@ -74,13 +74,14 @@ describe("My Agents", () => {
   it("says a Microsoft 365 chat isn't possible yet without a relay assistant", () => {
     show({ onStartM365Chat: undefined });
     expect(screen.getByRole("button", { name: "Start a chat with HR Assistant" })).toBeDisabled();
-    expect(screen.getAllByText("Chat coming soon")).toHaveLength(2);
+    expect(screen.getAllByText(/Chat coming soon/)).toHaveLength(2);
+    expect(screen.getByText(/Built by Contoso HR/)).toBeInTheDocument();
   });
 
   it("shows one source per tab, and searches by name or provider", async () => {
     const props = show({ route: { source: "m365" } });
-    expect(screen.queryByRole("region", { name: "Our agents" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: /Our agents/ }));
+    expect(screen.queryByRole("region", { name: "STAAT Agents" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: /STAAT Agents/ }));
     expect(props.go).toHaveBeenCalledWith({ source: "ours" });
 
     await userEvent.type(screen.getByRole("textbox", { name: "Search agents" }), "contoso");

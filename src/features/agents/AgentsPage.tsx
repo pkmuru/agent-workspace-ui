@@ -3,7 +3,7 @@ import { IconAlertCircle, IconRefresh, IconSearch } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { ApiError } from "@/api/http";
 import { config } from "@/config";
-import { CopilotIcon, MicrosoftLogo } from "./AgentAvatar";
+import { AgentsIcon, MicrosoftLogo } from "./AgentAvatar";
 import { AgentCard, M365AgentCard } from "./AgentCard";
 import type { AgentSource, AgentsRoute } from "./agentsRoute";
 import type { M365Agent } from "./m365AgentsApi";
@@ -13,7 +13,7 @@ import { useM365Agents } from "./useM365Agents";
 interface AgentsPageProps {
   route: AgentsRoute;
   go: (route: AgentsRoute) => void;
-  /** Our agents: the Agent Server's assistants. */
+  /** STAAT agents: the Agent Server's assistants. */
   ours: AssistantsState;
   lastUsedId: string | null;
   onStartChat: (agent: AgentInfo) => void;
@@ -22,7 +22,7 @@ interface AgentsPageProps {
 }
 
 /**
- * My Agents: our agents and the user's Microsoft 365 agents. Each source is a section with its own
+ * My Agents: STAAT agents (ours) and the user's Microsoft 365 agents. Each source is a section with its own
  * loading and error states, so ours show at once while Microsoft 365 takes its time. A card starts
  * a chat with that agent.
  */
@@ -37,14 +37,14 @@ export function AgentsPage({ route, go, ours, lastUsedId, onStartChat, onStartM3
     <Stack h="100%" gap={0}>
       <Group gap="lg" wrap="nowrap" align="flex-end" px="lg" pt={8} style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}>
         <Group gap={6} pb={8} wrap="nowrap">
-          <CopilotIcon size={18} />
+          <AgentsIcon size={18} />
           <Text fw={700}>My Agents</Text>
         </Group>
         {withM365 && (
           <Tabs value={source} onChange={(v) => v && go({ source: v as AgentSource })}>
             <Tabs.List style={{ borderBottom: 0 }}>
               <Tabs.Tab value="all">All</Tabs.Tab>
-              <Tabs.Tab value="ours">Our agents{count(ours.agents?.length)}</Tabs.Tab>
+              <Tabs.Tab value="ours">STAAT Agents{count(ours.agents?.length)}</Tabs.Tab>
               <Tabs.Tab value="m365" leftSection={<MicrosoftLogo />}>Microsoft 365{count(m365.data?.length)}</Tabs.Tab>
             </Tabs.List>
           </Tabs>
@@ -56,7 +56,7 @@ export function AgentsPage({ route, go, ours, lastUsedId, onStartChat, onStartM3
             leftSection={<IconSearch size={16} />} aria-label="Search agents" maw={420} />
 
           {source !== "m365" && (
-            <Section title="Our agents">
+            <Section title="STAAT Agents">
               <OurAgents ours={ours} query={query} lastUsedId={lastUsedId} onStart={onStartChat} />
             </Section>
           )}
@@ -163,7 +163,7 @@ function Cards({ children }: { children: ReactNode }) {
 }
 
 function Placeholders() {
-  return [0, 1, 2].map((i) => <Skeleton key={i} height={168} radius="md" data-testid="agent-skeleton" />);
+  return [0, 1, 2].map((i) => <Skeleton key={i} height={88} radius={12} data-testid="agent-skeleton" />);
 }
 
 function Note({ children }: { children: ReactNode }) {
