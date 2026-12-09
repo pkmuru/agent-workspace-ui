@@ -163,7 +163,7 @@ function Cards({ children }: { children: ReactNode }) {
 }
 
 function Placeholders() {
-  return [0, 1, 2].map((i) => <Skeleton key={i} height={88} radius={12} data-testid="agent-skeleton" />);
+  return [0, 1, 2].map((i) => <Skeleton key={i} height={128} radius={12} data-testid="agent-skeleton" />);
 }
 
 function Note({ children }: { children: ReactNode }) {

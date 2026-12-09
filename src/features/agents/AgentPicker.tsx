@@ -63,7 +63,7 @@ export function AgentPicker({ agents, loading, error, onRetry, onSelect, lastUse
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
         {loading &&
           !agents &&
-          [0, 1, 2].map((i) => <Skeleton key={i} height={88} radius={12} data-testid="agent-skeleton" />)}
+          [0, 1, 2].map((i) => <Skeleton key={i} height={128} radius={12} data-testid="agent-skeleton" />)}
         {visible.map((agent) => (
           <AgentCard key={agent.id} agent={agent} lastUsed={agent.id === lastUsedId} onSelect={() => onSelect(agent)} />
         ))}

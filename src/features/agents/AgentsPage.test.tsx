@@ -76,6 +76,8 @@ describe("My Agents", () => {
     expect(screen.getByRole("button", { name: "Start a chat with HR Assistant" })).toBeDisabled();
     expect(screen.getAllByText(/Chat coming soon/)).toHaveLength(2);
     expect(screen.getByText(/Built by Contoso HR/)).toBeInTheDocument();
+    expect(screen.getByText("ID: T_1")).toBeInTheDocument();
+    expect(screen.getByText("ID: a1")).toBeInTheDocument();
   });
 
   it("shows one source per tab, and searches by name or provider", async () => {

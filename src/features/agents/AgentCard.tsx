@@ -5,24 +5,39 @@ import { isMicrosoftCopilot, type M365Agent } from "./m365AgentsApi";
 import type { AgentInfo } from "./useAssistants";
 import classes from "./AgentCard.module.css";
 
-/** The card's text beside the logo: the name with its badges, the description, and who built it. */
-function CardBody({ name, badges, description, maker }: { name: string; badges?: ReactNode; description?: string | null; maker: ReactNode }) {
+interface CardBodyProps {
+  name: string;
+  badges?: ReactNode;
+  description?: string | null;
+  /** Who built it. */
+  maker: ReactNode;
+  id: string;
+}
+
+/**
+ * The card's text beside the logo: the name with its badges, the description, who built it and
+ * the agent's id. Nothing is cut short but a long description: a long name or id wraps.
+ */
+function CardBody({ name, badges, description, maker, id }: CardBodyProps) {
   return (
     <div className={classes.body}>
-      <Group gap={6} wrap="nowrap">
-        <Text fw={600} lh={1.3} truncate style={{ minWidth: 0 }}>
+      <Group gap={6} wrap="wrap">
+        <Text fw={600} lh={1.3} className={classes.wrap}>
           {name}
         </Text>
         {badges}
       </Group>
       {description && (
-        <Text size="sm" c="dimmed" lh={1.4} lineClamp={2}>
+        <Text size="sm" c="dimmed" lh={1.4} lineClamp={3}>
           {description}
         </Text>
       )}
       <Group gap={6} wrap="nowrap" mt={4}>
         {maker}
       </Group>
+      <Text size="xs" c="dimmed" ff="monospace" className={classes.wrap}>
+        ID: {id}
+      </Text>
     </div>
   );
 }
@@ -42,11 +57,12 @@ export function AgentCard({ agent, lastUsed, onSelect }: { agent: AgentInfo; las
         }
         description={agent.description ?? "No description provided."}
         maker={
-          <Text size="xs" c="dimmed" truncate>
+          <Text size="xs" c="dimmed" className={classes.wrap}>
             Built by STAAT · {agent.graphId}
             {agent.version ? ` · v${agent.version}` : ""}
           </Text>
         }
+        id={agent.id}
       />
     </UnstyledButton>
   );
@@ -64,12 +80,13 @@ export function M365AgentCard({ agent, onSelect }: { agent: M365Agent; onSelect?
         maker={
           <>
             <MicrosoftLogo size={12} />
-            <Text size="xs" c="dimmed" truncate>
+            <Text size="xs" c="dimmed" className={classes.wrap}>
               {agent.provider ? `Built by ${agent.provider}` : "Microsoft 365"}
               {onSelect ? "" : " · Chat coming soon"}
             </Text>
           </>
         }
+        id={agent.id}
       />
     </UnstyledButton>
   );
