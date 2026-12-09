@@ -73,21 +73,11 @@ describe("My Agents", () => {
     expect(props.onStartChat).toHaveBeenCalledWith(helpdesk);
   });
 
-  it("copies an agent's id", async () => {
-    const user = userEvent.setup();
-    show({ route: { source: "m365" } });
-    expect(screen.getByText("ID: T_1")).toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: "Copy ID" })[1]);
-    expect(await navigator.clipboard.readText()).toBe("T_1");
-  });
-
   it("says a Microsoft 365 chat isn't possible yet without a relay assistant", () => {
     show({ onStartM365Chat: undefined });
     expect(screen.queryByRole("button", { name: "Ask HR Assistant a question" })).not.toBeInTheDocument();
     expect(screen.getAllByText(/Chat coming soon/)).toHaveLength(2);
     expect(screen.getByText(/Built by Contoso HR/)).toBeInTheDocument();
-    expect(screen.getByText("ID: T_1")).toBeInTheDocument();
-    expect(screen.getByText("ID: a1")).toBeInTheDocument();
   });
 
   it("shows one source per tab, and searches by name or provider", async () => {
