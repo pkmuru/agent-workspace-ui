@@ -9,11 +9,13 @@ import { groupSidebar } from "@/app/sidebar/sidebarGroups";
 import { useAuth } from "@/auth/AuthContext";
 import { config } from "@/config";
 import { AgentPicker } from "@/features/agents/AgentPicker";
+import type { M365Agent } from "@/features/agents/m365AgentsApi";
 import { type AgentInfo, useAssistants } from "@/features/agents/useAssistants";
+import { useM365Agents } from "@/features/agents/useM365Agents";
 import { emptyCatalogRoute } from "@/features/catalog/catalogRoute";
 import { emptySkillsRoute } from "@/features/skills/skillsRoute";
 import { useCatalogAccess } from "@/features/catalog/useCatalog";
-import { ChatView } from "@/features/chat/ChatView";
+import { type ChatM365Agent, ChatView } from "@/features/chat/ChatView";
 import { EventInspector } from "@/features/event-inspector/EventInspector";
 import { DeleteProjectModal, ProjectNameModal } from "@/features/projects/ProjectDialogs";
 import { ProjectPage } from "@/features/projects/ProjectPage";
@@ -28,7 +30,8 @@ import classes from "./App.module.css";
 import { type LiveChat, useLiveChats } from "./liveChats";
 import { useRoute } from "./useRoute";
 
-// Catalog admins only: loaded when first opened, so the chat does not carry it.
+// Loaded when first opened, so the chat does not carry them. The catalog pages are for catalog admins.
+const AgentsPage = lazy(() => import("@/features/agents/AgentsPage").then((m) => ({ default: m.AgentsPage })));
 const CatalogPage = lazy(() => import("@/features/catalog/CatalogPage").then((m) => ({ default: m.CatalogPage })));
 const PromptsPage = lazy(() => import("@/features/prompts/PromptsPage").then((m) => ({ default: m.PromptsPage })));
 const SkillsPage = lazy(() => import("@/features/skills/SkillsPage").then((m) => ({ default: m.SkillsPage })));
@@ -63,6 +66,8 @@ export function App() {
   const [route, go] = useRoute();
   const { user, signOut, getApiToken } = useAuth();
   const assistants = useAssistants(client);
+  // Asked at start: Work IQ can take a minute, and My Agents and the Microsoft 365 chats need the list.
+  const m365 = useM365Agents();
   const projects = useProjects(getApiToken);
   const catalogAccess = useCatalogAccess();
   const projectThreadIds = useMemo(() => projects.projects.flatMap((p) => p.threadIds), [projects.projects]);
@@ -83,12 +88,22 @@ export function App() {
   const chatView = !route.agentId ? null : route.chatView === "full" ? "full" : roomBeside ? "side" : "bar";
   const pageShown = chatView !== "full";
 
-  const agentsById = useMemo(() => new Map((assistants.agents ?? []).map((a) => [a.id, a])), [assistants.agents]);
+  // The assistant that relays chats to Microsoft 365 agents; it opens chats even when the choosers don't offer it.
+  const relay = assistants.relay;
+  const agentsById = useMemo(
+    () => new Map([...(assistants.agents ?? []), ...(relay ? [relay] : [])].map((a) => [a.id, a])),
+    [assistants.agents, relay],
+  );
+  const m365Name = useCallback((id: string) => m365.data?.find((a) => a.id === id)?.name, [m365.data]);
   const agentForThread = useCallback(
-    (t: ThreadSummary): AgentInfo | undefined =>
-      (t.assistantId ? agentsById.get(t.assistantId) : undefined) ??
-      assistants.agents?.find((a) => a.graphId === t.graphId && a.isDefault),
-    [agentsById, assistants.agents],
+    (t: ThreadSummary): AgentInfo | undefined => {
+      const agent = (t.assistantId ? agentsById.get(t.assistantId) : undefined) ??
+        assistants.agents?.find((a) => a.graphId === t.graphId && a.isDefault);
+      // A Microsoft 365 chat's row shows that agent's name, not the relay's.
+      const name = t.m365AgentId && (t.m365AgentName ?? m365Name(t.m365AgentId));
+      return agent && name ? { ...agent, name } : agent;
+    },
+    [agentsById, assistants.agents, m365Name],
   );
 
   const startChat = (agent: AgentInfo, projectId?: string | null) => {
@@ -96,6 +111,20 @@ export function App() {
     setLastAgentId(agent.id);
     go.startChat(agent.id, projectId);
     nav.close();
+  };
+
+  const startM365Chat = (m365Agent: M365Agent) => {
+    if (!relay) return;
+    go.startChat(relay.id, null, m365Agent.id);
+    nav.close();
+  };
+  // A Microsoft 365 chat's agent: the thread's own (so a link without m365= still works), else the URL's.
+  // Its details come from the list, else the name the thread keeps; none while the list loads or failed.
+  const m365AgentOf = (chat: LiveChat): ChatM365Agent | undefined => {
+    const thread = chat.threadId ? threads.threads.find((t) => t.id === chat.threadId) : undefined;
+    const id = thread?.m365AgentId ?? chat.m365AgentId;
+    if (!id) return undefined;
+    return m365.data?.find((a) => a.id === id) ?? { id, name: thread?.m365AgentName };
   };
 
   const { moveThread } = projects;
@@ -119,7 +148,7 @@ export function App() {
     open: (thread) => {
       const agent = agentForThread(thread);
       if (!agent) return;
-      go.openThread(agent.id, thread.id);
+      go.openThread(agent.id, thread.id, thread.m365AgentId);
       nav.close();
     },
     remove: (thread) => {
@@ -176,9 +205,16 @@ export function App() {
     </Center>
   );
 
-  // The page: one of the catalog pages, a project's page, or Home (the agent chooser).
+  // The page: My Agents, one of the catalog pages, a project's page, or Home (the agent chooser).
   let page: React.ReactNode;
-  if (route.skills) {
+  if (route.agents) {
+    page = (
+      <Suspense fallback={catalogPending}>
+        <AgentsPage route={route.agents} go={go.openAgents} ours={assistants} lastUsedId={lastAgentId}
+          onStartChat={(agent) => startChat(agent)} onStartM365Chat={relay ? startM365Chat : undefined} />
+      </Suspense>
+    );
+  } else if (route.skills) {
     page = catalogAccess.isPending ? catalogPending : catalogAccess.error ? catalogUnavailable : (
       <Suspense fallback={catalogPending}>
         <SkillsPage route={route.skills} go={go.openSkills} canEdit={catalogAccess.data.canEdit}
@@ -245,11 +281,11 @@ export function App() {
         const agent = agentsById.get(chat.agentId);
         const project = projectOfChat(chat);
         return agent && (
-          <ChatView key={chat.session} agent={agent} threadId={chat.threadId} onThreadId={(threadId) => onThreadId(chat, threadId)}
+          <ChatView key={chat.session} agent={agent} m365Agent={m365AgentOf(chat)} threadId={chat.threadId} onThreadId={(threadId) => onThreadId(chat, threadId)}
             view={chatView ?? "full"} hidden={chat !== live.active}
             onToggleView={() => go.setChatView(pageShown ? "full" : "side")} onClose={go.closeChat}
             onRunningChange={(running) => live.setRunning(chat.session, running)}
-            onSwitchAgent={go.chooseAgent} onSettled={threads.refresh}
+            onSwitchAgent={chat.m365AgentId ? () => go.openAgents({ source: "m365" }) : go.chooseAgent} onSettled={threads.refresh}
             project={project} onOpenProject={project ? () => go.openProject(project.id) : undefined} />
         );
       })}
@@ -308,12 +344,16 @@ export function App() {
           threadsError={threads.error}
           activeProjectId={activeProjectId}
           projectPageOpen={pageShown && !!pageProject}
-          newChatOpen={pageShown && !route.projectId && !route.catalog && !route.skills && !route.prompts}
+          newChatOpen={pageShown && !route.projectId && !route.agents && !route.catalog && !route.skills && !route.prompts}
           onNewChat={() => {
             go.chooseAgent();
             nav.close();
           }}
           projectActions={projectActions}
+          agents={{
+            open: pageShown && route.agents !== null,
+            onOpen: () => openPage(route.agents !== null, () => go.openAgents()),
+          }}
           catalog={catalogAccess.data ? {
             open: pageShown && !!route.catalog,
             onOpen: () => openPage(!!route.catalog, () => go.openCatalog(emptyCatalogRoute(route.catalog?.kind ?? "tools"))),

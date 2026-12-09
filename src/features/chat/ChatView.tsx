@@ -3,7 +3,8 @@ import { useMediaQuery } from "@mantine/hooks";
 import { IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconArrowsExchange, IconFolder, IconX } from "@tabler/icons-react";
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
-import { AgentAvatar } from "@/features/agents/AgentAvatar";
+import { AgentAvatar, M365AgentAvatar } from "@/features/agents/AgentAvatar";
+import type { M365Agent } from "@/features/agents/m365AgentsApi";
 import type { AgentInfo } from "@/features/agents/useAssistants";
 import { DocumentPanel } from "@/features/rich-content/document/DocumentPanel";
 import { DocumentPreviewContext, type HtmlDocument } from "@/features/rich-content/document/documentPreview";
@@ -24,9 +25,18 @@ import classes from "./ChatView.module.css";
 
 /** A window this wide leaves room for a document beside the conversation (and the sidebar); narrower, it covers it. */
 const ROOM_FOR_SPLIT = "(min-width: 75em)";
+const NO_SUGGESTIONS: AgentInfo["suggestions"] = [];
+
+/** The Microsoft 365 agent of a chat: its id, and what is known of it (the list may not have it yet). */
+export type ChatM365Agent = Pick<M365Agent, "id"> & Partial<M365Agent>;
 
 interface ChatViewProps {
   agent: AgentInfo;
+  /**
+   * A chat with a Microsoft 365 agent: `agent` is the assistant that relays every message to it,
+   * word for word (so no "/" menu and no skills).
+   */
+  m365Agent?: ChatM365Agent;
   /** null for a new conversation; the server assigns the id on the first message. */
   threadId: string | null;
   onThreadId: (threadId: string) => void;
@@ -50,7 +60,7 @@ interface ChatViewProps {
   onRunningChange?: (running: boolean) => void;
 }
 
-export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled, project, onOpenProject, view, hidden = false, onToggleView, onClose, onRunningChange }: ChatViewProps) {
+export function ChatView({ agent, m365Agent, threadId, onThreadId, onSwitchAgent, onSettled, project, onOpenProject, view, hidden = false, onToggleView, onClose, onRunningChange }: ChatViewProps) {
   const { getApiToken } = useAuth();
   const { client } = useAgentClient();
   const chat = useAgentChat({ client, assistantId: agent.id, threadId, onThreadId });
@@ -58,6 +68,22 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
   const pinnedToBottom = useRef(true);
   const savedTop = useRef(0);
   const docked = view !== "full";
+
+  // Who the user talks to: the agent, or the Microsoft 365 agent it relays to. The relay needs the
+  // id only; a name is sent once known, never the placeholder shown meanwhile (it would be kept).
+  const m365Id = m365Agent?.id;
+  const m365Name = m365Agent?.name || undefined;
+  const relayTo = useMemo(() => (m365Id ? { id: m365Id, name: m365Name } : undefined), [m365Id, m365Name]);
+  const who: Pick<AgentInfo, "name" | "description" | "color" | "suggestions"> = m365Agent
+    ? {
+        name: m365Name ?? "Microsoft 365 agent",
+        description: m365Agent.description ?? (m365Agent.provider ? `Microsoft 365 agent by ${m365Agent.provider}` : "Microsoft 365 agent"),
+        color: "blue",
+        suggestions: NO_SUGGESTIONS,
+      }
+    : agent;
+  const avatar = (size: number) =>
+    m365Agent ? <M365AgentAvatar agent={{ id: m365Agent.id, name: who.name }} size={size} /> : <AgentAvatar agent={agent} size={size} />;
 
   // An HTML document of the answer, opened from its card: beside the conversation, or over
   // it where there is no room. Shown only while the window is full.
@@ -109,16 +135,16 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
   );
 
   // The "/" menu's tabs for this agent.
-  const sources = useMemo(() => CONTEXT_SOURCES.filter((s) => s.availableFor(agent)), [agent]);
+  const sources = useMemo(() => (relayTo ? [] : CONTEXT_SOURCES.filter((s) => s.availableFor(agent))), [agent, relayTo]);
   const skills = useConversationSkills(agent, chat.skills);
 
   const { send } = chat;
   const onSend = useCallback(
     (text: string, references: MessageReference[]) => {
       pinnedToBottom.current = true;
-      void send(text, { references, skillSelection: skills.takeSelection() });
+      void send(text, relayTo ? { m365Agent: relayTo } : { references, skillSelection: skills.takeSelection() });
     },
-    [send, skills.takeSelection],
+    [send, skills.takeSelection, relayTo],
   );
   const onFollowUp = useCallback((text: string) => onSend(text, []), [onSend]);
 
@@ -151,7 +177,7 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
   const durations = useTurnDurations(chat.running, chat.transcript);
   const empty = chat.transcript.length === 0 && !chat.running;
   // Docked, the header is all a phone shows: it says what the agent is doing.
-  const status = chat.blockedByInterrupt ? "Waiting for you" : chat.running ? "Answering…" : null;
+  const status = chat.blockedByInterrupt ? "Waiting for you" : chat.running ? (relayTo ? `Asking ${who.name}…` : "Answering…") : null;
 
   return (
     <ChatActionsContext.Provider value={actions}>
@@ -175,10 +201,10 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
                     </Text>
                   </Group>
                 )}
-                <AgentAvatar agent={agent} size={30} />
+                {avatar(30)}
                 <Box style={{ minWidth: 0 }}>
                   <Text size="sm" fw={600} truncate data-testid="chat-agent-name">
-                    {agent.name}
+                    {who.name}
                   </Text>
                   {compact
                     ? status && (
@@ -186,9 +212,9 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
                           {status}
                         </Text>
                       )
-                    : agent.description && (
+                    : who.description && (
                         <Text size="xs" c="dimmed" truncate visibleFrom="sm">
-                          {agent.description}
+                          {who.description}
                         </Text>
                       )}
                 </Box>
@@ -234,9 +260,9 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
                     <Loader size="sm" aria-label="Loading conversation" />
                   </Center>
                 ) : empty && !chat.error ? (
-                  <EmptyState agent={agent} onPick={(text) => onSend(text, [])} disabled={chat.running} />
+                  <EmptyState agent={who} avatar={avatar(56)} onPick={(text) => onSend(text, [])} disabled={chat.running} />
                 ) : (
-                  <Transcript chat={chat} durations={durations} onFollowUp={onFollowUp} />
+                  <Transcript chat={chat} durations={durations} onFollowUp={onFollowUp} askingAgent={relayTo && who.name} />
                 )}
               </Box>
             </ScrollArea>
@@ -247,9 +273,10 @@ export function ChatView({ agent, threadId, onThreadId, onSwitchAgent, onSettled
                   blocked={chat.blockedByInterrupt}
                   onSend={onSend}
                   onStop={chat.stop}
+                  placeholder={relayTo ? `Message ${who.name}` : undefined}
                   agent={agent}
                   sources={sources}
-                  skills={skills.controls}
+                  skills={relayTo ? null : skills.controls}
                 />
               </Box>
             </Box>

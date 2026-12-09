@@ -1,7 +1,7 @@
 import { Group, Loader, Text, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconBan, IconBulb, IconChevronRight, IconCircleCheck, IconCircleX, IconHandStop, IconPlayerStop } from "@tabler/icons-react";
-import { type ReactNode, memo, useId } from "react";
+import { type ReactNode, memo, useEffect, useId, useState } from "react";
 import { toolPresentation } from "@/features/tool-ui/presentation";
 import type { ActivityStep, PendingInterrupt, ToolCallView } from "@/lib/agent-server/agentTypes";
 import { Markdown } from "@/ui/Markdown";
@@ -102,6 +102,19 @@ const ReasoningStep = memo(function ReasoningStep({ text }: { text: string }) {
   );
 });
 
+/** Whole seconds since `on` became true, counted every second; 0 while it is false. */
+function useElapsedSeconds(on: boolean): number {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const start = Date.now();
+    setSeconds(0);
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [on]);
+  return on ? seconds : 0;
+}
+
 export interface ActivityGroupProps {
   steps: readonly ActivityStep[];
   /** The agent is working on this turn now. */
@@ -109,6 +122,11 @@ export interface ActivityGroupProps {
   /** How long the agent worked on this turn; unknown for conversations loaded from the server. */
   durationSeconds?: number;
   interrupts: readonly PendingInterrupt[];
+  /**
+   * The agent the turn is relayed to (a Microsoft 365 agent), which can take minutes: while it
+   * runs the line says it is asking it, and for how long.
+   */
+  askingAgent?: string;
 }
 
 /**
@@ -117,13 +135,15 @@ export interface ActivityGroupProps {
  * lists the steps; each tool step opens its raw call (arguments, interrupt, result).
  * What the user must see or answer is not in here: see ToolOutput.
  */
-export const ActivityGroup = memo(function ActivityGroup({ steps, running, durationSeconds, interrupts }: ActivityGroupProps) {
+export const ActivityGroup = memo(function ActivityGroup({ steps, running, durationSeconds, interrupts, askingAgent }: ActivityGroupProps) {
   const [open, { toggle }] = useDisclosure(false);
   const listId = useId();
+  const elapsed = useElapsedSeconds(running && !!askingAgent);
   if (!running && steps.length === 0) return null;
 
   const waiting = !running && steps.some((s) => s.kind === "tool" && isWaiting(s.call));
-  const label = running ? "Working on your request…" : waiting ? "Waiting for you" : "Reasoning and tool calls";
+  const working = askingAgent ? `Asking ${askingAgent}…` : "Working on your request…";
+  const label = running ? working : waiting ? "Waiting for you" : "Reasoning and tool calls";
   const showDuration = !running && !waiting && durationSeconds !== undefined;
 
   const header = (
@@ -133,6 +153,8 @@ export const ActivityGroup = memo(function ActivityGroup({ steps, running, durat
         {label}
         {showDuration && ` · ${formatDuration(durationSeconds)}`}
       </span>
+      {/* Not in the live region: it would be read out every second. */}
+      {elapsed >= 10 && <span> · {formatDuration(elapsed)}</span>}
     </>
   );
 
@@ -145,6 +167,11 @@ export const ActivityGroup = memo(function ActivityGroup({ steps, running, durat
           {header}
           <Chevron open={open} size={14} />
         </UnstyledButton>
+      )}
+      {elapsed >= 30 && (
+        <Text size="xs" c="dimmed" mt={4}>
+          {askingAgent} can take a minute or two. You can leave this chat: the answer will be here when you come back.
+        </Text>
       )}
       {open && steps.length > 0 && (
         <ul id={listId} className={classes.steps}>

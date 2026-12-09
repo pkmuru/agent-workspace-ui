@@ -21,8 +21,13 @@ vi.mock("@langchain/langgraph-sdk/react", () => ({
   }),
 }));
 
-type Options = { optimisticValues: (prev: Record<string, unknown>) => Record<string, unknown> };
-const chat = () => renderHook(() => useAgentChat({ client: {} as Client, assistantId: "a1", threadId: "t1", onThreadId: () => {} }));
+type Options = {
+  optimisticValues: (prev: Record<string, unknown>) => Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+  onDisconnect?: string;
+};
+const chat = (threadId: string | null = "t1") =>
+  renderHook(() => useAgentChat({ client: {} as Client, assistantId: "a1", threadId, onThreadId: () => {} }));
 const jane = { kind: "person", id: "u123", displayName: "Jane Smith", email: "jane.smith@example.com" };
 
 beforeEach(() => {
@@ -48,6 +53,32 @@ describe("useAgentChat.send", () => {
     const [input, options] = stream.submit.mock.calls[0] as [Record<string, unknown>, Options];
     expect(input).toEqual({ messages: [{ id: expect.any(String), type: "human", content: "Hello" }] });
     expect(options.optimisticValues({ messages: [] })).not.toHaveProperty("skill_selection");
+  });
+
+  it("relays to a Microsoft 365 agent: in the input and the new thread's metadata, and not cancelled on disconnect", async () => {
+    const { result } = chat(null);
+    await act(() => result.current.send("What is our leave policy?", { m365Agent: { id: "T_1", name: "HR Assistant" } }));
+    const [input, options] = stream.submit.mock.calls[0] as [Record<string, unknown>, Options];
+    expect(input.m365_agent).toEqual({ id: "T_1", name: "HR Assistant", time_zone: expect.any(String) });
+    expect(options.metadata).toEqual({ title: "What is our leave policy?", m365_agent_id: "T_1", m365_agent_name: "HR Assistant" });
+    expect(options.onDisconnect).toBe("continue");
+  });
+
+  it("sends no name for a Microsoft 365 agent until it is known", async () => {
+    const { result } = chat(null);
+    await act(() => result.current.send("Hi", { m365Agent: { id: "T_1" } }));
+    const [input, options] = stream.submit.mock.calls[0] as [Record<string, unknown>, Options];
+    expect(JSON.parse(JSON.stringify(input.m365_agent))).toEqual({ id: "T_1", time_zone: expect.any(String) });
+    expect(JSON.parse(JSON.stringify(options.metadata))).toEqual({ title: "Hi", m365_agent_id: "T_1" });
+  });
+
+  it("leaves other chats as they were", async () => {
+    const { result } = chat(null);
+    await act(() => result.current.send("Hello"));
+    const [input, options] = stream.submit.mock.calls[0] as [Record<string, unknown>, Options];
+    expect(input).not.toHaveProperty("m365_agent");
+    expect(options.metadata).toEqual({ title: "Hello" });
+    expect(options).not.toHaveProperty("onDisconnect");
   });
 
   it("retries with the same message and selection", async () => {

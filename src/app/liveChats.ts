@@ -8,11 +8,13 @@ export interface LiveChat {
   agentId: string;
   /** null until the server creates the thread. */
   threadId: string | null;
+  /** The Microsoft 365 agent the chat relays to, if any. */
+  m365AgentId: string | null;
   /** A new chat's project: it is filed there once the server creates it. */
   projectId: string | null;
 }
 
-type ChatRoute = Pick<Route, "agentId" | "threadId" | "projectId" | "session">;
+type ChatRoute = Pick<Route, "agentId" | "threadId" | "m365AgentId" | "projectId" | "session">;
 
 /**
  * The chats to keep mounted: the one the route opens and every one still answering. The open
@@ -25,7 +27,7 @@ export function nextLiveChats(prev: readonly LiveChat[], route: ChatRoute, busy:
   if (route.agentId) {
     active = (route.threadId ? prev.find((c) => c.threadId === route.threadId) : undefined)
       ?? prev.find((c) => c.session === route.session)
-      ?? { session: route.session, agentId: route.agentId, threadId: route.threadId, projectId: route.threadId ? null : route.projectId };
+      ?? { session: route.session, agentId: route.agentId, threadId: route.threadId, m365AgentId: route.m365AgentId, projectId: route.threadId ? null : route.projectId };
   }
   const kept = prev.filter((c) => c === active || busy.has(c.session));
   const chats = active && !kept.includes(active) ? [...kept, active] : kept;

@@ -15,7 +15,7 @@ render as interactive components, not markdown:
 | Needs a person (`select_person`) | People picker searching **our** `/api/people` API | The tool calls `interrupt({type: "user_input", ...})`; the browser resumes with the pick |
 | Wants to `send_email` | Compose-style approval card: Send / Edit / Don't send | `HumanInTheLoopMiddleware` interrupt, resumed with `command.resume` |
 | Searches the IT knowledge base (helpdesk agent) | Article cards with the best match highlighted | Tool result rendered by tool name |
-| Makes a PowerPoint deck (catalog tool `documents_create_presentation`) | A file card: Download, then open it in PowerPoint from the browser's downloads | Our API builds and keeps the file (`POST /api/files/presentations`) and returns `{"ui": {"type": "file", "id", ...}}`; the card downloads it with our API's token |
+| Makes a PowerPoint deck or an Excel workbook (catalog tools `documents_create_presentation`, `documents_create_workbook`) | A file card: Download, then open it in PowerPoint or Excel from the browser's downloads | Our API builds and keeps the file (`POST /api/files/presentations` or `/workbooks`) and returns `{"ui": {"type": "file", "id", ...}}`; the card downloads it with our API's token |
 | Anything else | Unknown tools show as JSON until they get a renderer | — |
 
 The app talks to three services, each with its own access token:
@@ -81,7 +81,7 @@ All settings are TypeScript files in `src/config/`:
 | File | What it holds |
 |---|---|
 | `auth.config.ts` | MSAL `clientId`, `tenantId`, `agentScopes` (Agent Server), `apiScopes` (our API), `mcpScopes` (the MCP server, for catalog tests; empty = no token, only for an MCP server without auth), `redirectUri` |
-| `api.config.ts` | `agentServerUrl`, `apiBaseUrl` (our API), `mcpServerUrl` (the MCP server: `POST /catalog/test`, `GET /health`; empty = the catalog pages work without testing and without the "live" check), `catalog.liveWaitSeconds` (how long to watch the MCP server after a publish, default 30), which assistants to offer (`include` / `exclude` by assistant id or graph id), thread list size, `debugTools` (event inspector) |
+| `api.config.ts` | `agentServerUrl`, `apiBaseUrl` (our API), `mcpServerUrl` (the MCP server: `POST /catalog/test`, `GET /health`; empty = the catalog pages work without testing and without the "live" check), `catalog.liveWaitSeconds` (how long to watch the MCP server after a publish, default 30), which assistants to offer (`include` / `exclude` by assistant id or graph id), `m365Agents` (`enabled`, and `relayAssistant`: the assistant that relays chats to Microsoft 365 agents; see My Agents), thread list size, `debugTools` (event inspector) |
 | `agents.config.ts` | Logo (optional), colour and starter prompts per graph id or assistant id. Names and descriptions come from the server. |
 
 Look and feel: the UBS colours (red accent, warm greys, near-black primary) are all in
@@ -147,8 +147,8 @@ The Agent Server must also allow `Accept` and `Last-Event-ID`, and must **expose
 ## Using the app
 
 - **Sidebar** (Copilot-style, full height): the app name, with a button that hides the sidebar on
-  wider screens (a narrow rail brings it back); the main places (**New chat**, **Tool catalog**,
-  **Skills**, **Agent prompts**); Projects with their newest five chats nested; Recent (chats in no project); and at
+  wider screens (a narrow rail brings it back); the main places (**New chat**, **My Agents**,
+  **Tool catalog**, **Skills**, **Agent prompts**); Projects with their newest five chats nested; Recent (chats in no project); and at
   the foot the signed-in user (Sign out), the event inspector and the light/dark switch. Each chat
   shows its agent and is flagged when it waits for the user. On phones a top bar with a menu
   button opens the sidebar as a drawer.
@@ -182,6 +182,26 @@ The Agent Server must also allow `Accept` and `Last-Event-ID`, and must **expose
     under the message in the transcript.
 
   ↑ ↓ choose, Enter adds (or removes an added skill), Tab switches tabs, Esc closes.
+
+## My Agents
+
+**My Agents** in the sidebar lists our agents and the user's Microsoft 365 (Copilot) agents, with
+tabs All / Our agents / Microsoft 365 and a search. A card starts a new chat with that agent.
+
+- **Microsoft 365 agents** come from our API (`GET /api/m365-agents`, through Work IQ). Work IQ can
+  take a minute, so the app asks once at start, keeps the list for 10 minutes and never retries on
+  its own: the section shows its own loading note, **Try again** after an error, and **Refresh**.
+  Work IQ gives no icons: Microsoft 365 Copilot shows the Microsoft logo, the others their
+  initials.
+- **A chat with one** runs on the relay assistant (`m365Agents.relayAssistant` in `api.config.ts`),
+  which passes every message word for word to Work IQ's `ask`. Each message carries
+  `m365_agent: {id, name, time_zone}`; a new thread's metadata gets `m365_agent_id` and
+  `m365_agent_name` (the sidebar shows that name; `name` is left out while it isn't known yet), and the run goes on when the user leaves
+  (`onDisconnect: "continue"`). The chat has no "/" menu and no skills; while it waits it says
+  "Asking «agent»…" with the time so far. The URL is `?agent=<relay>&m365=<Work IQ agent id>`.
+- Until `relayAssistant` is set, the cards say "Chat coming soon". When the relay only relays, add it
+  to `assistants.exclude`: the agent choosers stop offering it, and Microsoft 365 chats still use it.
+  `m365Agents.enabled: false` hides Microsoft 365 from the page.
 
 ## Tool catalog
 

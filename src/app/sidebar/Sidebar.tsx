@@ -1,6 +1,7 @@
 import { ActionIcon, Alert, Box, Group, NavLink, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
 import { IconAlertCircle, IconCirclePlusFilled, IconLayoutSidebarLeftCollapse, IconMessage2Cog, IconPlugConnected, IconSparkles } from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { CopilotIcon } from "@/features/agents/AgentAvatar";
 import { type ThreadRowContext, threadRow } from "@/features/threads/threadRow";
 import { BrandMark } from "@/ui/BrandMark";
 import { type ProjectActions, ProjectSection } from "./ProjectSection";
@@ -23,6 +24,8 @@ interface SidebarProps extends ThreadRowContext {
   /** The new-chat page (the agent chooser) is open. */
   newChatOpen: boolean;
   projectActions: ProjectActions;
+  /** My Agents: our agents and the user's Microsoft 365 agents. */
+  agents: { open: boolean; onOpen: () => void };
   /** The tool catalog entry; absent when the catalog is not available to this user. */
   catalog?: { open: boolean; onOpen: () => void };
   skills: { open: boolean; onOpen: () => void };
@@ -34,8 +37,8 @@ interface SidebarProps extends ThreadRowContext {
 }
 
 /**
- * Copilot-style navigation, top to bottom: the app name, the main places (New chat, Tool catalog,
- * Skills, Agent prompts), Projects (folders of chats), Recent (chats in no project), and the user at the foot.
+ * Copilot-style navigation, top to bottom: the app name, the main places (New chat, My Agents,
+ * Tool catalog, Skills, Agent prompts), Projects (folders of chats), Recent (chats in no project), and the user at the foot.
  */
 export function Sidebar(props: SidebarProps) {
   const { groups, activeProjectId, projectPageOpen } = props;
@@ -75,6 +78,8 @@ export function Sidebar(props: SidebarProps) {
       <Stack gap={2} px="sm" py={6} component="nav" aria-label="Main">
         <NavLink className={`${classes.item} ${classes.newChat}`} label="New chat" leftSection={<IconCirclePlusFilled size={20} />}
           active={props.newChatOpen} onClick={props.onNewChat} aria-current={props.newChatOpen ? "page" : undefined} />
+        <NavLink className={classes.item} label="My Agents" leftSection={<CopilotIcon size={18} />}
+          active={props.agents.open} onClick={props.agents.onOpen} aria-current={props.agents.open ? "page" : undefined} />
         {props.catalog && (
           <NavLink className={classes.item} label="Tool catalog" leftSection={<IconPlugConnected size={18} />}
             active={props.catalog.open} onClick={props.catalog.onOpen} aria-current={props.catalog.open ? "page" : undefined} />

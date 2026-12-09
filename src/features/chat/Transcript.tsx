@@ -52,11 +52,12 @@ const AssistantContent = memo(function AssistantContent({
  * the answer. Memoised, and unchanged turns keep their identity (see groupTurns), so a
  * streamed token re-renders only the turn it belongs to.
  */
-const TurnView = memo(function TurnView({ turn, running, durationSeconds, followUps, ...interaction }: InteractionProps & {
+const TurnView = memo(function TurnView({ turn, running, durationSeconds, askingAgent, followUps, ...interaction }: InteractionProps & {
   turn: Turn;
   /** The agent is working on this turn now. */
   running: boolean;
   durationSeconds?: number;
+  askingAgent?: string;
   /** What this turn's follow-up buttons do; null for every turn but the last, which hides them. */
   followUps: FollowUpActions | null;
 }) {
@@ -74,7 +75,7 @@ const TurnView = memo(function TurnView({ turn, running, durationSeconds, follow
           {turn.user.references && <ReferenceChips references={turn.user.references} />}
         </Stack>
       )}
-      <ActivityGroup steps={turn.steps} running={running} durationSeconds={durationSeconds} interrupts={interaction.interrupts} />
+      <ActivityGroup steps={turn.steps} running={running} durationSeconds={durationSeconds} interrupts={interaction.interrupts} askingAgent={askingAgent} />
       <FollowUpContext.Provider value={followUps}>
         {turn.assistant.map((item) => (
           <AssistantContent key={item.id} item={item} {...interaction} />
@@ -84,9 +85,11 @@ const TurnView = memo(function TurnView({ turn, running, durationSeconds, follow
   );
 });
 
-export function Transcript({ chat, durations, onFollowUp }: {
+export function Transcript({ chat, durations, onFollowUp, askingAgent }: {
   chat: AgentChat;
   durations: Record<string, number>;
+  /** The agent every message is relayed to (a Microsoft 365 agent); see ActivityGroup. */
+  askingAgent?: string;
   /** Sends a follow-up the answer offered, as the composer would. Keep its identity. */
   onFollowUp: (text: string) => void;
 }) {
@@ -108,10 +111,10 @@ export function Transcript({ chat, durations, onFollowUp }: {
     <Stack gap="xl" className={classes.transcript}>
       {turns.map((turn, index) => (
         <TurnView key={turn.id} turn={turn} running={running && index === turns.length - 1}
-          durationSeconds={durations[turn.id]} followUps={index === turns.length - 1 ? followUps : null} {...interaction} />
+          durationSeconds={durations[turn.id]} askingAgent={askingAgent} followUps={index === turns.length - 1 ? followUps : null} {...interaction} />
       ))}
 
-      {running && turns.length === 0 && <ActivityGroup steps={NO_STEPS} running interrupts={interrupts} />}
+      {running && turns.length === 0 && <ActivityGroup steps={NO_STEPS} running interrupts={interrupts} askingAgent={askingAgent} />}
 
       {looseInterrupts.map((interrupt) => (
         <Paper key={interrupt.id} withBorder radius="sm" p="sm">

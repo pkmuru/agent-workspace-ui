@@ -3,7 +3,7 @@ import { emptyCatalogRoute } from "@/features/catalog/catalogRoute";
 import { emptySkillsRoute } from "@/features/skills/skillsRoute";
 import { nextRoute, type Place, placeSearch, readPlace, withChat, withPage } from "./useRoute";
 
-const nowhere: Place = { agentId: null, threadId: null, chatView: "full", projectId: null, catalog: null, skills: null, prompts: null };
+const nowhere: Place = { agentId: null, threadId: null, m365AgentId: null, chatView: "full", projectId: null, agents: null, catalog: null, skills: null, prompts: null };
 
 describe("route URLs", () => {
   it("reads and writes the Skills page as a bare ?skills", () => {
@@ -36,6 +36,20 @@ describe("route URLs", () => {
   it("drops a thread without an agent", () => {
     expect(placeSearch({ ...nowhere, threadId: "t1" })).toBe("");
     expect(readPlace("?thread=t1")).toEqual(nowhere);
+  });
+
+  it("reads and writes My Agents, with a chat over it", () => {
+    expect(placeSearch({ ...nowhere, agents: { source: "m365" } })).toBe("agents=m365");
+    expect(readPlace("?agents")).toEqual({ ...nowhere, agents: { source: "all" } });
+    const chat = { ...nowhere, agents: { source: "all" as const }, agentId: "a1", threadId: "t1", chatView: "side" as const };
+    expect(readPlace(`?${placeSearch(chat)}`)).toEqual(chat);
+  });
+
+  it("reads and writes a Microsoft 365 agent's chat, only with an agent", () => {
+    const chat = { ...nowhere, agentId: "relay", threadId: "t1", m365AgentId: "T_1" };
+    expect(placeSearch(chat)).toBe("agent=relay&thread=t1&m365=T_1");
+    expect(readPlace(`?${placeSearch(chat)}`)).toEqual(chat);
+    expect(readPlace("?m365=T_1")).toEqual(nowhere);
   });
 });
 
@@ -86,6 +100,8 @@ describe("a chat beside a page", () => {
     expect(nextRoute(route, withPage(chat, { catalog: emptyCatalogRoute("tools") })).session).toBe(3);
     expect(nextRoute(route, { ...chat, chatView: "side" }).session).toBe(3);
     expect(nextRoute(route, withChat(chat, "a1", "t2")).session).toBe(4);
+    // Another Microsoft 365 agent through the same assistant is another chat.
+    expect(nextRoute({ ...route, m365AgentId: "T_1" }, { ...chat, m365AgentId: "T_2" }).session).toBe(4);
     expect(nextRoute(route, nowhere).session).toBe(4);
     // A new chat with the same agent is another chat.
     const fresh = { ...nowhere, agentId: "a1" };

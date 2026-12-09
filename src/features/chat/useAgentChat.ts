@@ -27,6 +27,8 @@ export interface SendOptions {
   references?: MessageReference[];
   /** The conversation's new skill selection; only when the user changed it. */
   skillSelection?: SkillSelection;
+  /** The Microsoft 365 agent the assistant relays the message to: Work IQ's agent id, and its name once known. */
+  m365Agent?: { id: string; name?: string };
 }
 
 /** The skills part of the state an agent with the skills middleware streams back. */
@@ -145,7 +147,7 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
       const { stream, running, interrupts, threadId } = latest.current;
       const content = text.trim();
       if (!content || running || interrupts.length > 0) return;
-      const { references, skillSelection } = options;
+      const { references, skillSelection, m365Agent } = options;
       // A stable id lets the server's copy replace the optimistic one (and makes retry idempotent).
       const message = {
         id: newId(),
@@ -153,16 +155,23 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
         content,
         ...(references?.length ? { additional_kwargs: { references } } : {}),
       };
-      // Sent only when the user changed it: the agent keeps the selection with the conversation.
-      const extra = skillSelection ? { skill_selection: skillSelection } : {};
+      const extra = {
+        // Sent only when the user changed it: the agent keeps the selection with the conversation.
+        ...(skillSelection ? { skill_selection: skillSelection } : {}),
+        // Sent with every message; the relay keeps the first. Work IQ answers in the user's time zone.
+        ...(m365Agent ? { m365_agent: { ...m365Agent, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone } } : {}),
+      };
       const isNewThread = !threadId;
+      const m365Metadata = m365Agent ? { m365_agent_id: m365Agent.id, m365_agent_name: m365Agent.name } : {};
       await run(() =>
         stream.submit(
           { messages: [message], ...extra },
           {
             optimisticValues: (prev) => ({ ...prev, ...extra, messages: [...(prev.messages ?? []), message] }),
             // Stored on the thread when this message creates it; the sidebar shows it.
-            metadata: isNewThread ? { title: content.slice(0, TITLE_LENGTH) } : undefined,
+            metadata: isNewThread ? { title: content.slice(0, TITLE_LENGTH), ...m365Metadata } : undefined,
+            // A Microsoft 365 agent can take minutes: leaving the chat must not cancel its answer.
+            ...(m365Agent ? { onDisconnect: "continue" as const } : {}),
           },
         ),
       );

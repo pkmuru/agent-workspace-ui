@@ -35,6 +35,20 @@ export interface ApiConfig {
     include: string[];
     exclude: string[];
   };
+  /**
+   * Microsoft 365 (Copilot) agents on the My Agents page. Our API lists them (GET /api/m365-agents,
+   * through Work IQ). A chat with one runs on the relay assistant, which passes every message on.
+   */
+  m365Agents: {
+    /** List them on the My Agents page. */
+    enabled: boolean;
+    /**
+     * The assistant (id or graph id) that relays the chats to Work IQ. Empty: the agents are
+     * listed, but a chat with them can't be started yet. It is found even when `assistants.exclude`
+     * lists it: exclude it when it only relays, so the agent choosers don't offer it.
+     */
+    relayAssistant: string;
+  };
   /** Conversations listed in the sidebar. */
   threadListLimit: number;
   /** The event inspector in the header: raw run stream events and requests. */
@@ -53,6 +67,10 @@ export const apiConfig: ApiConfig = {
   assistants: {
     include: [],
     exclude: [],
+  },
+  m365Agents: {
+    enabled: true,
+    relayAssistant: "",
   },
   threadListLimit: 30,
   debugTools: true,

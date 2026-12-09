@@ -9,6 +9,9 @@ export interface ThreadSummary {
   title: string;
   assistantId?: string;
   graphId?: string;
+  /** A chat with a Microsoft 365 agent: that agent (its assistant relays to it). */
+  m365AgentId?: string;
+  m365AgentName?: string;
   /** "interrupted" means the agent is waiting for the user. */
   status: string;
   updatedAt: string;
@@ -27,6 +30,8 @@ export function toThreadSummary(thread: Thread): ThreadSummary {
     title: str(metadata.title) ?? (firstHuman ? textOf(firstHuman.content).slice(0, 80) : "") ?? "",
     assistantId: str(metadata.assistant_id),
     graphId: str(metadata.graph_id),
+    m365AgentId: str(metadata.m365_agent_id),
+    m365AgentName: str(metadata.m365_agent_name),
     status: thread.status,
     updatedAt: thread.updated_at,
   };

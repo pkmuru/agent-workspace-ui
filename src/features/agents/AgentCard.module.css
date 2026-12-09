@@ -11,7 +11,7 @@
     box-shadow 120ms ease;
 }
 
-.card:hover,
+.card:hover:not(:disabled),
 .card:focus-visible {
   border-color: var(--mantine-primary-color-light-color);
   box-shadow: var(--mantine-shadow-sm);

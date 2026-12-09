@@ -1,10 +1,9 @@
-import { Alert, Badge, Button, Group, SimpleGrid, Skeleton, Stack, Text, TextInput, ThemeIcon, Title, UnstyledButton } from "@mantine/core";
-import { IconAlertCircle, IconArrowRight, IconRefresh, IconSearch, IconSparkles } from "@tabler/icons-react";
+import { Alert, Button, Group, SimpleGrid, Skeleton, Stack, Text, TextInput, ThemeIcon, Title } from "@mantine/core";
+import { IconAlertCircle, IconRefresh, IconSearch, IconSparkles } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import type { ChatError } from "@/lib/agent-server/agentTypes";
-import { AgentAvatar } from "./AgentAvatar";
+import { AgentCard } from "./AgentCard";
 import type { AgentInfo } from "./useAssistants";
-import classes from "./AgentPicker.module.css";
 
 interface AgentPickerProps {
   agents: AgentInfo[] | undefined;
@@ -76,47 +75,5 @@ export function AgentPicker({ agents, loading, error, onRetry, onSelect, lastUse
         </Text>
       )}
     </Stack>
-  );
-}
-
-function AgentCard({ agent, lastUsed, onSelect }: { agent: AgentInfo; lastUsed: boolean; onSelect: () => void }) {
-  return (
-    <UnstyledButton className={classes.card} onClick={onSelect} aria-label={`Start a chat with ${agent.name}`}>
-      <Group gap="sm" wrap="nowrap" align="flex-start" mb="sm">
-        <AgentAvatar agent={agent} />
-        <Stack gap={4} style={{ minWidth: 0 }}>
-          <Text fw={600} lh={1.3}>
-            {agent.name}
-          </Text>
-          <Group gap={4}>
-            {lastUsed && (
-              <Badge size="xs" variant="light">
-                Last used
-              </Badge>
-            )}
-            {!agent.isDefault && (
-              <Badge size="xs" variant="light" color="grape">
-                Custom
-              </Badge>
-            )}
-          </Group>
-        </Stack>
-      </Group>
-      <Text size="sm" c="dimmed" lineClamp={3} className={classes.description}>
-        {agent.description ?? "No description provided."}
-      </Text>
-      <Group justify="space-between" mt="md" wrap="nowrap">
-        <Text size="xs" c="dimmed" ff="monospace" truncate>
-          {agent.graphId}
-          {agent.version ? ` · v${agent.version}` : ""}
-        </Text>
-        <Group gap={4} wrap="nowrap" className={classes.start}>
-          <Text size="sm" fw={600}>
-            Start chat
-          </Text>
-          <IconArrowRight size={16} />
-        </Group>
-      </Group>
-    </UnstyledButton>
   );
 }

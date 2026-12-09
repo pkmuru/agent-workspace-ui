@@ -43,8 +43,19 @@ function allowed(agent: AgentInfo): boolean {
   return include.length === 0 || include.some((k) => keys.includes(k));
 }
 
+/** The assistant with this id, else the default one of the graph with this id. */
+export function findAssistant(all: readonly AgentInfo[], key: string): AgentInfo | undefined {
+  return all.find((a) => a.id === key) ?? all.find((a) => a.graphId === key && a.isDefault);
+}
+
 export interface AssistantsState {
+  /** The ones to offer (config.assistants include/exclude). */
   agents: AgentInfo[] | undefined;
+  /**
+   * The assistant that relays chats to Microsoft 365 agents (config.m365Agents.relayAssistant),
+   * found whatever include/exclude say: excluding it hides it from the agent choosers only.
+   */
+  relay?: AgentInfo;
   loading: boolean;
   error?: ChatError;
   reload: () => void;
@@ -58,11 +69,14 @@ export function useAssistants(client: Client): AssistantsState {
     queryKey: ["assistants"],
     queryFn: async ({ signal }) => {
       const list = await client.assistants.search({ limit: 100, signal });
-      return list.map(toAgentInfo).filter(allowed).sort(byName);
+      return list.map(toAgentInfo).sort(byName);
     },
     // The SDK client already retries once.
     retry: false,
   });
+  const agents = useMemo(() => query.data?.filter(allowed), [query.data]);
+  const relayKey = config.m365Agents.relayAssistant;
+  const relay = useMemo(() => (query.data && relayKey ? findAssistant(query.data, relayKey) : undefined), [query.data, relayKey]);
   const error = useMemo(() => (query.error ? toChatError(query.error) : undefined), [query.error]);
-  return { agents: query.data, loading: query.isPending, error, reload: query.refetch };
+  return { agents, relay, loading: query.isPending, error, reload: query.refetch };
 }

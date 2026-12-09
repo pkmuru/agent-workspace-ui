@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { type AgentsRoute, emptyAgentsRoute, parseAgentsRoute, writeAgentsRoute } from "@/features/agents/agentsRoute";
 import { type CatalogRoute, parseCatalogRoute, writeCatalogRoute } from "@/features/catalog/catalogRoute";
 import { emptyPromptsRoute, parsePromptsRoute, type PromptsRoute, writePromptsRoute } from "@/features/prompts/promptsRoute";
 import { emptySkillsRoute, type SkillsRoute, parseSkillsRoute, writeSkillsRoute } from "@/features/skills/skillsRoute";
@@ -9,12 +10,14 @@ import { mayLeave } from "@/lib/leaveGuard";
  * page, and the chat window that is open over it ("full") or docked beside it ("side").
  *   /                          Home: the agent chooser
  *   /?project=<id>             a project's page
+ *   /?agents…                  My Agents (see features/agents/agentsRoute.ts)
  *   /?catalog=tools|backends…  the tool catalog (see features/catalog/catalogRoute.ts)
  *   /?skills…                  the Skills pages (see features/skills/skillsRoute.ts)
  *   /?prompts…                 the Agent prompts pages (see features/prompts/promptsRoute.ts)
  * and after any of them:
  *   agent=<assistant id>       a new chat with that agent
  *   agent=…&thread=<id>        an existing conversation
+ *   agent=…&m365=<agent id>    a chat with that Microsoft 365 agent; `agent` is the assistant that relays to it
  *   chat=side                  the chat is docked beside the page; without it, it covers the page
  * So /?agent=…&thread=… is a chat over Home, and /?agent=…&project=<id> a new chat over that
  * project's page: a chat created while a project page is the page is filed in that project.
@@ -25,10 +28,14 @@ export interface Route {
   /** The open chat; no agent, no chat window. */
   agentId: string | null;
   threadId: string | null;
+  /** The Microsoft 365 agent the open chat relays to, if any. */
+  m365AgentId: string | null;
   /** Where the chat window is; "full" when there is none. */
   chatView: ChatViewMode;
   /** The page is this project's page. */
   projectId: string | null;
+  /** The page is My Agents. */
+  agents: AgentsRoute | null;
   /** The page is the tool catalog. */
   catalog: CatalogRoute | null;
   /** The page is one of the Skills pages. */
@@ -40,16 +47,24 @@ export interface Route {
 }
 
 export type Place = Omit<Route, "session">;
-type Page = Pick<Place, "projectId" | "catalog" | "skills" | "prompts">;
+type Page = Pick<Place, "projectId" | "agents" | "catalog" | "skills" | "prompts">;
 
-const noPage: Page = { projectId: null, catalog: null, skills: null, prompts: null };
-const nowhere: Place = { agentId: null, threadId: null, chatView: "full", ...noPage };
+const noPage: Page = { projectId: null, agents: null, catalog: null, skills: null, prompts: null };
+const nowhere: Place = { agentId: null, threadId: null, m365AgentId: null, chatView: "full", ...noPage };
 
 /** The place a query string names. */
 export function readPlace(search: string): Place {
   const params = new URLSearchParams(search);
   const agentId = params.get("agent");
-  const chat: Place = { ...nowhere, agentId, threadId: agentId ? params.get("thread") : null, chatView: agentId && params.get("chat") === "side" ? "side" : "full" };
+  const chat: Place = {
+    ...nowhere,
+    agentId,
+    threadId: agentId ? params.get("thread") : null,
+    m365AgentId: agentId ? params.get("m365") : null,
+    chatView: agentId && params.get("chat") === "side" ? "side" : "full",
+  };
+  const agents = parseAgentsRoute(params);
+  if (agents) return { ...chat, agents };
   const catalog = parseCatalogRoute(params);
   if (catalog) return { ...chat, catalog };
   const skills = parseSkillsRoute(params);
@@ -65,9 +80,11 @@ export function placeSearch(place: Place): string {
   if (place.agentId) {
     params.set("agent", place.agentId);
     if (place.threadId) params.set("thread", place.threadId);
+    if (place.m365AgentId) params.set("m365", place.m365AgentId);
   }
   let page = "";
-  if (place.catalog) {
+  if (place.agents) page = writeAgentsRoute(place.agents);
+  else if (place.catalog) {
     const catalog = new URLSearchParams();
     writeCatalogRoute(place.catalog, catalog);
     page = catalog.toString();
@@ -87,13 +104,13 @@ export function withPage(place: Place, page: Partial<Page>, mode: "push" | "repl
 }
 
 /** Open a chat. The page stays; the chat takes the side if one is docked there, else it covers the page. */
-export function withChat(place: Place, agentId: string, threadId: string | null): Place {
-  return { ...place, agentId, threadId, chatView: place.agentId ? place.chatView : "full" };
+export function withChat(place: Place, agentId: string, threadId: string | null, m365AgentId: string | null = null): Place {
+  return { ...place, agentId, threadId, m365AgentId, chatView: place.agentId ? place.chatView : "full" };
 }
 
 /** The route after going to a place: a different chat is a new session; `fresh` is a new chat with the same agent. */
 export function nextRoute(prev: Route, place: Place, fresh = false): Route {
-  const sameChat = prev.agentId === place.agentId && prev.threadId === place.threadId;
+  const sameChat = prev.agentId === place.agentId && prev.threadId === place.threadId && prev.m365AgentId === place.m365AgentId;
   return { ...place, session: fresh || !sameChat ? prev.session + 1 : prev.session };
 }
 
@@ -112,9 +129,12 @@ function write(place: Place, mode: "push" | "replace") {
 export interface RouteActions {
   /** Home, the agent chooser. An open chat docks at the side, as for every page below. */
   chooseAgent: () => void;
-  /** Start a new chat with an agent, optionally inside a project (the page becomes that project's). */
-  startChat: (agentId: string, projectId?: string | null) => void;
-  openThread: (agentId: string, threadId: string) => void;
+  /**
+   * Start a new chat with an agent, optionally inside a project (the page becomes that project's),
+   * or with a Microsoft 365 agent through the assistant that relays to it.
+   */
+  startChat: (agentId: string, projectId?: string | null, m365AgentId?: string | null) => void;
+  openThread: (agentId: string, threadId: string, m365AgentId?: string | null) => void;
   openProject: (projectId: string) => void;
   /** The server created the thread of the new chat opened in `session`; keeps the chat mounted. */
   threadCreated: (threadId: string, session: number) => void;
@@ -129,6 +149,8 @@ export interface RouteActions {
    * the leave guard (filters as they are typed, a new entry that was just saved).
    */
   openCatalog: (catalog: CatalogRoute, mode?: "push" | "replace") => void;
+  /** My Agents; "replace" as for openCatalog. */
+  openAgents: (route?: AgentsRoute, mode?: "push" | "replace") => void;
   /** A Skills page; "replace" as for openCatalog (filters, a skill just created). */
   openSkills: (route?: SkillsRoute, mode?: "push" | "replace") => void;
   /** An Agent prompts page; "replace" as for openCatalog (a revision selected, a template just deleted). */
@@ -171,11 +193,14 @@ export function useRoute(): [Route, RouteActions] {
 
   const actions: RouteActions = {
     chooseAgent: useCallback(() => toPage({}), [toPage]),
-    startChat: useCallback((agentId: string, projectId?: string | null) => {
+    startChat: useCallback((agentId: string, projectId?: string | null, m365AgentId?: string | null) => {
       const page = projectId ? { ...noPage, projectId } : {};
-      go({ ...latest.current, ...page, agentId, threadId: null, chatView: "full" }, "push", true);
+      go({ ...latest.current, ...page, agentId, threadId: null, m365AgentId: m365AgentId ?? null, chatView: "full" }, "push", true);
     }, [go]),
-    openThread: useCallback((agentId: string, threadId: string) => go(withChat(latest.current, agentId, threadId)), [go]),
+    openThread: useCallback(
+      (agentId: string, threadId: string, m365AgentId?: string | null) => go(withChat(latest.current, agentId, threadId, m365AgentId ?? null)),
+      [go],
+    ),
     openProject: useCallback((projectId: string) => toPage({ projectId }), [toPage]),
     threadCreated: useCallback((threadId: string, session: number) => {
       const prev = latest.current;
@@ -189,9 +214,10 @@ export function useRoute(): [Route, RouteActions] {
     setChatView: useCallback((chatView: ChatViewMode) => {
       if (latest.current.agentId && latest.current.chatView !== chatView) go({ ...latest.current, chatView }, "replace");
     }, [go]),
-    closeChat: useCallback(() => go({ ...latest.current, agentId: null, threadId: null, chatView: "full" }), [go]),
+    closeChat: useCallback(() => go({ ...latest.current, agentId: null, threadId: null, m365AgentId: null, chatView: "full" }), [go]),
     closePage: useCallback(() => toPage({}, "replace"), [toPage]),
     openCatalog: useCallback((catalog: CatalogRoute, mode: "push" | "replace" = "push") => toPage({ catalog }, mode), [toPage]),
+    openAgents: useCallback((agents: AgentsRoute = emptyAgentsRoute(), mode: "push" | "replace" = "push") => toPage({ agents }, mode), [toPage]),
     openSkills: useCallback((skills: SkillsRoute = emptySkillsRoute(), mode: "push" | "replace" = "push") => toPage({ skills }, mode), [toPage]),
     openPrompts: useCallback((prompts: PromptsRoute = emptyPromptsRoute(), mode: "push" | "replace" = "push") => toPage({ prompts }, mode), [toPage]),
   };

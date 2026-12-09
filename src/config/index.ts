@@ -15,6 +15,7 @@ export const config = {
   mcpServerUrl: trimSlash(apiConfig.mcpServerUrl.trim()),
   catalog: apiConfig.catalog,
   assistants: apiConfig.assistants,
+  m365Agents: { enabled: apiConfig.m365Agents.enabled, relayAssistant: apiConfig.m365Agents.relayAssistant.trim() },
   threadListLimit: apiConfig.threadListLimit,
   debugTools: apiConfig.debugTools,
   msal: {

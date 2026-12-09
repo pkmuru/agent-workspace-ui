@@ -12,7 +12,7 @@ src/
   main.tsx                   entry: config check, providers, render
   app/                       the shell: App.tsx (layout, the page and the chat window), useRoute.ts (URL),
                              liveChats.ts (the chats kept mounted), sidebar/
-  features/agents/           agent chooser, avatar, assistants hook
+  features/agents/           agent chooser, My Agents page (ours and Microsoft 365), avatars, cards, the hooks
   features/threads/          threads hook and the chat row (ThreadLink, threadRow)
   features/chat/             a conversation: ChatView, transcript, composer, useAgentChat, the "/" menu
   features/tool-ui/          tool name -> UI: registry.tsx, plus email/, people/, knowledge/
@@ -76,7 +76,8 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   The hooks wrap `useQuery`/`useMutation`, so components never see the cache keys. After a
   change, invalidate the list instead of refetching by hand (`threads.refresh()`). Chat
   streaming stays with `useStream`.
-- `src/features/agents/`: the chooser (`AgentPicker`) and the assistants hook;
+- `src/features/agents/`: the chooser (`AgentPicker`), the My Agents page (`AgentsPage`), the
+  assistants hook and the Microsoft 365 agents hook (`useM365Agents`, `GET /api/m365-agents`);
   `src/features/threads/`: the threads hook and the chat row (`ThreadLink`, `threadRow`).
 - `src/app/sidebar/` (the sidebar) and `src/features/projects/` (project page, dialogs, `useProjects`).
   `useProjects` updates moves and deletes
@@ -156,8 +157,8 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   the ">" of a label is written as `#gt;` because mermaid drops it from SVG text; a mermaid `pie` or `xychart-beta` is read as a
   chart block (`chart/mermaidChart.ts`) and drawn by `ChartBlock`; `image/ImageBlock.tsx`
   shows image data only (base64, 5 MB at most), never a URL; `file/FileBlock.tsx` is an Office
-  file a tool made (a PowerPoint deck from the catalog tool `documents_create_presentation`,
-  which our API builds). Our API keeps the
+  file a tool made (a PowerPoint deck or an Excel workbook from the catalog tools
+  `documents_create_presentation` and `documents_create_workbook`, which our API builds). Our API keeps the
   file and the block holds only its id: the card downloads it from `GET /api/files/{id}` with the
   user's API token (`file/filesApi.ts`), never from a URL, so the token cannot go to a host an
   agent names. The user opens it in the Office app from the browser's downloads (Office cannot
