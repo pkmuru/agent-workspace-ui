@@ -44,7 +44,7 @@ describe("My Agents", () => {
   it("shows STAAT agents while the Microsoft 365 agents still load", () => {
     m365.query = { isPending: true, isFetching: true, error: null, data: undefined, refetch };
     show();
-    expect(screen.getByRole("button", { name: "Start a chat with Helpdesk" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ask Helpdesk a question" })).toBeInTheDocument();
     expect(screen.getByText(/This can take up to a minute/)).toBeInTheDocument();
   });
 
@@ -63,17 +63,27 @@ describe("My Agents", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
-  it("starts a chat with the agent picked", async () => {
+  it("starts a chat only from the card's Ask a question button", async () => {
     const props = show();
-    await userEvent.click(screen.getByRole("button", { name: "Start a chat with HR Assistant" }));
+    await userEvent.click(screen.getByText("Helpdesk"));
+    expect(props.onStartChat).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ask HR Assistant a question" }));
     expect(props.onStartM365Chat).toHaveBeenCalledWith(hr);
-    await userEvent.click(screen.getByRole("button", { name: "Start a chat with Helpdesk" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ask Helpdesk a question" }));
     expect(props.onStartChat).toHaveBeenCalledWith(helpdesk);
+  });
+
+  it("copies an agent's id", async () => {
+    const user = userEvent.setup();
+    show({ route: { source: "m365" } });
+    expect(screen.getByText("ID: T_1")).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Copy ID" })[1]);
+    expect(await navigator.clipboard.readText()).toBe("T_1");
   });
 
   it("says a Microsoft 365 chat isn't possible yet without a relay assistant", () => {
     show({ onStartM365Chat: undefined });
-    expect(screen.getByRole("button", { name: "Start a chat with HR Assistant" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Ask HR Assistant a question" })).not.toBeInTheDocument();
     expect(screen.getAllByText(/Chat coming soon/)).toHaveLength(2);
     expect(screen.getByText(/Built by Contoso HR/)).toBeInTheDocument();
     expect(screen.getByText("ID: T_1")).toBeInTheDocument();
@@ -87,7 +97,7 @@ describe("My Agents", () => {
     expect(props.go).toHaveBeenCalledWith({ source: "ours" });
 
     await userEvent.type(screen.getByRole("textbox", { name: "Search agents" }), "contoso");
-    expect(screen.getByRole("button", { name: "Start a chat with HR Assistant" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Start a chat with Microsoft 365 Copilot" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ask HR Assistant a question" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask Microsoft 365 Copilot a question" })).not.toBeInTheDocument();
   });
 });

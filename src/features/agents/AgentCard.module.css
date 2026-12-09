@@ -1,33 +1,24 @@
-/* An agent's card, compact as Copilot's: the logo on the left, the name, description and maker beside it. */
+/*
+ * An agent's card, compact as Copilot's: the logo on the left with the name, description and maker
+ * beside it, and a foot with the id and "Ask a question". The card itself isn't a button.
+ */
 
 .card {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
+  flex-direction: column;
+  gap: 12px;
   height: 100%;
-  min-height: 128px;
+  min-height: 164px;
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 12px;
   background: var(--mantine-color-body);
-  padding: 14px 16px;
-  transition:
-    border-color 120ms ease,
-    box-shadow 120ms ease;
+  padding: 14px 16px 12px;
 }
 
-.card:hover:not(:disabled),
-.card:focus-visible {
-  border-color: var(--mantine-primary-color-light-color);
-  box-shadow: var(--mantine-shadow-sm);
-}
-
-.card:focus-visible {
-  outline: 2px solid var(--mantine-primary-color-filled);
-  outline-offset: 2px;
-}
-
-.card:disabled {
-  cursor: default;
+.top {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
 }
 
 .body {
@@ -36,6 +27,21 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+/* At the bottom of the card, so the buttons of a row line up. */
+.foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.action {
+  flex-shrink: 0;
 }
 
 /* A long name, maker or id wraps, even inside a word, instead of being cut short. */
