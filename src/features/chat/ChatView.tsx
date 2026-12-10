@@ -13,7 +13,7 @@ import { usePublishedSkills } from "@/features/skills/useSkills";
 import { ChatActionsContext } from "@/features/tool-ui/ChatActions";
 import { useAgentClient } from "@/lib/agent-server/AgentClientContext";
 import type { MessageReference, TranscriptItem } from "@/lib/agent-server/agentTypes";
-import type { M365Mentions } from "./AgentMenu";
+import type { M365Mentions } from "./AgentChooser";
 import { Composer } from "./Composer";
 import { DocumentDivider, storedDocumentWidth } from "./DocumentDivider";
 import type { SkillControls } from "./ContextChips";
@@ -150,14 +150,18 @@ export function ChatView({ agent, m365Agent, onNewM365Chat, askM365Here = false,
   const sources = useMemo(() => (relayTo ? [] : CONTEXT_SOURCES.filter((s) => s.availableFor(agent))), [agent, relayTo]);
   const skills = useConversationSkills(agent, chat.skills);
 
-  // The "@" menu: the list App asked for at start (the query is shared, so this asks nothing new).
+  // The "@" chooser: the list App asked for at start (the query is shared, so this asks nothing new).
   const m365List = useM365Agents();
   const m365Error = m365List.error ? `Couldn't get your Microsoft 365 agents: ${m365List.error.message}` : undefined;
+  // One Microsoft 365 agent per chat: the one it was opened with, else the first one asked here.
+  // In a chat opened with one, every message goes to it already: "@" only opens new chats.
+  const chatM365Id = relayTo?.id ?? chat.turns.find((t) => t.user?.m365Agent)?.user?.m365Agent?.id;
+  const askHere = askM365Here && !relayTo;
   const mentions = useMemo<M365Mentions | undefined>(
     () => (onNewM365Chat
-      ? { agents: m365List.data, loading: m365List.isLoading, error: m365Error, askHere: askM365Here, onNewChat: onNewM365Chat }
+      ? { agents: m365List.data, loading: m365List.isLoading, error: m365Error, askHere, chatAgentId: chatM365Id, onNewChat: onNewM365Chat }
       : undefined),
-    [onNewM365Chat, askM365Here, m365List.data, m365List.isLoading, m365Error],
+    [onNewM365Chat, askHere, chatM365Id, m365List.data, m365List.isLoading, m365Error],
   );
 
   // The message goes to the agent chosen with "@", else (a chat with a Microsoft 365 agent) to the

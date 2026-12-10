@@ -5,7 +5,7 @@
  * address) or pasted does not.
  */
 
-/** "/" opens the skills and people menu, "@" the Microsoft 365 agents. */
+/** "/" opens the skills and people menu, "@" the Microsoft 365 agent chooser. */
 export type Trigger = "/" | "@";
 
 /** The "/query" before the caret: `start` is the "/", `end` the caret. */
@@ -49,9 +49,9 @@ export function replaceSlashQuery(text: string, query: SlashQuery, insert: strin
   return { text: before + inserted + after, caret: before.length + inserted.length };
 }
 
-/** The text with a "/" put in at the caret (the toolbar's "/" or "@" button), a space before it if needed. */
-export function insertSlash(text: string, caret: number, trigger: Trigger = "/"): { text: string; caret: number } {
+/** The text with a "/" put in at the caret (the toolbar's "/" button), a space before it if needed. */
+export function insertSlash(text: string, caret: number): { text: string; caret: number } {
   const before = text.slice(0, caret);
-  const slash = before === "" || /\s$/.test(before) ? trigger : ` ${trigger}`;
+  const slash = before === "" || /\s$/.test(before) ? "/" : " /";
   return { text: before + slash + text.slice(caret), caret: caret + slash.length };
 }

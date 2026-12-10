@@ -1,0 +1,39 @@
+/* The "@" chooser's list of agents. */
+
+.list {
+  max-height: min(420px, 55vh);
+  overflow-y: auto;
+  margin: 0 -8px;
+  padding: 0 4px;
+}
+
+/* Icon | name with badges, maker and description | Ask here, New chat */
+.item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: var(--mantine-radius-md);
+  cursor: pointer;
+}
+
+.item[data-active] {
+  background: var(--mantine-color-default-hover);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.badge {
+  flex-shrink: 0;
+}
+
+.keys {
+  padding-top: 8px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}

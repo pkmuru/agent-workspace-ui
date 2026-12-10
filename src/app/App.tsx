@@ -119,7 +119,7 @@ export function App() {
     nav.close();
   };
 
-  // "New chat" in a chat's "@" menu: a chat with that Microsoft 365 agent, whose message box starts
+  // "New chat" in a chat's "@" chooser: a chat with that Microsoft 365 agent, whose message box starts
   // with the text typed so far. The text belongs to the new chat's session.
   const [draft, setDraft] = useState<{ session: number; text: string } | null>(null);
   const goStartChat = go.startChat;

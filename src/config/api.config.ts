@@ -71,7 +71,7 @@ export const apiConfig: ApiConfig = {
   },
   m365Agents: {
     enabled: true,
-    relayAssistant: "",
+    relayAssistant: "workspace",
   },
   threadListLimit: 30,
   debugTools: true,

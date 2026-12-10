@@ -4,11 +4,11 @@ import { memo, useId, useLayoutEffect, useRef, useState } from "react";
 import type { M365Agent } from "@/features/agents/m365AgentsApi";
 import type { AgentInfo } from "@/features/agents/useAssistants";
 import type { MessageReference } from "@/lib/agent-server/agentTypes";
-import { AgentMenu, type AgentMenuHandle, type M365Mentions } from "./AgentMenu";
+import { AgentChooser, type M365Mentions } from "./AgentChooser";
 import { ContextChips, type SkillControls } from "./ContextChips";
 import { ContextMenu, type ContextMenuHandle } from "./ContextMenu";
 import type { ContextItem, ContextSource } from "./contextSources";
-import { insertSlash, openedSlash, replaceSlashQuery, type SlashQuery, slashQueryAt, type Trigger } from "./slashQuery";
+import { insertSlash, openedSlash, replaceSlashQuery, type SlashQuery, slashQueryAt } from "./slashQuery";
 import classes from "./Composer.module.css";
 
 /** Shown under the message box. */
@@ -29,9 +29,9 @@ interface ComposerProps {
   sources: readonly ContextSource[];
   /** The conversation's skill chips; null for an agent without skills. */
   skills: SkillControls | null;
-  /** The "@" menu's Microsoft 365 agents; without it, no "@". */
+  /** The "@" chooser's Microsoft 365 agents; without it, no "@". */
   mentions?: M365Mentions;
-  /** The text the box starts with: what was typed before "New chat" in another chat's "@" menu. */
+  /** The text the box starts with: what was typed before "New chat" in another chat's "@" chooser. */
   initialText?: string;
 }
 
@@ -39,8 +39,8 @@ interface ComposerProps {
  * Message box: the context chips, a field that grows with the text, the toolbar ("/" and "@" on
  * the left, send / stop on the right) and the AI disclaimer below the box. Enter sends,
  * Shift+Enter adds a line. Typing "/" at the start or after a space opens the "/" menu above the
- * box, and "@" the Microsoft 365 agents (AgentMenu); focus stays in the field, which forwards
- * ↑ ↓ Enter Tab Esc (and Shift+Enter to "@") to the menu.
+ * box; focus stays in the field, which forwards ↑ ↓ Enter Tab Esc to the menu. Typing "@" there
+ * (or the "@" button) opens the Microsoft 365 agent chooser, a dialog (AgentChooser).
  * Memoised so streamed tokens do not re-render it: the autosizing textarea measures
  * itself on every render, which forces a layout of the page.
  */
@@ -51,20 +51,19 @@ export const Composer = memo(function Composer({
   const [references, setReferences] = useState<MessageReference[]>([]);
   /** The Microsoft 365 agent this message goes to ("@"), if any. */
   const [to, setTo] = useState<M365Agent | null>(null);
-  /** The open menu's "/query" (or "@query"); null when closed. */
-  const [menu, setMenu] = useState<(SlashQuery & { trigger: Trigger }) | null>(null);
+  /** The open menu's "/query"; null when closed. */
+  const [menu, setMenu] = useState<SlashQuery | null>(null);
+  /** The agent chooser, while open: where the "@" that opened it is in the text (null from the button). */
+  const [chooser, setChooser] = useState<{ at: number | null } | null>(null);
   const [tab, setTab] = useState(() => sources[0]?.key);
   const input = useRef<HTMLTextAreaElement>(null);
   const menuHandle = useRef<ContextMenuHandle>(null);
-  const agentMenu = useRef<AgentMenuHandle>(null);
   const pasted = useRef(false);
   const caretAfter = useRef<number | null>(null);
   const menuId = useId();
   const canSend = text.trim().length > 0 && !running && !blocked;
   const activeTab = sources.some((s) => s.key === tab) ? tab : sources[0]?.key;
-  const agentMenuOpen = menu?.trigger === "@" && !!mentions;
-  const contextMenuOpen = menu?.trigger === "/" && !!activeTab;
-  const menuOpen = agentMenuOpen || contextMenuOpen;
+  const menuOpen = !!menu && !!activeTab;
 
   // Put the caret where an edit made by code (a pick, the "/" button) says.
   useLayoutEffect(() => {
@@ -85,16 +84,16 @@ export const Composer = memo(function Composer({
   const follow = (value: string, caret: number) =>
     setMenu((open) => {
       if (!open) return open;
-      const query = slashQueryAt(value, caret, open.trigger);
-      return query && query.start === open.start ? { ...query, trigger: open.trigger } : null;
+      const query = slashQueryAt(value, caret);
+      return query && query.start === open.start ? query : null;
     });
 
   const chooseTab = (key: string) => setTab(key);
 
   /** The "/" menu always opens on its first tab (Skills when the agent has it). */
-  const openMenu = (query: SlashQuery, trigger: Trigger) => {
+  const openMenu = (query: SlashQuery) => {
     setTab(sources[0]?.key);
-    setMenu({ ...query, trigger });
+    setMenu(query);
   };
 
   const stepTab = (step: 1 | -1) => {
@@ -123,30 +122,32 @@ export const Composer = memo(function Composer({
     setMenu(null);
   };
 
-  /** "@", ask here: the message goes to the agent (a chip says so) and the "@query" goes. */
+  /** The text without the "@" typed to open the chooser (a cancelled chooser leaves it); null when the button opened it. */
+  const withoutAt = () => (chooser?.at != null ? replaceSlashQuery(text, { start: chooser.at, end: chooser.at + 1, query: "" }, "") : null);
+
+  /** Ask here: the message goes to the agent (a chip says so). */
   const askAgent = (agent: M365Agent) => {
-    if (!menu) return;
     setTo(agent);
-    edit(replaceSlashQuery(text, menu, ""));
-    setMenu(null);
+    const next = withoutAt();
+    if (next) edit(next);
+    setChooser(null);
   };
 
-  /** "@", new chat: the chat with the agent gets the text, without the "@query"; this box is emptied. */
+  /** New chat: the chat with the agent gets the text; this box is emptied. */
   const newChatWith = (agent: M365Agent) => {
-    if (!menu || !mentions) return;
-    mentions.onNewChat(agent, replaceSlashQuery(text, menu, "").text.trim());
+    mentions?.onNewChat(agent, (withoutAt()?.text ?? text).trim());
     setText("");
     setReferences([]);
     setTo(null);
-    setMenu(null);
+    setChooser(null);
   };
 
-  const openFromButton = (trigger: Trigger) => {
+  const openFromButton = () => {
     const el = input.current;
     const caret = el && document.activeElement === el ? el.selectionStart : text.length;
-    const next = insertSlash(text, caret, trigger);
+    const next = insertSlash(text, caret);
     edit(next);
-    openMenu({ start: next.caret - 1, end: next.caret, query: "" }, trigger);
+    openMenu({ start: next.caret - 1, end: next.caret, query: "" });
   };
 
   const submit = () => {
@@ -161,23 +162,17 @@ export const Composer = memo(function Composer({
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (menuOpen) {
-      const handle = agentMenuOpen ? agentMenu.current : menuHandle.current;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
-        handle?.move(e.key === "ArrowDown" ? 1 : -1);
+        menuHandle.current?.move(e.key === "ArrowDown" ? 1 : -1);
         return;
       }
       if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
         e.preventDefault();
-        handle?.pick();
+        menuHandle.current?.pick();
         return;
       }
-      if (agentMenuOpen && e.key === "Enter" && e.shiftKey && !e.nativeEvent.isComposing) {
-        e.preventDefault();
-        agentMenu.current?.pickNewChat();
-        return;
-      }
-      if (contextMenuOpen && e.key === "Tab") {
+      if (e.key === "Tab") {
         e.preventDefault();
         stepTab(e.shiftKey ? -1 : 1);
         return;
@@ -196,12 +191,12 @@ export const Composer = memo(function Composer({
 
   return (
     <div className={classes.root}>
-      {contextMenuOpen && menu && activeTab && (
+      {menuOpen && activeTab && (
         <ContextMenu ref={menuHandle} id={menuId} sources={sources} tab={activeTab} query={menu.query} agent={agent}
           isAdded={isAdded} onTab={chooseTab} onPick={pick} />
       )}
-      {agentMenuOpen && menu && mentions && (
-        <AgentMenu ref={agentMenu} id={menuId} mentions={mentions} query={menu.query} onAsk={askAgent} onNewChat={newChatWith} />
+      {mentions && (
+        <AgentChooser opened={!!chooser} onClose={() => setChooser(null)} mentions={mentions} onAsk={askAgent} onNewChat={newChatWith} />
       )}
       <div
         className={classes.composer}
@@ -224,13 +219,13 @@ export const Composer = memo(function Composer({
           onChange={(e) => {
             const value = e.currentTarget.value;
             const caret = e.currentTarget.selectionStart;
-            const slash = sources.length > 0 ? openedSlash(text, value, caret, pasted.current, "/") : null;
-            const at = !slash && mentions ? openedSlash(text, value, caret, pasted.current, "@") : null;
+            const opened = sources.length > 0 ? openedSlash(text, value, caret, pasted.current) : null;
+            const at = mentions ? openedSlash(text, value, caret, pasted.current, "@") : null;
             pasted.current = false;
             setText(value);
-            if (slash) openMenu(slash, "/");
-            else if (at) openMenu(at, "@");
+            if (opened) openMenu(opened);
             else follow(value, caret);
+            if (at) setChooser({ at: at.start });
           }}
           onPaste={() => {
             pasted.current = true;
@@ -255,7 +250,7 @@ export const Composer = memo(function Composer({
             {sources.length > 0 && (
               <Tooltip label="Add skills and people · /">
                 <ActionIcon size={28} radius="sm" variant="subtle" color="gray" disabled={blocked} aria-label="Add skills and people"
-                  onMouseDown={(e) => e.preventDefault()} onClick={() => openFromButton("/")}>
+                  onMouseDown={(e) => e.preventDefault()} onClick={openFromButton}>
                   <IconSlash size={16} />
                 </ActionIcon>
               </Tooltip>
@@ -263,7 +258,7 @@ export const Composer = memo(function Composer({
             {mentions && (
               <Tooltip label="Ask a Microsoft 365 agent · @">
                 <ActionIcon size={28} radius="sm" variant="subtle" color="gray" disabled={blocked} aria-label="Ask a Microsoft 365 agent"
-                  onMouseDown={(e) => e.preventDefault()} onClick={() => openFromButton("@")}>
+                  onMouseDown={(e) => e.preventDefault()} onClick={() => setChooser({ at: null })}>
                   <IconAt size={16} />
                 </ActionIcon>
               </Tooltip>

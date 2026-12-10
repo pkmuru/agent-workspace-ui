@@ -5,7 +5,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentInfo } from "@/features/agents/useAssistants";
 import type { MessageReference } from "@/lib/agent-server/agentTypes";
-import type { M365Mentions } from "./AgentMenu";
+import type { M365Mentions } from "./AgentChooser";
 import { Composer } from "./Composer";
 import type { SkillControls } from "./ContextChips";
 import type { ContextItem, ContextSource } from "./contextSources";
@@ -42,7 +42,7 @@ function Harness({ onSend, mentions }: { onSend: (text: string, references: Mess
     update: () => setChange({ selection: updateSkills(row), sent: false }),
   };
   return (
-    <MantineProvider>
+    <MantineProvider env="test">
       <Composer running={false} blocked={false} onSend={onSend} onStop={() => {}} agent={agent} sources={SOURCES} skills={skills} mentions={mentions} />
     </MantineProvider>
   );
@@ -139,26 +139,28 @@ describe("the composer's / menu", () => {
 });
 
 const hr = { id: "T_1", name: "HR Assistant", provider: "Contoso HR" };
-const policy = { id: "T_2", name: "Policy Bot", provider: null };
+const policy = { id: "T_2", name: "Policy Bot", provider: null, description: "Company policies" };
 
-function setupAgents(askHere = true) {
+function setupAgents(over: Partial<M365Mentions> = {}) {
   const onSend = vi.fn();
   const onNewChat = vi.fn();
   const user = userEvent.setup();
-  render(<Harness onSend={onSend} mentions={{ agents: [hr, policy], loading: false, askHere, onNewChat }} />);
+  render(<Harness onSend={onSend} mentions={{ agents: [hr, policy], loading: false, askHere: true, onNewChat, ...over }} />);
   return { user, onSend, onNewChat, box: screen.getByLabelText("Message") as HTMLTextAreaElement };
 }
-const agentMenu = () => screen.queryByTestId("agent-menu");
+const chooser = () => screen.queryByRole("dialog", { name: "Ask a Microsoft 365 agent" });
+const search = () => screen.getByRole("textbox", { name: "Search agents" });
 
-describe("the composer's @ menu", () => {
+describe("the composer's @ chooser", () => {
   it("sends the next message to the agent chosen, in this chat", async () => {
     const { user, box, onSend } = setupAgents();
-    await user.type(box, "@hr");
-    expect(agentMenu()).toBeInTheDocument();
+    await user.type(box, "@");
+    expect(chooser()).toBeInTheDocument();
+    await user.type(search(), "hr");
     expect(screen.getAllByRole("option")).toHaveLength(1);
     await user.keyboard("{Enter}");
+    expect(chooser()).not.toBeInTheDocument();
     expect(box).toHaveValue("");
-    expect(agentMenu()).not.toBeInTheDocument();
     expect(box).toHaveAttribute("placeholder", "Message HR Assistant");
 
     await user.type(box, "Who approves leave?{Enter}");
@@ -167,9 +169,17 @@ describe("the composer's @ menu", () => {
     expect(screen.queryByRole("button", { name: "Don't send to HR Assistant" })).not.toBeInTheDocument();
   });
 
+  it("shows who made each agent and what it does", async () => {
+    const { user } = setupAgents();
+    await user.click(screen.getByRole("button", { name: "Ask a Microsoft 365 agent" }));
+    expect(screen.getByText("by Contoso HR")).toBeInTheDocument();
+    expect(screen.getByText("Company policies")).toBeInTheDocument();
+  });
+
   it("can take the agent off the message again", async () => {
     const { user, box, onSend } = setupAgents();
-    await user.type(box, "@pol{Enter}");
+    await user.click(screen.getByRole("button", { name: "Ask a Microsoft 365 agent" }));
+    await user.click(screen.getByRole("button", { name: "Ask Policy Bot here" }));
     await user.click(screen.getByRole("button", { name: "Don't send to Policy Bot" }));
     await user.type(box, "Hi{Enter}");
     expect(onSend).toHaveBeenCalledWith("Hi", [], undefined);
@@ -177,7 +187,8 @@ describe("the composer's @ menu", () => {
 
   it("starts a new chat with the agent on Shift+Enter, taking the text along", async () => {
     const { user, box, onNewChat, onSend } = setupAgents();
-    await user.type(box, "Who approves leave? @hr");
+    await user.type(box, "Who approves leave? @");
+    await user.type(search(), "hr");
     await user.keyboard("{Shift>}{Enter}{/Shift}");
     expect(onNewChat).toHaveBeenCalledWith(hr, "Who approves leave?");
     expect(box).toHaveValue("");
@@ -192,31 +203,43 @@ describe("the composer's @ menu", () => {
   });
 
   it("only starts new chats where the chat's agent can't ask one", async () => {
-    const { user, box, onNewChat } = setupAgents(false);
+    const { user, box, onNewChat } = setupAgents({ askHere: false });
     await user.type(box, "@");
     expect(screen.getByText(/choose one to start a new chat with it/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "New chat with HR Assistant" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask HR Assistant here" })).not.toBeInTheDocument();
     await user.keyboard("{Enter}");
     expect(onNewChat).toHaveBeenCalledWith(hr, "");
+  });
+
+  it("asks only the chat's own agent here: one agent per chat", async () => {
+    const { user, box, onNewChat } = setupAgents({ chatAgentId: "T_2" });
+    await user.type(box, "@");
+    expect(screen.getByText(/This chat is with Policy Bot/)).toBeInTheDocument();
+    // The chat's agent comes first.
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent("Policy Bot");
+    expect(screen.getByRole("button", { name: "Ask Policy Bot here" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask HR Assistant here" })).not.toBeInTheDocument();
+    await user.type(search(), "hr{Enter}");
+    expect(onNewChat).toHaveBeenCalledWith(hr, "");
+  });
+
+  it("closes on Esc and leaves the @ typed", async () => {
+    const { user, box, onNewChat } = setupAgents();
+    await user.type(box, "Mail @");
+    await user.keyboard("{Escape}");
+    expect(chooser()).not.toBeInTheDocument();
+    expect(box).toHaveValue("Mail @");
+    expect(onNewChat).not.toHaveBeenCalled();
   });
 
   it("doesn't open inside an email address, nor without agents to offer", async () => {
     const { user, box } = setupAgents();
     await user.type(box, "Mail jane@example.com");
-    expect(agentMenu()).not.toBeInTheDocument();
+    expect(chooser()).not.toBeInTheDocument();
 
     render(<Harness onSend={vi.fn()} />);
-    const plain = screen.getAllByLabelText("Message")[1];
-    await user.type(plain, "@");
-    expect(agentMenu()).not.toBeInTheDocument();
+    await user.type(screen.getAllByLabelText("Message")[1], "@");
+    expect(chooser()).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Ask a Microsoft 365 agent" })).toHaveLength(1);
-  });
-
-  it("opens from the @ button", async () => {
-    const { user, box } = setupAgents();
-    await user.type(box, "Hi");
-    await user.click(screen.getByRole("button", { name: "Ask a Microsoft 365 agent" }));
-    expect(agentMenu()).toBeInTheDocument();
-    expect(box).toHaveValue("Hi @");
   });
 });

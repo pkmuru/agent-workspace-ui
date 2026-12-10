@@ -42,7 +42,6 @@ describe('"@"', () => {
     expect(openedSlash("Ask ", "Ask @", 5, false, "@")).toEqual({ start: 4, end: 5, query: "" });
     expect(openedSlash("jane", "jane@", 5, false, "@")).toBeNull();
     expect(openedSlash("Ask ", "Ask /", 5, false, "@")).toBeNull();
-    expect(insertSlash("Ask", 3, "@")).toEqual({ text: "Ask @", caret: 5 });
   });
 });
 
