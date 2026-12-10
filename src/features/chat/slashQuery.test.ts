@@ -34,6 +34,18 @@ describe("openedSlash", () => {
   });
 });
 
+describe('"@"', () => {
+  it("follows the same rules, so an email address doesn't open it", () => {
+    expect(slashQueryAt("Ask @hr", 7, "@")).toEqual({ start: 4, end: 7, query: "hr" });
+    expect(slashQueryAt("mail jane@example.com", 21, "@")).toBeNull();
+    expect(slashQueryAt("Ask /hr", 7, "@")).toBeNull();
+    expect(openedSlash("Ask ", "Ask @", 5, false, "@")).toEqual({ start: 4, end: 5, query: "" });
+    expect(openedSlash("jane", "jane@", 5, false, "@")).toBeNull();
+    expect(openedSlash("Ask ", "Ask /", 5, false, "@")).toBeNull();
+    expect(insertSlash("Ask", 3, "@")).toEqual({ text: "Ask @", caret: 5 });
+  });
+});
+
 describe("replaceSlashQuery", () => {
   it("puts a name in place of the query, with a space, and the caret after it", () => {
     const query = slashQueryAt("Email /jan", 10)!;

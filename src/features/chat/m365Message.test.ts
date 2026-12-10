@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { m365SkillSelection, withM365Agent, withoutM365Agent } from "./m365Message";
+import { m365AgentOf, m365SkillSelection, withM365Agent, withoutM365Agent } from "./m365Message";
 
 describe("withM365Agent", () => {
   it("puts the agent's line before the text", () => {
@@ -25,6 +25,18 @@ describe("withoutM365Agent", () => {
   it("leaves other messages as they are", () => {
     expect(withoutM365Agent("Hello")).toBe("Hello");
     expect(withoutM365Agent('Look: <m365_agent id="T_1"/>')).toBe('Look: <m365_agent id="T_1"/>');
+  });
+});
+
+describe("m365AgentOf", () => {
+  it("reads the agent back from the line", () => {
+    expect(m365AgentOf(withM365Agent("Hi", { id: "T_1", name: "HR Assistant" }, "UTC"))).toEqual({ id: "T_1", name: "HR Assistant" });
+    expect(m365AgentOf(withM365Agent("Hi", { id: "T_1" }, "UTC"))).toEqual({ id: "T_1" });
+  });
+
+  it("finds none in a message without the line", () => {
+    expect(m365AgentOf("Hello")).toBeUndefined();
+    expect(m365AgentOf('Look: <m365_agent id="T_1"/>')).toBeUndefined();
   });
 });
 

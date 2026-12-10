@@ -47,6 +47,8 @@ export interface UserItem {
   text: string;
   /** What the message pointed at, if anything. */
   references?: MessageReference[];
+  /** The Microsoft 365 agent the message went to (its id, and its name when known), if any. */
+  m365Agent?: { id: string; name?: string };
 }
 
 export interface AssistantItem {

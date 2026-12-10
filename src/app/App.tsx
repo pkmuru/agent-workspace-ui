@@ -118,6 +118,16 @@ export function App() {
     go.startChat(relay.id, null, m365Agent.id);
     nav.close();
   };
+
+  // "New chat" in a chat's "@" menu: a chat with that Microsoft 365 agent, whose message box starts
+  // with the text typed so far. The text belongs to the new chat's session.
+  const [draft, setDraft] = useState<{ session: number; text: string } | null>(null);
+  const goStartChat = go.startChat;
+  const newM365Chat = useCallback((m365Agent: M365Agent, text: string) => {
+    if (!relay) return;
+    const session = goStartChat(relay.id, null, m365Agent.id);
+    if (session !== null) setDraft({ session, text });
+  }, [relay, goStartChat]);
   // A Microsoft 365 chat's agent: the thread's own (so a link without m365= still works), else the URL's.
   // Its details come from the list, else the name the thread keeps; none while the list loads or failed.
   const m365AgentOf = (chat: LiveChat): ChatM365Agent | undefined => {
@@ -282,6 +292,8 @@ export function App() {
         const project = projectOfChat(chat);
         return agent && (
           <ChatView key={chat.session} agent={agent} m365Agent={m365AgentOf(chat)} threadId={chat.threadId} onThreadId={(threadId) => onThreadId(chat, threadId)}
+            onNewM365Chat={relay && config.m365Agents.enabled ? newM365Chat : undefined} askM365Here={agent.id === relay?.id}
+            draft={draft?.session === chat.session ? draft.text : undefined}
             view={chatView ?? "full"} hidden={chat !== live.active}
             onToggleView={() => go.setChatView(pageShown ? "full" : "side")} onClose={go.closeChat}
             onRunningChange={(running) => live.setRunning(chat.session, running)}

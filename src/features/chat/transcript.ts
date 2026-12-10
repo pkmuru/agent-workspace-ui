@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ActivityStep, AssistantItem, MessageReference, PendingInterrupt, ToolCallStatus, ToolCallView, TranscriptItem, Turn, UserItem } from "@/lib/agent-server/agentTypes";
 import { isReasoningPart, textOf } from "@/lib/agent-server/messages";
 import type { OpenToolCall } from "./interrupts";
-import { withoutM365Agent } from "./m365Message";
+import { m365AgentOf, withoutM365Agent } from "./m365Message";
 
 type ToolMessage = Extract<Message, { type: "tool" }>;
 type AIMessage = Extract<Message, { type: "ai" }>;
@@ -136,7 +136,9 @@ function sameCall(a: ToolCallView, b: ToolCallView): boolean {
 
 function sameItem(a: TranscriptItem, b: TranscriptItem): boolean {
   if (a.kind !== b.kind || a.text !== b.text) return false;
-  if (a.kind === "user" && b.kind === "user") return JSON.stringify(a.references) === JSON.stringify(b.references);
+  if (a.kind === "user" && b.kind === "user") {
+    return JSON.stringify(a.references) === JSON.stringify(b.references) && JSON.stringify(a.m365Agent) === JSON.stringify(b.m365Agent);
+  }
   if (a.kind === "user" || b.kind === "user") return false;
   return (
     a.reasoning === b.reasoning &&
@@ -175,7 +177,9 @@ export function buildTranscript(
     const id = m.id ?? `message-${index}`;
     if (m.type === "human") {
       const references = referencesOf(m.additional_kwargs);
-      items.push(reuse({ kind: "user", id, text: withoutM365Agent(textOf(m.content)), ...(references ? { references } : {}) }));
+      const text = textOf(m.content);
+      const m365Agent = m365AgentOf(text);
+      items.push(reuse({ kind: "user", id, text: withoutM365Agent(text), ...(references ? { references } : {}), ...(m365Agent ? { m365Agent } : {}) }));
       return;
     }
     if (!isAI(m)) return;

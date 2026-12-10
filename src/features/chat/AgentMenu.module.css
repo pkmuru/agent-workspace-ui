@@ -1,0 +1,25 @@
+/* The "@" menu; its frame, list and key hints come from ContextMenu.module.css. */
+
+.head {
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.note {
+  padding: 6px 12px 0;
+}
+
+/* Avatar | name | maker | new chat */
+.item {
+  display: grid;
+  grid-template-columns: 24px minmax(0, max-content) minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: var(--mantine-radius-sm);
+  cursor: pointer;
+}
+
+.item[data-active] {
+  background: var(--mantine-color-default-hover);
+}

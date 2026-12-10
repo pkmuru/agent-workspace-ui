@@ -88,6 +88,20 @@ export function updateSkills(row: SkillRow): SkillSelection {
   return { mode: "custom", names: row.chips.map((c) => c.name), update: true };
 }
 
+/**
+ * What to send so the conversation has the skill `name` as well, keeping its others: the row (with
+ * the user's change, if any) plus `name`. Nothing when nothing changed and `name` is pinned already.
+ */
+export function selectionWith(name: string, row: SkillRow, toSend: SkillSelection | undefined, streamed: StreamedSkills | undefined): SkillSelection | undefined {
+  if (!toSend && streamed && name in streamed.pins) return undefined;
+  const names = row.chips.map((c) => c.name);
+  return {
+    mode: "custom",
+    names: names.includes(name) ? names : [...names, name],
+    ...(toSend?.mode === "custom" && toSend.update ? { update: true as const } : {}),
+  };
+}
+
 function sameNames(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((name, i) => name === b[i]);
 }

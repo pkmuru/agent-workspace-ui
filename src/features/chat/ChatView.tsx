@@ -6,22 +6,24 @@ import { useAuth } from "@/auth/AuthContext";
 import { AgentAvatar, M365AgentAvatar } from "@/features/agents/AgentAvatar";
 import type { M365Agent } from "@/features/agents/m365AgentsApi";
 import type { AgentInfo } from "@/features/agents/useAssistants";
+import { useM365Agents } from "@/features/agents/useM365Agents";
 import { DocumentPanel } from "@/features/rich-content/document/DocumentPanel";
 import { DocumentPreviewContext, type HtmlDocument } from "@/features/rich-content/document/documentPreview";
 import { usePublishedSkills } from "@/features/skills/useSkills";
 import { ChatActionsContext } from "@/features/tool-ui/ChatActions";
 import { useAgentClient } from "@/lib/agent-server/AgentClientContext";
 import type { MessageReference, TranscriptItem } from "@/lib/agent-server/agentTypes";
+import type { M365Mentions } from "./AgentMenu";
 import { Composer } from "./Composer";
 import { DocumentDivider, storedDocumentWidth } from "./DocumentDivider";
 import type { SkillControls } from "./ContextChips";
 import { CONTEXT_SOURCES } from "./contextSources";
 import { EmptyState } from "./EmptyState";
-import { m365SkillSelection } from "./m365Message";
-import { type SkillChange, selectionToSend, skillRow, toggleSkill, updateSkills } from "./skillSelection";
+import { M365_AGENT_SKILL, m365SkillSelection } from "./m365Message";
+import { type SkillChange, selectionToSend, selectionWith, skillRow, toggleSkill, updateSkills } from "./skillSelection";
 import { lastTurnId } from "./transcript";
 import { Transcript } from "./Transcript";
-import { type AgentChat, useAgentChat } from "./useAgentChat";
+import { type AgentChat, type SendOptions, useAgentChat } from "./useAgentChat";
 import classes from "./ChatView.module.css";
 
 /** A window this wide leaves room for a document beside the conversation (and the sidebar); narrower, it covers it. */
@@ -38,6 +40,15 @@ interface ChatViewProps {
    * word for word, following the `m365-agent` skill (so no "/" menu and no skill chips).
    */
   m365Agent?: ChatM365Agent;
+  /**
+   * "@" in the message box: starts a new chat with a Microsoft 365 agent, its box holding `draft`.
+   * Without it there is no "@" (no relay assistant, or Microsoft 365 is off).
+   */
+  onNewM365Chat?: (agent: M365Agent, draft: string) => void;
+  /** A message here can go to a Microsoft 365 agent ("@", ask here): `agent` is the relay assistant. */
+  askM365Here?: boolean;
+  /** What the message box starts with (see onNewM365Chat). */
+  draft?: string;
   /** null for a new conversation; the server assigns the id on the first message. */
   threadId: string | null;
   onThreadId: (threadId: string) => void;
@@ -61,7 +72,7 @@ interface ChatViewProps {
   onRunningChange?: (running: boolean) => void;
 }
 
-export function ChatView({ agent, m365Agent, threadId, onThreadId, onSwitchAgent, onSettled, project, onOpenProject, view, hidden = false, onToggleView, onClose, onRunningChange }: ChatViewProps) {
+export function ChatView({ agent, m365Agent, onNewM365Chat, askM365Here = false, draft, threadId, onThreadId, onSwitchAgent, onSettled, project, onOpenProject, view, hidden = false, onToggleView, onClose, onRunningChange }: ChatViewProps) {
   const { getApiToken } = useAuth();
   const { client } = useAgentClient();
   const chat = useAgentChat({ client, assistantId: agent.id, threadId, onThreadId });
@@ -139,18 +150,30 @@ export function ChatView({ agent, m365Agent, threadId, onThreadId, onSwitchAgent
   const sources = useMemo(() => (relayTo ? [] : CONTEXT_SOURCES.filter((s) => s.availableFor(agent))), [agent, relayTo]);
   const skills = useConversationSkills(agent, chat.skills);
 
+  // The "@" menu: the list App asked for at start (the query is shared, so this asks nothing new).
+  const m365List = useM365Agents();
+  const m365Error = m365List.error ? `Couldn't get your Microsoft 365 agents: ${m365List.error.message}` : undefined;
+  const mentions = useMemo<M365Mentions | undefined>(
+    () => (onNewM365Chat
+      ? { agents: m365List.data, loading: m365List.isLoading, error: m365Error, askHere: askM365Here, onNewChat: onNewM365Chat }
+      : undefined),
+    [onNewM365Chat, askM365Here, m365List.data, m365List.isLoading, m365Error],
+  );
+
+  // The message goes to the agent chosen with "@", else (a chat with a Microsoft 365 agent) to the
+  // chat's agent, else to `agent` itself. A chat with one keeps that agent in its metadata.
   const { send, skills: streamedSkills } = chat;
+  const { takeSelection, takeSelectionWith } = skills;
   const onSend = useCallback(
-    (text: string, references: MessageReference[]) => {
+    (text: string, references: MessageReference[], to?: M365Agent) => {
       pinnedToBottom.current = true;
-      void send(
-        text,
-        relayTo
-          ? { m365Agent: relayTo, skillSelection: m365SkillSelection(streamedSkills) }
-          : { references, skillSelection: skills.takeSelection() },
-      );
+      let options: SendOptions;
+      if (relayTo) options = { m365Agent: to ?? relayTo, m365Chat: relayTo, skillSelection: m365SkillSelection(streamedSkills) };
+      else if (to) options = { references, m365Agent: to, skillSelection: takeSelectionWith(M365_AGENT_SKILL) };
+      else options = { references, skillSelection: takeSelection() };
+      void send(text, options);
     },
-    [send, skills.takeSelection, relayTo, streamedSkills],
+    [send, takeSelection, takeSelectionWith, relayTo, streamedSkills],
   );
   const onFollowUp = useCallback((text: string) => onSend(text, []), [onSend]);
 
@@ -182,8 +205,9 @@ export function ChatView({ agent, m365Agent, threadId, onThreadId, onSwitchAgent
 
   const durations = useTurnDurations(chat.running, chat.transcript);
   const empty = chat.transcript.length === 0 && !chat.running;
-  // Docked, the header is all a phone shows: it says what the agent is doing.
-  const status = chat.blockedByInterrupt ? "Waiting for you" : chat.running ? (relayTo ? `Asking ${who.name}…` : "Answering…") : null;
+  // Docked, the header is all a phone shows: it says what the agent is doing, and whom it asks.
+  const asking = chat.turns.at(-1)?.user?.m365Agent?.name ?? (relayTo && who.name);
+  const status = chat.blockedByInterrupt ? "Waiting for you" : chat.running ? (asking ? `Asking ${asking}…` : "Answering…") : null;
 
   return (
     <ChatActionsContext.Provider value={actions}>
@@ -268,7 +292,7 @@ export function ChatView({ agent, m365Agent, threadId, onThreadId, onSwitchAgent
                 ) : empty && !chat.error ? (
                   <EmptyState agent={who} avatar={avatar(56)} onPick={(text) => onSend(text, [])} disabled={chat.running} />
                 ) : (
-                  <Transcript chat={chat} durations={durations} onFollowUp={onFollowUp} askingAgent={relayTo && who.name} />
+                  <Transcript chat={chat} durations={durations} onFollowUp={onFollowUp} askingAgent={relayTo && who.name} chatAgentId={relayTo?.id} />
                 )}
               </Box>
             </ScrollArea>
@@ -283,6 +307,8 @@ export function ChatView({ agent, m365Agent, threadId, onThreadId, onSwitchAgent
                   agent={agent}
                   sources={sources}
                   skills={relayTo ? null : skills.controls}
+                  mentions={mentions}
+                  initialText={draft}
                 />
               </Box>
             </Box>
@@ -319,6 +345,13 @@ function useConversationSkills(agent: AgentInfo, streamed: AgentChat["skills"]) 
     return selection;
   }, [change, streamed]);
 
+  /** As takeSelection, with the skill `name` added (a message to a Microsoft 365 agent needs its skill). */
+  const takeSelectionWith = useCallback((name: string) => {
+    const selection = selectionWith(name, row, selectionToSend(change, streamed), streamed);
+    setChange(selection ? { selection, sent: true } : null);
+    return selection;
+  }, [row, change, streamed]);
+
   const controls = useMemo<SkillControls | null>(
     () =>
       agent.skillsAgentId
@@ -332,7 +365,7 @@ function useConversationSkills(agent: AgentInfo, streamed: AgentChat["skills"]) 
     [agent.skillsAgentId, row],
   );
 
-  return { controls, takeSelection };
+  return { controls, takeSelection, takeSelectionWith };
 }
 
 /**

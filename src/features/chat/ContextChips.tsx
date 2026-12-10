@@ -1,5 +1,7 @@
 import { Group, Menu, Pill, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconRefresh, IconSparkles } from "@tabler/icons-react";
+import { M365AgentAvatar } from "@/features/agents/AgentAvatar";
+import type { M365Agent } from "@/features/agents/m365AgentsApi";
 import { PersonAvatar } from "@/features/tool-ui/PersonAvatar";
 import type { MessageReference } from "@/lib/agent-server/agentTypes";
 import type { SkillChip, SkillRow } from "./skillSelection";
@@ -69,19 +71,35 @@ export function ReferenceChips({ references }: { references: MessageReference[] 
   );
 }
 
+/** The Microsoft 365 agent this message goes to ("@"): its icon and "To «name»". */
+function AgentPill({ agent, onRemove }: { agent: Pick<M365Agent, "id" | "name">; onRemove: () => void }) {
+  return (
+    <Pill className={classes.pill} classNames={{ label: classes.label }} withRemoveButton onRemove={onRemove}
+      removeButtonProps={removeButton(`Don't send to ${agent.name}`)}>
+      <M365AgentAvatar agent={agent} size={16} />
+      To {agent.name}
+    </Pill>
+  );
+}
+
 /**
- * The row above the message text: the conversation's skills (sticky), then the people this
- * message points at. A change not sent yet is in italics.
+ * The row above the message text: the Microsoft 365 agent this message goes to, the
+ * conversation's skills (sticky), then the people this message points at. A change not sent yet
+ * is in italics.
  */
-export function ContextChips({ skills, references, onRemoveReference }: {
+export function ContextChips({ skills, references, onRemoveReference, to, onRemoveTo }: {
   skills: SkillControls | null;
   references: MessageReference[];
   onRemoveReference: (reference: MessageReference) => void;
+  /** The Microsoft 365 agent this message goes to ("@"), if any. */
+  to: Pick<M365Agent, "id" | "name"> | null;
+  onRemoveTo: () => void;
 }) {
   const row = skills?.row;
-  if (!row?.chips.length && !row?.none && references.length === 0) return null;
+  if (!row?.chips.length && !row?.none && references.length === 0 && !to) return null;
   return (
     <Group gap={6} className={classes.row} data-unsent={row?.unsent || undefined} aria-label="Context">
+      {to && <AgentPill agent={to} onRemove={onRemoveTo} />}
       {skills && row?.chips.map((chip) => <SkillPill key={chip.name} chip={chip} controls={skills} />)}
       {skills && row?.none && (
         <Text size="xs" c="dimmed" className={classes.none}>

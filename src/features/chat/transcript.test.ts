@@ -36,7 +36,12 @@ describe("buildTranscript", () => {
 
   it("hides the line that names a Microsoft 365 agent", () => {
     const msgs: Message[] = [{ id: "h1", type: "human", content: '<m365_agent id="T_1" time_zone="UTC"/>\n\nWhat is our leave policy?' }];
-    expect(buildTranscript(msgs, { running: false, interrupts: [] })[0]).toEqual({ kind: "user", id: "h1", text: "What is our leave policy?" });
+    expect(buildTranscript(msgs, { running: false, interrupts: [] })[0]).toEqual({ kind: "user", id: "h1", text: "What is our leave policy?", m365Agent: { id: "T_1" } });
+  });
+
+  it("keeps whom a message went to", () => {
+    const msgs: Message[] = [{ id: "h1", type: "human", content: '<m365_agent id="T_1" name="HR Assistant" time_zone="UTC"/>\n\nHi' }];
+    expect(buildTranscript(msgs, { running: false, interrupts: [] })[0]).toMatchObject({ text: "Hi", m365Agent: { id: "T_1", name: "HR Assistant" } });
   });
 
   it("keeps a tool message's artifact on its call, also when it arrives after the result", () => {

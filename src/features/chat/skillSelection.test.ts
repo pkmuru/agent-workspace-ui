@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublishedSkills } from "@/features/skills/skillSchema";
-import { newerRevisions, selectionToSend, skillRow, toggleSkill, updateSkills } from "./skillSelection";
+import { newerRevisions, selectionToSend, selectionWith, skillRow, toggleSkill, updateSkills } from "./skillSelection";
 
 const published: PublishedSkills = {
   version: 1,
@@ -71,6 +71,28 @@ describe("selectionToSend", () => {
     expect(selectionToSend({ selection, sent: false }, streamed)).toEqual(selection);
     // While the update waits, no chip offers it again.
     expect(skillRow({ selection, sent: false }, streamed, published).chips.some((c) => c.newer)).toBe(false);
+  });
+});
+
+describe("selectionWith", () => {
+  it("adds the skill to the conversation's skills, defaults included", () => {
+    expect(selectionWith("m365-agent", skillRow(null, undefined, published), undefined, undefined))
+      .toEqual({ mode: "custom", names: ["contacts", "client-insights", "m365-agent"] });
+    const streamed = { mode: "custom" as const, pins: { contacts: 3 } };
+    expect(selectionWith("m365-agent", skillRow(null, streamed, published), undefined, streamed))
+      .toEqual({ mode: "custom", names: ["contacts", "m365-agent"] });
+  });
+
+  it("adds it to the user's change not sent yet", () => {
+    const streamed = { mode: "custom" as const, pins: { contacts: 3 } };
+    const change = { selection: { mode: "none" as const }, sent: false };
+    expect(selectionWith("m365-agent", skillRow(change, streamed, published), selectionToSend(change, streamed), streamed))
+      .toEqual({ mode: "custom", names: ["m365-agent"] });
+  });
+
+  it("sends nothing once it is pinned and nothing changed", () => {
+    const streamed = { mode: "custom" as const, pins: { contacts: 3, "m365-agent": 1 } };
+    expect(selectionWith("m365-agent", skillRow(null, streamed, published), undefined, streamed)).toBeUndefined();
   });
 });
 

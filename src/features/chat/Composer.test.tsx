@@ -5,6 +5,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentInfo } from "@/features/agents/useAssistants";
 import type { MessageReference } from "@/lib/agent-server/agentTypes";
+import type { M365Mentions } from "./AgentMenu";
 import { Composer } from "./Composer";
 import type { SkillControls } from "./ContextChips";
 import type { ContextItem, ContextSource } from "./contextSources";
@@ -31,7 +32,7 @@ const SOURCES = [
 const agent: AgentInfo = { id: "a1", graphId: "workspace", name: "Workspace", isDefault: true, color: "gray", suggestions: [], skillsAgentId: "workspace" };
 
 /** The composer with skill chips held as ChatView holds them. */
-function Harness({ onSend }: { onSend: (text: string, references: MessageReference[]) => void }) {
+function Harness({ onSend, mentions }: { onSend: (text: string, references: MessageReference[]) => void; mentions?: M365Mentions }) {
   const [change, setChange] = useState<SkillChange | null>(null);
   const row = skillRow(change, undefined, { version: 1, items: [], defaultSkills: [] });
   const skills: SkillControls = {
@@ -42,7 +43,7 @@ function Harness({ onSend }: { onSend: (text: string, references: MessageReferen
   };
   return (
     <MantineProvider>
-      <Composer running={false} blocked={false} onSend={onSend} onStop={() => {}} agent={agent} sources={SOURCES} skills={skills} />
+      <Composer running={false} blocked={false} onSend={onSend} onStop={() => {}} agent={agent} sources={SOURCES} skills={skills} mentions={mentions} />
     </MantineProvider>
   );
 }
@@ -115,7 +116,7 @@ describe("the composer's / menu", () => {
     expect(screen.getByRole("button", { name: "Remove reference to Jane Smith" })).toBeInTheDocument();
 
     await user.type(box, "the Q3 summary{Enter}");
-    expect(onSend).toHaveBeenCalledWith("Email Jane Smith the Q3 summary", [jane]);
+    expect(onSend).toHaveBeenCalledWith("Email Jane Smith the Q3 summary", [jane], undefined);
     expect(screen.queryByRole("button", { name: "Remove reference to Jane Smith" })).not.toBeInTheDocument();
   });
 
@@ -134,5 +135,88 @@ describe("the composer's / menu", () => {
     await user.click(screen.getByRole("button", { name: "Add skills and people" }));
     expect(menu()).toBeInTheDocument();
     expect(box).toHaveValue("/");
+  });
+});
+
+const hr = { id: "T_1", name: "HR Assistant", provider: "Contoso HR" };
+const policy = { id: "T_2", name: "Policy Bot", provider: null };
+
+function setupAgents(askHere = true) {
+  const onSend = vi.fn();
+  const onNewChat = vi.fn();
+  const user = userEvent.setup();
+  render(<Harness onSend={onSend} mentions={{ agents: [hr, policy], loading: false, askHere, onNewChat }} />);
+  return { user, onSend, onNewChat, box: screen.getByLabelText("Message") as HTMLTextAreaElement };
+}
+const agentMenu = () => screen.queryByTestId("agent-menu");
+
+describe("the composer's @ menu", () => {
+  it("sends the next message to the agent chosen, in this chat", async () => {
+    const { user, box, onSend } = setupAgents();
+    await user.type(box, "@hr");
+    expect(agentMenu()).toBeInTheDocument();
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    await user.keyboard("{Enter}");
+    expect(box).toHaveValue("");
+    expect(agentMenu()).not.toBeInTheDocument();
+    expect(box).toHaveAttribute("placeholder", "Message HR Assistant");
+
+    await user.type(box, "Who approves leave?{Enter}");
+    expect(onSend).toHaveBeenCalledWith("Who approves leave?", [], hr);
+    // One message only: the next goes to the chat's own agent.
+    expect(screen.queryByRole("button", { name: "Don't send to HR Assistant" })).not.toBeInTheDocument();
+  });
+
+  it("can take the agent off the message again", async () => {
+    const { user, box, onSend } = setupAgents();
+    await user.type(box, "@pol{Enter}");
+    await user.click(screen.getByRole("button", { name: "Don't send to Policy Bot" }));
+    await user.type(box, "Hi{Enter}");
+    expect(onSend).toHaveBeenCalledWith("Hi", [], undefined);
+  });
+
+  it("starts a new chat with the agent on Shift+Enter, taking the text along", async () => {
+    const { user, box, onNewChat, onSend } = setupAgents();
+    await user.type(box, "Who approves leave? @hr");
+    await user.keyboard("{Shift>}{Enter}{/Shift}");
+    expect(onNewChat).toHaveBeenCalledWith(hr, "Who approves leave?");
+    expect(box).toHaveValue("");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("starts a new chat from the row's button", async () => {
+    const { user, box, onNewChat } = setupAgents();
+    await user.type(box, "Hi @");
+    await user.click(screen.getByRole("button", { name: "New chat with Policy Bot" }));
+    expect(onNewChat).toHaveBeenCalledWith(policy, "Hi");
+  });
+
+  it("only starts new chats where the chat's agent can't ask one", async () => {
+    const { user, box, onNewChat } = setupAgents(false);
+    await user.type(box, "@");
+    expect(screen.getByText(/choose one to start a new chat with it/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New chat with HR Assistant" })).not.toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(onNewChat).toHaveBeenCalledWith(hr, "");
+  });
+
+  it("doesn't open inside an email address, nor without agents to offer", async () => {
+    const { user, box } = setupAgents();
+    await user.type(box, "Mail jane@example.com");
+    expect(agentMenu()).not.toBeInTheDocument();
+
+    render(<Harness onSend={vi.fn()} />);
+    const plain = screen.getAllByLabelText("Message")[1];
+    await user.type(plain, "@");
+    expect(agentMenu()).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Ask a Microsoft 365 agent" })).toHaveLength(1);
+  });
+
+  it("opens from the @ button", async () => {
+    const { user, box } = setupAgents();
+    await user.type(box, "Hi");
+    await user.click(screen.getByRole("button", { name: "Ask a Microsoft 365 agent" }));
+    expect(agentMenu()).toBeInTheDocument();
+    expect(box).toHaveValue("Hi @");
   });
 });

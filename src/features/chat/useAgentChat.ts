@@ -30,6 +30,11 @@ export interface SendOptions {
   skillSelection?: SkillSelection;
   /** The Microsoft 365 agent the assistant relays the message to (see m365Message.ts). */
   m365Agent?: M365AgentRef;
+  /**
+   * The Microsoft 365 agent the whole chat is with, if it is: a new thread's metadata names it, so
+   * the sidebar shows it and the chat opens with it again. Not for one message sent with "@".
+   */
+  m365Chat?: M365AgentRef;
 }
 
 /** The skills part of the state an agent with the skills middleware streams back. */
@@ -148,7 +153,7 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
       const { stream, running, interrupts, threadId } = latest.current;
       const content = text.trim();
       if (!content || running || interrupts.length > 0) return;
-      const { references, skillSelection, m365Agent } = options;
+      const { references, skillSelection, m365Agent, m365Chat } = options;
       // A stable id lets the server's copy replace the optimistic one (and makes retry idempotent).
       const message = {
         id: newId(),
@@ -160,7 +165,7 @@ export function useAgentChat({ client, assistantId, threadId, onThreadId }: UseA
       // Sent only when it changed: the agent keeps the selection with the conversation.
       const extra = skillSelection ? { skill_selection: skillSelection } : {};
       const isNewThread = !threadId;
-      const m365Metadata = m365Agent ? { m365_agent_id: m365Agent.id, m365_agent_name: m365Agent.name } : {};
+      const m365Metadata = m365Chat ? { m365_agent_id: m365Chat.id, m365_agent_name: m365Chat.name } : {};
       await run(() =>
         stream.submit(
           { messages: [message], ...extra },

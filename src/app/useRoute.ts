@@ -131,9 +131,10 @@ export interface RouteActions {
   chooseAgent: () => void;
   /**
    * Start a new chat with an agent, optionally inside a project (the page becomes that project's),
-   * or with a Microsoft 365 agent through the assistant that relays to it.
+   * or with a Microsoft 365 agent through the assistant that relays to it. Returns the new chat's
+   * session, or null when the user chose to stay (unsaved changes).
    */
-  startChat: (agentId: string, projectId?: string | null, m365AgentId?: string | null) => void;
+  startChat: (agentId: string, projectId?: string | null, m365AgentId?: string | null) => number | null;
   openThread: (agentId: string, threadId: string, m365AgentId?: string | null) => void;
   openProject: (projectId: string) => void;
   /** The server created the thread of the new chat opened in `session`; keeps the chat mounted. */
@@ -182,11 +183,13 @@ export function useRoute(): [Route, RouteActions] {
     return () => window.removeEventListener("popstate", onPop);
   }, [show]);
 
+  /** Goes there, unless the user chose to stay; says whether it went. */
   const go = useCallback((place: Place, mode: "push" | "replace" = "push", fresh = false) => {
-    if (mode === "push" && !mayLeave(placeSearch(place))) return;
+    if (mode === "push" && !mayLeave(placeSearch(place))) return false;
     write(place, mode);
     current.current = window.location.href;
     show(place, fresh);
+    return true;
   }, [show]);
 
   const toPage = useCallback((page: Partial<Page>, mode: "push" | "replace" = "push") => go(withPage(latest.current, page, mode), mode), [go]);
@@ -195,7 +198,8 @@ export function useRoute(): [Route, RouteActions] {
     chooseAgent: useCallback(() => toPage({}), [toPage]),
     startChat: useCallback((agentId: string, projectId?: string | null, m365AgentId?: string | null) => {
       const page = projectId ? { ...noPage, projectId } : {};
-      go({ ...latest.current, ...page, agentId, threadId: null, m365AgentId: m365AgentId ?? null, chatView: "full" }, "push", true);
+      const went = go({ ...latest.current, ...page, agentId, threadId: null, m365AgentId: m365AgentId ?? null, chatView: "full" }, "push", true);
+      return went ? latest.current.session : null;
     }, [go]),
     openThread: useCallback(
       (agentId: string, threadId: string, m365AgentId?: string | null) => go(withChat(latest.current, agentId, threadId, m365AgentId ?? null)),

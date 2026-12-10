@@ -1,8 +1,12 @@
 /*
- * The "/" shortcut of the message box, as pure functions on the text and the caret. A "/" opens
- * the menu when it is typed at the start of the text or after a space; the text typed after it,
- * up to the caret, is the query. A "/" inside a word ("and/or", a URL) or pasted does not.
+ * The "/" and "@" shortcuts of the message box, as pure functions on the text and the caret. The
+ * character opens its menu when it is typed at the start of the text or after a space; the text
+ * typed after it, up to the caret, is the query. One inside a word ("and/or", a URL, an email
+ * address) or pasted does not.
  */
+
+/** "/" opens the skills and people menu, "@" the Microsoft 365 agents. */
+export type Trigger = "/" | "@";
 
 /** The "/query" before the caret: `start` is the "/", `end` the caret. */
 export interface SlashQuery {
@@ -11,10 +15,12 @@ export interface SlashQuery {
   query: string;
 }
 
+const PATTERNS: Record<Trigger, RegExp> = { "/": /(^|\s)\/(\S*)$/, "@": /(^|\s)@(\S*)$/ };
+
 /** The "/query" that ends at the caret, or null: a "/" at the start or after whitespace, then no whitespace. */
-export function slashQueryAt(text: string, caret: number): SlashQuery | null {
+export function slashQueryAt(text: string, caret: number, trigger: Trigger = "/"): SlashQuery | null {
   const before = text.slice(0, caret);
-  const match = /(^|\s)\/(\S*)$/.exec(before);
+  const match = PATTERNS[trigger].exec(before);
   if (!match) return null;
   const start = caret - match[2].length - 1;
   return { start, end: caret, query: match[2] };
@@ -24,9 +30,9 @@ export function slashQueryAt(text: string, caret: number): SlashQuery | null {
  * Whether this edit opens the menu: one "/" typed (not pasted) just before the caret, where
  * slashQueryAt accepts it. Returns the empty query that opens, or null.
  */
-export function openedSlash(previous: string, next: string, caret: number, pasted: boolean): SlashQuery | null {
-  if (pasted || next.length !== previous.length + 1 || next[caret - 1] !== "/") return null;
-  const query = slashQueryAt(next, caret);
+export function openedSlash(previous: string, next: string, caret: number, pasted: boolean, trigger: Trigger = "/"): SlashQuery | null {
+  if (pasted || next.length !== previous.length + 1 || next[caret - 1] !== trigger) return null;
+  const query = slashQueryAt(next, caret, trigger);
   return query && query.query === "" ? query : null;
 }
 
@@ -43,9 +49,9 @@ export function replaceSlashQuery(text: string, query: SlashQuery, insert: strin
   return { text: before + inserted + after, caret: before.length + inserted.length };
 }
 
-/** The text with a "/" put in at the caret (the toolbar's "/" button), a space before it if needed. */
-export function insertSlash(text: string, caret: number): { text: string; caret: number } {
+/** The text with a "/" put in at the caret (the toolbar's "/" or "@" button), a space before it if needed. */
+export function insertSlash(text: string, caret: number, trigger: Trigger = "/"): { text: string; caret: number } {
   const before = text.slice(0, caret);
-  const slash = before === "" || /\s$/.test(before) ? "/" : " /";
+  const slash = before === "" || /\s$/.test(before) ? trigger : ` ${trigger}`;
   return { text: before + slash + text.slice(caret), caret: caret + slash.length };
 }
