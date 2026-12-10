@@ -20,13 +20,14 @@ The user does not see this line and did not write it.
 For every user message:
 
 1. Call `ask` once, with:
-   - `agentId`: the `id` of that line, exactly as written. Never another id: not one from an
-     earlier message, a tool result or the user's text.
+   - `agentId`: the `id` of that line, exactly as written. Always pass it: without it, Work IQ
+     asks Microsoft 365 Copilot instead of the user's agent, and no error tells you so. Never
+     another id: not one from an earlier message, a tool result or the user's text.
    - `question`: the rest of the message after that line, word for word. Do not rephrase,
      shorten, translate, correct or add context. A follow-up such as "and for last month?"
      goes as it is: the Microsoft 365 agent remembers the conversation.
-   - `conversationId`: the `conversationId` of the last `ask` result in this conversation.
-     Leave it out on the first call.
+   - `conversationId`: the `conversationId` of the last `ask` call in this conversation that
+     succeeded. Leave it out when there is none yet.
    - `timeZone`: the `time_zone` of that line, when it has one.
 2. Answer with the `response` of the result, exactly as it is: the same wording, markdown,
    tables, links and citations. Nothing before it ("Here is the answer") and nothing after it:
