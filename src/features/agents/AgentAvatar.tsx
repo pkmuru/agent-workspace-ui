@@ -1,5 +1,7 @@
 import { Avatar } from "@mantine/core";
 import agentLogo from "@/assets/agent.svg";
+import copilotOutline from "@/assets/copilot-bw.svg";
+import microsoftCopilotLogo from "@/assets/microsoft-copilot.svg";
 import microsoftLogo from "@/assets/microsoft.svg";
 import { isMicrosoftCopilot, type M365Agent } from "./m365AgentsApi";
 import type { AgentInfo } from "./useAssistants";
@@ -34,16 +36,32 @@ export function AgentsIcon({ size = 18 }: { size?: number }) {
 }
 
 /**
- * A Microsoft 365 agent's picture. Work IQ gives no icons: Microsoft 365 Copilot gets the Microsoft
- * logo, the others their initials on a colour that comes from the name.
+ * The outline Copilot logo (src/assets/copilot-bw.svg) in the text colour. The file draws with
+ * `currentColor`, which an <img> can't pass in (the outline would be black, even in the dark
+ * theme), so it is a mask over the text colour instead. Decorative.
  */
-export function M365AgentAvatar({ agent, size = 40 }: { agent: Pick<M365Agent, "id" | "name">; size?: number }) {
+function CopilotOutline({ size }: { size: number }) {
+  const mask = `url("${copilotOutline}") center / contain no-repeat`;
+  return (
+    <span data-icon="copilot-outline" aria-hidden
+      style={{ display: "block", flexShrink: 0, width: size, height: size, backgroundColor: "currentColor", mask, WebkitMask: mask }} />
+  );
+}
+
+/**
+ * A Microsoft 365 agent's picture. Work IQ gives no icons: Microsoft 365 Copilot gets its colour
+ * logo, every other agent the outline Copilot logo.
+ */
+export function M365AgentAvatar({ agent, size = 40 }: { agent: Pick<M365Agent, "id">; size?: number }) {
   // Decorative, as AgentAvatar.
-  return isMicrosoftCopilot(agent) ? (
+  return (
     <Avatar size={size} radius="md" variant="default" aria-hidden>
-      <MicrosoftLogo size={Math.round(size / 2)} />
+      {isMicrosoftCopilot(agent) ? (
+        <img src={microsoftCopilotLogo} width={Math.round(size * 0.6)} height={Math.round(size * 0.6)} alt=""
+          style={{ display: "block", flexShrink: 0, objectFit: "contain" }} />
+      ) : (
+        <CopilotOutline size={Math.round(size * 0.55)} />
+      )}
     </Avatar>
-  ) : (
-    <Avatar name={agent.name} color="initials" size={size} radius="md" aria-hidden />
   );
 }

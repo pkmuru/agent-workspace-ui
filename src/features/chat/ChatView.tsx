@@ -84,7 +84,7 @@ export function ChatView({ agent, m365Agent, threadId, onThreadId, onSwitchAgent
       }
     : agent;
   const avatar = (size: number) =>
-    m365Agent ? <M365AgentAvatar agent={{ id: m365Agent.id, name: who.name }} size={size} /> : <AgentAvatar agent={agent} size={size} />;
+    m365Agent ? <M365AgentAvatar agent={m365Agent} size={size} /> : <AgentAvatar agent={agent} size={size} />;
 
   // An HTML document of the answer, opened from its card: beside the conversation, or over
   // it where there is no room. Shown only while the window is full.
