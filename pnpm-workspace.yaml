@@ -1,0 +1,62 @@
+packages:
+  - apps/*
+  - libs/*
+
+# ---------------------------------------------------------------------------
+# One version of each package that more than one project uses, and of the
+# families that must move together (all of Mantine, the MCP SDK). A project
+# names it as "catalog:", so React, Mantine, MSAL and the toolchain can never
+# differ between apps and libraries (two copies of React or Mantine break at
+# runtime). Exact versions: every upgrade is a deliberate, reviewed change.
+# ---------------------------------------------------------------------------
+catalog:
+  "@azure/msal-browser": 5.30.0
+  "@azure/msal-react": 5.8.3
+  "@mantine/charts": 9.8.1
+  "@mantine/core": 9.8.1
+  "@mantine/hooks": 9.8.1
+  "@tabler/icons-react": 3.53.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  zod: 4.6.7
+  "@modelcontextprotocol/client": 2.4.0
+  "@modelcontextprotocol/core": 2.4.0
+  "@modelcontextprotocol/ext-apps": 2.0.4
+  "@modelcontextprotocol/node": 2.1.2
+  "@modelcontextprotocol/server": 2.4.0
+  postcss: 8.5.33
+  typescript: 7.0.2
+  vite: 8.4.0
+  vitest: 5.1.2
+  "@vitejs/plugin-react": 6.3.0
+  jsdom: 27.4.0
+  "@testing-library/dom": 10.4.2
+  "@testing-library/jest-dom": 6.9.1
+  "@testing-library/react": 16.3.3
+  "@testing-library/user-event": 14.6.13
+  "@types/node": 24.19.4
+  "@types/react": 19.3.3
+  "@types/react-dom": 19.3.0
+
+# ---------------------------------------------------------------------------
+# Supply-chain policy (as in outlook-web-addin): never install a package version
+# that was published less than 15 days ago (applies to direct AND transitive
+# dependencies).
+#   15 days * 24 h * 60 min = 21600 minutes
+# Strict mode makes resolution FAIL instead of silently falling back to a
+# newer version. Do not add minimumReleaseAgeExclude entries - if an install
+# fails, pin the newest version that is at least 15 days old instead.
+# ---------------------------------------------------------------------------
+minimumReleaseAge: 21600
+minimumReleaseAgeStrict: true
+
+# Fail if a package's provenance/trust level is lower than in earlier versions
+# (catches account takeovers that publish without the usual CI provenance).
+trustPolicy: no-downgrade
+
+# Save exact versions so every upgrade is a deliberate, reviewed change.
+savePrefix: ''
+
+# Only these packages may run install scripts (pnpm blocks all others).
+allowBuilds:
+  nx: true

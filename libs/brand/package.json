@@ -1,0 +1,36 @@
+{
+  "name": "@staat-app/brand",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The UBS look shared by every app: Mantine theme, fonts, brand CSS variables, PostCSS settings.",
+  "type": "module",
+  "nx": {
+    "name": "brand"
+  },
+  "exports": {
+    "./theme": "./src/theme.ts",
+    "./brand.css": "./src/brand.css",
+    "./postcss": "./src/postcss.cjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "postcss-preset-mantine": "1.18.0",
+    "postcss-simple-vars": "7.0.1"
+  },
+  "peerDependencies": {
+    "@mantine/core": "catalog:",
+    "postcss": "catalog:"
+  },
+  "devDependencies": {
+    "@mantine/core": "catalog:",
+    "@mantine/hooks": "catalog:",
+    "@types/react": "catalog:",
+    "postcss": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
+  }
+}

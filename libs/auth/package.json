@@ -1,0 +1,40 @@
+{
+  "name": "@staat-app/auth",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Microsoft Entra ID sign-in (MSAL) for standalone apps: createMsal, the sign-in gate, silent tokens per API.",
+  "type": "module",
+  "nx": {
+    "name": "auth"
+  },
+  "exports": {
+    "./msal": "./src/msal.ts",
+    "./AuthProvider": "./src/AuthProvider.tsx",
+    "./SessionContext": "./src/SessionContext.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@staat-app/logging": "workspace:*"
+  },
+  "peerDependencies": {
+    "@azure/msal-browser": "catalog:",
+    "@azure/msal-react": "catalog:",
+    "@mantine/core": "catalog:",
+    "@tabler/icons-react": "catalog:",
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@azure/msal-browser": "catalog:",
+    "@azure/msal-react": "catalog:",
+    "@mantine/core": "catalog:",
+    "@mantine/hooks": "catalog:",
+    "@tabler/icons-react": "catalog:",
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
+  }
+}
