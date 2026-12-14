@@ -7,19 +7,20 @@ import { config } from "@/config";
 import { type CatalogRoute, emptyCatalogRoute } from "@/features/catalog/catalogRoute";
 import { CATALOG_STATE_HINTS, JsonField } from "@/features/catalog/catalogUi";
 import { StateBadge, WhoWhen } from "@/ui/entryUi";
-import { AgentView, BackendRequestPanel, ChecksPanel, linkedByText, NotServedNote, type ProblemItem, skillsLinking, toolsUsing, UsedByPanel, UsedBySkillsPanel } from "@/features/catalog/Inspector";
+import { AgentView, AppHostPanel, BackendRequestPanel, ChecksPanel, linkedByText, NotServedNote, type ProblemItem, skillsLinking, toolsUsing, UsedByPanel, UsedBySkillsPanel } from "@/features/catalog/Inspector";
 import type { CatalogEntry, CatalogKind, CatalogRevision } from "@/features/catalog/spec/catalogSchema";
-import { backendChecks, toolChecks, withApiProblems } from "@/features/catalog/spec/checks";
+import { appChecks, backendChecks, toolChecks, withApiProblems } from "@/features/catalog/spec/checks";
 import { specText } from "@/features/catalog/spec/diff";
 import { diffLines, summarize } from "@/lib/diff";
-import { BACKEND_SECTIONS, type Section, SECTION_LABELS, TOOL_SECTIONS, focusField, sectionOf } from "@/features/catalog/spec/fields";
+import { type Section, SECTION_LABELS, focusField, sectionOf, sectionsOf } from "@/features/catalog/spec/fields";
 import { sameJson } from "@/features/catalog/spec/schemaProperties";
 import { notServedReason } from "@/features/catalog/spec/served";
-import { BACKEND_STARTERS, TOOL_STARTERS, copyName } from "@/features/catalog/spec/starters";
+import { copyName, startersFor } from "@/features/catalog/spec/starters";
 import { MOD_KEY, TestPanel } from "@/features/catalog/test-panel/TestPanel";
 import { useCatalogActions, useCatalogEntry, useCatalogList, useCatalogOptions, usePublishedCatalog, useReadOnlyReason, useSkillLinks, useToolCheck } from "@/features/catalog/useCatalog";
 import { SplitColumns } from "@/ui/SplitColumns";
 import { toast } from "@/ui/toast";
+import { AppBasics } from "./AppForm";
 import { BackendAdvanced, BackendAuth, BackendBasics } from "./BackendForm";
 import { ChangesView, HistoryView } from "./EntryHistory";
 import { ArgumentsSection, BasicsSection, CallSection, type FormProps, ResponseSection } from "./ToolForm";
@@ -28,7 +29,7 @@ import { type LiveState, useLiveWatch } from "./useLiveWatch";
 import classes from "@/features/catalog/catalog.module.css";
 
 type Go = (route: CatalogRoute, mode?: "push" | "replace") => void;
-const LABEL: Record<CatalogKind, string> = { tools: "tool", backends: "backend" };
+const LABEL: Record<CatalogKind, string> = { tools: "tool", backends: "backend", apps: "app" };
 
 /** The catalog name of a spec: `<group>_<name>` for a tool. */
 export function entryNameOf(kind: CatalogKind, spec: Record<string, unknown>): string {
@@ -108,7 +109,7 @@ export function EntryEditor({ route, go, canEdit, openSkill }: { route: CatalogR
       : { ...source, name: copyName(String(source.name ?? ""), (n) => taken.has(n)) };
   } else {
     if (kind === "tools" && backends.isPending) return <EditorSkeleton />;
-    const starter = (kind === "tools" ? TOOL_STARTERS : BACKEND_STARTERS).find((s) => s.id === route.newFrom);
+    const starter = startersFor(kind).find((s) => s.id === route.newFrom);
     if (!starter) {
       return <Box p="lg"><Alert color="orange" variant="light" title="Unknown starter">
         <Button size="xs" variant="light" onClick={() => go({ ...emptyCatalogRoute(kind), newFrom: "1" })}>Choose a starter</Button>
@@ -195,6 +196,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
   const actions = useCatalogActions(kind);
   const backends = useCatalogList("backends");
   const tools = useCatalogList("tools");
+  const apps = useCatalogList("apps");
   const skillLinks = useSkillLinks(kind === "tools");
   const live = useLiveWatch();
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -223,7 +225,8 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
   // ---- problems ----
   const checks = useMemo(() => {
     let list = kind === "tools"
-      ? toolChecks(spec, { backends: backends.data, tools: tools.data, published: publishedCatalog.data, jsonErrors: editor.jsonErrors })
+      ? toolChecks(spec, { backends: backends.data, apps: apps.data, tools: tools.data, published: publishedCatalog.data, jsonErrors: editor.jsonErrors })
+      : kind === "apps" ? appChecks(spec, { jsonErrors: editor.jsonErrors })
       : backendChecks(spec, { jsonErrors: editor.jsonErrors });
     if (kind === "tools") {
       // What only the API can say, while typing: a draft it cannot read (422), else what publishing would refuse.
@@ -234,7 +237,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
       list.unshift({ id: "taken", level: "error", field: "name", message: `A ${LABEL[kind]} named ${name} exists already: saving would overwrite it. Choose another name.` });
     }
     return list;
-  }, [kind, spec, backends.data, tools.data, publishedCatalog.data, editor.jsonErrors, editor.serverProblems, toolCheck.data, toolCheck.error, isNew, takenNames, name]);
+  }, [kind, spec, backends.data, apps.data, tools.data, publishedCatalog.data, editor.jsonErrors, editor.serverProblems, toolCheck.data, toolCheck.error, isNew, takenNames, name]);
 
   const items: ProblemItem[] = useMemo(() => [
     ...editor.serverProblems.map((p, i) => ({ id: `server:${i}`, level: "error" as const, field: p.field, message: p.message, source: p.source })),
@@ -356,6 +359,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
   useHotkeys([["mod+S", () => void save()]], []);
 
   const openBackend = useCallback((backend: string) => go({ ...emptyCatalogRoute("backends"), name: backend }), [go]);
+  const openApp = useCallback((app: string) => go({ ...emptyCatalogRoute("apps"), name: app }), [go]);
   const onUseSelect = useCallback((expression: string | null) => {
     editor.set("select", expression);
     toast.info("select updated", "Save the draft to keep it.");
@@ -363,10 +367,12 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
 
   // ---- derived for the header ----
   const changes = useMemo(() => (published ? summarize(diffLines(specText(published), specText(spec))) : null), [published, spec]);
-  const sections = kind === "tools" ? TOOL_SECTIONS : BACKEND_SECTIONS;
+  const sections = sectionsOf(kind);
   const sectionErrors = (s: Section) => items.filter((i) => i.level === "error" && sectionOf(kind, i.field) === s).length;
-  const usedBy = useMemo(() => (kind === "backends" && savedName ? toolsUsing(tools.data ?? [], savedName) : []), [kind, savedName, tools.data]);
-  const publishedUsers = usedBy.filter((t) => t.published?.backend === savedName);
+  // The tools that name this backend or app: the API refuses to delete it (or, if published, to unpublish it) while any do.
+  const usedByField = kind === "apps" ? "app" : "backend";
+  const usedBy = useMemo(() => (kind !== "tools" && savedName ? toolsUsing(tools.data ?? [], savedName, usedByField) : []), [kind, savedName, tools.data, usedByField]);
+  const publishedUsers = usedBy.filter((t) => t.published?.[usedByField] === savedName);
   const linkedBy = skillLinks.data && savedName ? skillsLinking(skillLinks.data, savedName) : undefined;
   /** Unpublish and Delete of a tool: the skills that link it, which lose it. */
   const skillsWarning = linkedBy?.length
@@ -375,9 +381,9 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
   const state = entry ? (dirty && entry.published ? "changed" : entry.state) : null;
   const notServed = useMemo(
     () => (savedName && publishedCatalog.data && tools.data && backends.data
-      ? notServedReason(kind, savedName, { tools: tools.data, backends: backends.data, published: publishedCatalog.data })
+      ? notServedReason(kind, savedName, { tools: tools.data, backends: backends.data, apps: apps.data, published: publishedCatalog.data })
       : null),
-    [kind, savedName, publishedCatalog.data, tools.data, backends.data],
+    [kind, savedName, publishedCatalog.data, tools.data, backends.data, apps.data],
   );
 
   const formProps: FormProps = { spec, set: editor.set, errorOf, setJsonError: editor.setJsonError, isNew, canEdit };
@@ -393,8 +399,10 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
   } else if (kind === "tools") {
     form = section === "arguments" ? <ArgumentsSection {...formProps} />
       : section === "call" ? <CallSection {...formProps} />
-      : section === "response" ? <ResponseSection {...formProps} onTrySelect={() => go({ ...route, tab: "edit", test: true })} />
+      : section === "response" ? <ResponseSection {...formProps} onTrySelect={() => go({ ...route, tab: "edit", test: true })} apps={apps.data} onOpenApp={openApp} />
       : <BasicsSection {...formProps} backends={backends.data} tools={tools.data} options={options.data} onOpenBackend={openBackend} />;
+  } else if (kind === "apps") {
+    form = <AppBasics {...formProps} />;
   } else {
     form = section === "auth" ? <BackendAuth {...formProps} /> : section === "advanced" ? <BackendAdvanced {...formProps} /> : <BackendBasics {...formProps} />;
   }
@@ -505,8 +513,8 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
                 </>
               ) : (
                 <>
-                  <UsedByPanel tools={usedBy} onOpen={(tool) => go({ ...emptyCatalogRoute("tools"), name: tool })} />
-                  <BackendRequestPanel spec={spec} />
+                  <UsedByPanel tools={usedBy} what={usedByField} onOpen={(tool) => go({ ...emptyCatalogRoute("tools"), name: tool })} />
+                  {kind === "apps" ? <AppHostPanel spec={spec} /> : <BackendRequestPanel spec={spec} />}
                 </>
               )}
             </Stack>
@@ -531,14 +539,17 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
             </>
           ) : usedBy.length > 0 ? (
             <Alert color="orange" variant="light" p="sm">
-              <Text size="sm">The API refuses this while tools use it: {usedBy.map((t) => t.name).join(", ")}. Point them at another backend or delete them first.</Text>
+              <Text size="sm">
+                The API refuses this while tools use it: {usedBy.map((t) => t.name).join(", ")}.{" "}
+                {kind === "apps" ? "Choose another app for them (or none) first." : "Point them at another backend or delete them first."}
+              </Text>
             </Alert>
           ) : (
-            <Text size="sm">No tool uses <b>{savedName}</b>. {published ? "The MCP server stops using it within seconds. " : ""}Published revisions stay in the history.</Text>
+            <Text size="sm">No tool uses <b>{savedName}</b>. {published ? `The MCP server stops ${kind === "apps" ? "offering" : "using"} it within seconds. ` : ""}Published revisions stay in the history.</Text>
           )}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirm(null)} data-autofocus>Cancel</Button>
-            <Button color="red" onClick={() => void remove()} disabled={kind === "backends" && usedBy.length > 0}>Delete {savedName}</Button>
+            <Button color="red" onClick={() => void remove()} disabled={kind !== "tools" && usedBy.length > 0}>Delete {savedName}</Button>
           </Group>
         </Stack>
       </Modal>
@@ -554,11 +565,11 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
               <Text size="sm">The API refuses this while published tools use it: {publishedUsers.map((t) => t.name).join(", ")}. Unpublish them first.</Text>
             </Alert>
           ) : (
-            <Text size="sm">The MCP server stops using <b>{savedName}</b>; no published tool uses it. The draft stays.</Text>
+            <Text size="sm">The MCP server stops {kind === "apps" ? "offering" : "using"} <b>{savedName}</b>; no published tool uses it. The draft stays.</Text>
           )}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirm(null)} data-autofocus>Cancel</Button>
-            <Button color="red" onClick={() => void unpublish()} disabled={kind === "backends" && publishedUsers.length > 0}>Unpublish</Button>
+            <Button color="red" onClick={() => void unpublish()} disabled={kind !== "tools" && publishedUsers.length > 0}>Unpublish</Button>
           </Group>
         </Stack>
       </Modal>

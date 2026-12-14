@@ -1,5 +1,5 @@
 import { ActionIcon, Alert, Box, Group, NavLink, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
-import { IconAlertCircle, IconCirclePlusFilled, IconLayoutSidebarLeftCollapse, IconMessage2Cog, IconPlugConnected, IconSparkles } from "@tabler/icons-react";
+import { IconAlertCircle, IconAppWindow, IconCirclePlusFilled, IconLayoutSidebarLeftCollapse, IconMessage2Cog, IconPlugConnected, IconSparkles } from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AgentsIcon } from "@/features/agents/AgentAvatar";
 import { type ThreadRowContext, threadRow } from "@/features/threads/threadRow";
@@ -26,8 +26,9 @@ interface SidebarProps extends ThreadRowContext {
   projectActions: ProjectActions;
   /** My Agents: our agents and the user's Microsoft 365 agents. */
   agents: { open: boolean; onOpen: () => void };
-  /** The tool catalog entry; absent when the catalog is not available to this user. */
+  /** The Tool catalog and App catalog entries; absent when the catalog is not available to this user. */
   catalog?: { open: boolean; onOpen: () => void };
+  apps?: { open: boolean; onOpen: () => void };
   skills: { open: boolean; onOpen: () => void };
   prompts: { open: boolean; onOpen: () => void };
   /** Hides the sidebar (desktop); absent where it cannot be hidden. */
@@ -38,7 +39,7 @@ interface SidebarProps extends ThreadRowContext {
 
 /**
  * Copilot-style navigation, top to bottom: the app name, the main places (New chat, My Agents,
- * Tool catalog, Skills, Agent prompts), Projects (folders of chats), Recent (chats in no project), and the user at the foot.
+ * Tool catalog, App catalog, Skills, Agent prompts), Projects (folders of chats), Recent (chats in no project), and the user at the foot.
  */
 export function Sidebar(props: SidebarProps) {
   const { groups, activeProjectId, projectPageOpen } = props;
@@ -83,6 +84,10 @@ export function Sidebar(props: SidebarProps) {
         {props.catalog && (
           <NavLink className={classes.item} label="Tool catalog" leftSection={<IconPlugConnected size={18} />}
             active={props.catalog.open} onClick={props.catalog.onOpen} aria-current={props.catalog.open ? "page" : undefined} />
+        )}
+        {props.apps && (
+          <NavLink className={classes.item} label="App catalog" leftSection={<IconAppWindow size={18} />}
+            active={props.apps.open} onClick={props.apps.onOpen} aria-current={props.apps.open ? "page" : undefined} />
         )}
         <NavLink className={classes.item} label="Skills Catalogue" leftSection={<IconSparkles size={18} />}
           active={props.skills.open} onClick={props.skills.onOpen} aria-current={props.skills.open ? "page" : undefined} />

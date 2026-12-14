@@ -1,6 +1,6 @@
 import { ApiError } from "@staat-app/api-client/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TOOL_STARTERS } from "@/features/catalog/spec/starters";
+import { APP_STARTERS, TOOL_STARTERS } from "@/features/catalog/spec/starters";
 import {
   checkTool,
   convertOpenApiOperation,
@@ -95,6 +95,25 @@ describe("catalog API client", () => {
     );
     expect((await listRevisions("tools", "orders_get", token))[0]).toMatchObject({ version: 2, publishedByName: "" });
     expect((await getPublished(token)).version).toBe("abc123");
+  });
+
+  it("saves, publishes and lists apps of the App catalog under /api/catalog/apps", async () => {
+    const app = APP_STARTERS[0].build("");
+    const appEntry = { ...entry, name: "hello", draft: app, agentDescription: null };
+    const { call } = stubFetch(json(appEntry), json({ ...appEntry, published: app, state: "published" }), json({ items: [appEntry] }));
+    await saveDraft("apps", "hello", app, token);
+    expect(call(0)).toMatchObject({ method: "PUT", body: app });
+    expect(call(0).url).toMatch(/\/api\/catalog\/apps\/hello$/);
+    expect(await publishEntry("apps", "hello", token)).toMatchObject({ state: "published" });
+    expect(call(1).url).toMatch(/\/api\/catalog\/apps\/hello\/publish$/);
+    expect(await listEntries("apps", token)).toEqual([appEntry]);
+    expect(call(2).url).toMatch(/\/api\/catalog\/apps$/);
+  });
+
+  it("reads the published catalog of an API without the App catalog as having no apps", async () => {
+    stubFetch(json({ version: "abc123", backends: [], tools: [] }), json({ version: "def456", backends: [], tools: [], apps: [{ name: "hello" }] }));
+    expect((await getPublished(token)).apps).toEqual([]);
+    expect((await getPublished(token)).apps).toEqual([{ name: "hello" }]);
   });
 
   it("an entry from an API without agentDescription reads as null", async () => {

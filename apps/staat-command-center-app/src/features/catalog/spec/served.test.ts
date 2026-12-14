@@ -28,7 +28,7 @@ describe("why a published entry is not served", () => {
     entry("never_get", null),
   ];
   const backends = [entry("orders", orders), entry("reports", { name: "reports", enabled: false }), entry("drafty", null)];
-  const published = { version: "v1", backends: [orders], tools: [tool("orders", "get", "orders")] };
+  const published = { version: "v1", backends: [orders], tools: [tool("orders", "get", "orders")], apps: [] };
   const ctx = { tools, backends, published };
 
   it("is nothing when it is served, or not published at all", () => {
@@ -50,6 +50,15 @@ describe("why a published entry is not served", () => {
 
   it("lists every published tool that is not served", () => {
     expect(unservedTools(ctx).map((t) => t.name)).toEqual(["orders_off", "reports_get", "drafts_get", "gone_get"]);
+  });
+
+  it("names the reason for an app", () => {
+    const hello = { name: "hello", enabled: true };
+    const apps = [entry("hello", hello), entry("off", { name: "off", enabled: false }), entry("broken", { name: "broken", enabled: true })];
+    const withApps = { ...ctx, apps, published: { ...published, apps: [hello] } };
+    expect(notServedReason("apps", "hello", withApps)).toBeNull();
+    expect(notServedReason("apps", "off", withApps)?.message).toMatch(/turned off .* served without it/);
+    expect(notServedReason("apps", "broken", withApps)?.message).toMatch(/no longer valid/);
   });
 });
 

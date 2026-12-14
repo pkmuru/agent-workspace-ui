@@ -17,7 +17,7 @@ src/                 what every page shares: mountMcpApp, HostedApp (the connect
                      PreviewApp (sample data), AppHostContext (useAppHost, resultText), PageShell (theme)
 dev/mcp-server.ts    a local MCP server that offers the pages, for trying them in a real host
 apps.config.ts       where the pages are served (publicOrigin), the dev port, the ui:// prefix
-mcpAppsManifest.ts   writes dist/mcp-apps.json, the list of pages an MCP server reads
+mcpAppsManifest.ts   writes dist/mcp-apps.json, the list of pages (dev/mcp-server.ts reads it)
 ```
 
 ## Add an MCP app
@@ -28,8 +28,8 @@ mcpAppsManifest.ts   writes dist/mcp-apps.json, the list of pages an MCP server 
    show `resultText(result)` for a result with `isError`.
 3. Put realistic data in the mock, and look at it: `pnpm nx dev staat-mcp-apps`, then
    `http://localhost:5174/<page>/`.
-4. On the MCP server, name the page on the tool (see below). The pages build together:
-   `pnpm nx build staat-mcp-apps`.
+4. The pages build together: `pnpm nx build staat-mcp-apps`. Once deployed, publish the page in
+   the App catalog and choose it as the App of its tools (see "Publish a page").
 
 ## How the pages load fast
 
@@ -63,8 +63,8 @@ mcpAppsManifest.ts   writes dist/mcp-apps.json, the list of pages an MCP server 
 
 ## What the MCP server does
 
-`staat-mcp` (or any MCP server) offers each page of `mcp-apps.json` as a resource and names it on
-a tool. `dev/mcp-server.ts` does exactly this, in TypeScript:
+An MCP server offers each page as a resource and names it on a tool. `dev/mcp-server.ts` does
+this for every page of `mcp-apps.json`, in TypeScript:
 
 ```jsonc
 // GET https://<apps-host>/mcp-apps.json
@@ -81,10 +81,21 @@ a tool. `dev/mcp-server.ts` does exactly this, in TypeScript:
   `structuredContent` the page parses. A tool only the page may call (not the model) adds
   `visibility: ["app"]`.
 
-In staat-mcp, FastMCP 4.2 does both with `from fastmcp.apps import AppConfig, ResourceCSP`:
-`@mcp.tool(app=AppConfig(resource_uri=...))`, and a resource with
-`app=AppConfig(csp=ResourceCSP(resource_domains=[origin]))`, registered on the main server (a
-mounted feature would put its namespace into the URI).
+## Publish a page
+
+`staat-mcp` serves the pages of the **App catalog**, which the chat app edits and our API stores,
+next to the tool catalog:
+
+1. Deploy this app (see "How they are served").
+2. In the chat app's App catalog, add an app: its name (usually the page's folder: the URI is
+   `ui://staat/<name>`), a title, and the page URL `https://<apps-host>/<page>/index.html`. Its
+   host must be in the API's `catalog.allowed_hosts`. Publish it.
+3. In the Tool catalog, choose it as the **App** of the tools whose result it shows (the tool's
+   Response section), and publish them.
+
+`staat-mcp` then offers the app as a resource, fetching its HTML from the page URL (the CSP allows
+that URL's origin), and names it on those tools as above. A redeploy of the pages needs no new
+publish.
 
 ## Test locally
 
@@ -108,6 +119,6 @@ mounted feature would put its namespace into the URI).
    npm run start                    # http://localhost:8080, connects to http://localhost:3001/mcp
    ```
 
-   Call `say_hello` there: the hello page opens in the host's sandbox, and its button calls the
+   Call `hello_greet` there: the hello page opens in the host's sandbox, and its button calls the
    tool again through the host. After changing a page, build again (the MCP server reads the new
    HTML at the next request).

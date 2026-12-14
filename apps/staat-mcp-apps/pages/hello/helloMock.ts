@@ -6,7 +6,7 @@ function sayHello(name: string): CallToolResult {
   return { content: [{ type: "text", text: greeting.greeting }], structuredContent: greeting };
 }
 
-/** say_hello called with "Ada", as a chat would show it. */
+/** hello_greet called with "Ada", as a chat would show it. */
 export const helloMock: AppMock = {
   toolInput: { name: "Ada" },
   toolResult: sayHello("Ada"),

@@ -32,14 +32,14 @@ describe("HelloApp", () => {
   it("shows the greeting the tool returned", () => {
     renderPage({ toolInput: { name: "Ada" }, toolResult: hello("Hello, Ada!") });
     expect(screen.getByRole("heading", { name: "Hello, Ada!" })).toBeInTheDocument();
-    expect(screen.getByText("say_hello · Ada")).toBeInTheDocument();
+    expect(screen.getByText("hello_greet · Ada")).toBeInTheDocument();
   });
 
   it("asks the MCP server, through the host, for a new greeting with the same name", async () => {
     const callTool = vi.fn(async () => hello("Hello again, Ada!"));
     renderPage({ toolInput: { name: "Ada" }, toolResult: hello("Hello, Ada!"), callTool });
     await userEvent.click(screen.getByRole("button", { name: "Say hello again" }));
-    expect(callTool).toHaveBeenCalledWith("say_hello", { name: "Ada" });
+    expect(callTool).toHaveBeenCalledWith("hello_greet", { name: "Ada" });
     expect(await screen.findByRole("heading", { name: "Hello again, Ada!" })).toBeInTheDocument();
   });
 

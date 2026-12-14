@@ -149,7 +149,7 @@ The Agent Server must also allow `Accept` and `Last-Event-ID`, and must **expose
 
 - **Sidebar** (Copilot-style, full height): the app name, with a button that hides the sidebar on
   wider screens (a narrow rail brings it back); the main places (**New chat**, **My Agents**,
-  **Tool catalog**, **Skills**, **Agent prompts**); Projects with their newest five chats nested; Recent (chats in no project); and at
+  **Tool catalog**, **App catalog**, **Skills**, **Agent prompts**); Projects with their newest five chats nested; Recent (chats in no project); and at
   the foot the signed-in user (Sign out), the event inspector and the light/dark switch. Each chat
   shows its agent and is flagged when it waits for the user. On phones a top bar with a menu
   button opens the sidebar as a drawer.
@@ -266,7 +266,8 @@ place.
   can be any name and set later in the editor; the spec's server and sign-in are shown as hints.
 - **Tool editor**: sections Basics, Arguments (property list or raw JSON Schema; keywords the list
   does not show are kept), Call (method, path, mode, SSE options, query/body/headers templates;
-  argument chips insert `${args.x}` or `{x}` at the cursor), Response (select, error rules) and
+  argument chips insert `${args.x}` or `{x}` at the cursor), Response (the App that shows the
+  result, select, error rules) and
   JSON (the whole draft, two-way; invalid JSON never reaches the form). Beside it: **Checks**
   (live, each jumps to its field; the server's publish problems join them), **What the agent sees**
   and the **Test** panel.
@@ -299,6 +300,18 @@ place.
   **Changes** diffs the draft against what is published; **History** lists revisions, diffs one
   against the draft and restores it into the draft. After a publish the editor watches the MCP
   server's `/health` until it serves the new version: "Live on the MCP server".
+
+## App catalog
+
+The **App catalog** entry (under Tool catalog, with the same rights) lists the MCP apps: pages of
+`apps/staat-mcp-apps` that hosts showing MCP apps (Microsoft 365 Copilot, Claude, …) open with a
+tool's result. It is the same list, preview, editor, history and publish as the Tool catalog
+(`?catalog=apps`). An app has a name (the MCP server offers it as `ui://staat/<name>`), a title,
+an optional description, the URL of the deployed page (its host must be in the API's
+`catalog.allowed_hosts`) and Enabled. Beside the editor: its checks, the tools that use it, and
+**How a host sees it** (the resource and its content security policy). A tool names its app in its
+Response section; our API refuses to publish a tool whose app is not published, and to unpublish or
+delete an app a tool uses. The chat app itself does not show MCP apps yet.
 
 ## Skills
 

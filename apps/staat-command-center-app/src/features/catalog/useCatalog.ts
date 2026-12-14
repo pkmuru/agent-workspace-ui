@@ -143,10 +143,10 @@ export function useCatalogActions(kind: CatalogKind) {
       });
       void queryClient.invalidateQueries({ queryKey: KEY.list(kind) });
       void queryClient.invalidateQueries({ queryKey: KEY.revisions(kind, entry.name) });
-      // A backend's state shows in the tool editor and lists.
-      if (kind === "backends") void queryClient.invalidateQueries({ queryKey: KEY.list("tools") });
+      // A backend's or app's state shows in the tool editor and lists.
+      if (kind !== "tools") void queryClient.invalidateQueries({ queryKey: KEY.list("tools") });
       void queryClient.invalidateQueries({ queryKey: KEY.published });
-      // What publishing a tool would refuse depends on its backend's state.
+      // What publishing a tool would refuse depends on its backend's and app's state.
       void queryClient.invalidateQueries({ queryKey: KEY.toolChecks });
       return entry;
     },
@@ -234,6 +234,7 @@ export function useCachedLists() {
     () => ({
       tools: queryClient.getQueryData<CatalogEntry[]>(KEY.list("tools")) ?? [],
       backends: queryClient.getQueryData<CatalogEntry[]>(KEY.list("backends")) ?? [],
+      apps: queryClient.getQueryData<CatalogEntry[]>(KEY.list("apps")) ?? [],
     }),
     [queryClient],
   );

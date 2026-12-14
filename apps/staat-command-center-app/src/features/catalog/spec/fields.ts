@@ -5,7 +5,13 @@ export const TOOL_SECTIONS = ["basics", "arguments", "call", "response", "json"]
 export type ToolSection = (typeof TOOL_SECTIONS)[number];
 export const BACKEND_SECTIONS = ["basics", "auth", "advanced", "json"] as const;
 export type BackendSection = (typeof BACKEND_SECTIONS)[number];
+export const APP_SECTIONS = ["basics", "json"] as const;
 export type Section = ToolSection | BackendSection;
+
+/** The editor's sections for an entry of that kind. */
+export function sectionsOf(kind: CatalogKind): readonly Section[] {
+  return kind === "tools" ? TOOL_SECTIONS : kind === "apps" ? APP_SECTIONS : BACKEND_SECTIONS;
+}
 
 export const SECTION_LABELS: Record<Section, string> = {
   basics: "Basics",
@@ -40,6 +46,7 @@ const TOOL_FIELD_SECTION: Record<string, ToolSection> = {
   headers: "call",
   select: "response",
   errors: "response",
+  app: "response",
 };
 
 const BACKEND_FIELD_SECTION: Record<string, BackendSection> = {
@@ -58,10 +65,12 @@ const BACKEND_FIELD_SECTION: Record<string, BackendSection> = {
   endpoints: "advanced",
 };
 
+const APP_FIELD_SECTION: Record<string, Section> = { name: "basics", title: "basics", description: "basics", html_url: "basics", enabled: "basics" };
+
 /** The section that shows a field ("errors.0.status" -> response); JSON for anything unknown. */
 export function sectionOf(kind: CatalogKind, field: string): Section {
   const top = field.split(".")[0];
-  const map: Record<string, Section> = kind === "tools" ? TOOL_FIELD_SECTION : BACKEND_FIELD_SECTION;
+  const map: Record<string, Section> = kind === "tools" ? TOOL_FIELD_SECTION : kind === "apps" ? APP_FIELD_SECTION : BACKEND_FIELD_SECTION;
   return map[top] ?? "json";
 }
 

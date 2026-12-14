@@ -34,7 +34,7 @@ src/
                              parts table/, chart/, diagram/, image/, document/ (HTML documents),
                              file/ (Office files a tool made)
   features/projects/         project page, dialogs, hook, API calls and schema
-  features/catalog/          the tool catalog; parts spec/ (pure logic), editor/, test-panel/
+  features/catalog/          the Tool catalog and the App catalog; parts spec/ (pure logic), editor/, test-panel/
   features/skills/           the Skills pages; parts editor/ and spec/ (pure logic)
   features/prompts/          the Agent prompts pages: one template per agent, and the text the API writes from it
   features/event-inspector/  the event inspector
@@ -98,7 +98,9 @@ another feature; add its page as a `lazy()` import in `app/App.tsx`, its route i
   `useProjects` updates moves and deletes
   at once and reloads from the server if it refuses. Chats in projects are fetched by id
   (`/threads/search` with `ids`), since they can be older than the Recent page.
-- `src/features/catalog/`: the Tool catalog pages, loaded only when opened. They talk to our API
+- `src/features/catalog/`: the Tool catalog pages, loaded only when opened, and the App catalog
+  (`?catalog=apps`: a third kind next to tools and backends, with the same list, editor and
+  publish; `spec/appResource.ts` is how the MCP server offers an app to hosts). They talk to our API
   (`catalogApi.ts`) and to the MCP server (`mcpApi.ts`); the zod schemas are in
   `spec/catalogSchema.ts`, the page URLs in `catalogRoute.ts` and the request preview (the MCP
   server's template rules) in `spec/template.ts`. The OpenAPI import (`OpenApiImport.tsx`) lists a

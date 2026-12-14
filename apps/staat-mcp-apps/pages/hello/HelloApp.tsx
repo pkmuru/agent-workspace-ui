@@ -4,11 +4,11 @@ import { useState } from "react";
 import { z } from "zod";
 import { resultText, useAppHost } from "@/AppHostContext";
 
-/** What the say_hello tool returns as `structuredContent`. */
+/** What the hello_greet tool returns as `structuredContent`. */
 const helloResultSchema = z.object({ greeting: z.string(), servedAt: z.string() });
 
 /**
- * The sample MCP app: shows the greeting of the say_hello tool, and asks the MCP server for a new
+ * The sample MCP app: shows the greeting of the hello_greet tool, and asks the MCP server for a new
  * one through the chat. Everything it shows comes from useAppHost().
  */
 export function HelloApp() {
@@ -25,8 +25,8 @@ export function HelloApp() {
     setBusy(true);
     setError(undefined);
     try {
-      const result = await callTool("say_hello", { name });
-      if (result.isError) setError(resultText(result) || "say_hello failed.");
+      const result = await callTool("hello_greet", { name });
+      if (result.isError) setError(resultText(result) || "hello_greet failed.");
       else setLatest(result);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -39,13 +39,13 @@ export function HelloApp() {
     <Card withBorder padding="md">
       <Stack gap="xs">
         <Text size="xs" c="dimmed">
-          say_hello{name ? ` · ${name}` : ""}
+          hello_greet{name ? ` · ${name}` : ""}
         </Text>
         {cancelled ? (
           <Text c="dimmed">The tool call was cancelled.</Text>
         ) : shown?.isError ? (
           <Alert color="red" variant="light">
-            {resultText(shown) || "say_hello failed."}
+            {resultText(shown) || "hello_greet failed."}
           </Alert>
         ) : hello.success ? (
           <>

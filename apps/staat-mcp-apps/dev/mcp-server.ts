@@ -5,7 +5,7 @@
  * - reads mcp-apps.json from where the built pages are served (MCP_APPS_ORIGIN, else apps.config.ts),
  * - offers every page as a ui:// resource: the page's HTML, read from there, with that origin
  *   allowed for scripts, styles and fonts (`_meta.ui.csp.resourceDomains`),
- * - has a demo tool, say_hello, whose result the hello page shows.
+ * - has a demo tool, hello_greet, whose result the hello page shows.
  *
  * Run, from the repository root:
  *   pnpm nx build staat-mcp-apps && pnpm nx preview staat-mcp-apps   # the pages, on :5174
@@ -48,7 +48,7 @@ function createMcpServer(manifest: McpAppsManifest): McpServer {
 
   registerAppTool(
     server,
-    "say_hello",
+    "hello_greet",
     {
       title: "Say hello",
       description: "Greets someone by name. The chat shows the greeting in the hello app.",

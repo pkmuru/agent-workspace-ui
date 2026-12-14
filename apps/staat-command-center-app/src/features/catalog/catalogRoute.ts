@@ -1,11 +1,11 @@
 import type { CatalogKind } from "@/features/catalog/spec/catalogSchema";
-import { BACKEND_SECTIONS, type Section, TOOL_SECTIONS } from "@/features/catalog/spec/fields";
+import { type Section, sectionsOf } from "@/features/catalog/spec/fields";
 
 /**
- * The tool catalog's place in the URL, so every list, editor, tab and test can be shared and
+ * The catalog's place in the URL, so every list, editor, tab and test can be shared and
  * survives a reload:
  *
- *   ?catalog=tools                                   the tools list (also: backends)
+ *   ?catalog=tools                                   the tools list (also: backends; apps is the App catalog)
  *   ?catalog=tools&q=orders&state=changed&backend=x  … filtered
  *   ?catalog=tools&preview=orders_get[&panel=test]   … with that tool in the preview drawer
  *   ?catalog=tools&new=1                             choose a starter
@@ -49,8 +49,8 @@ export function emptyCatalogRoute(kind: CatalogKind): CatalogRoute {
 
 export function parseCatalogRoute(params: URLSearchParams): CatalogRoute | null {
   const kind = params.get("catalog");
-  if (kind !== "tools" && kind !== "backends") return null;
-  const sections: readonly string[] = kind === "tools" ? TOOL_SECTIONS : BACKEND_SECTIONS;
+  if (kind !== "tools" && kind !== "backends" && kind !== "apps") return null;
+  const sections: readonly string[] = sectionsOf(kind);
   const tab = params.get("tab");
   const section = params.get("section");
   const rev = Number(params.get("rev"));

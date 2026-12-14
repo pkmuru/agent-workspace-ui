@@ -2,14 +2,16 @@ import { Alert, Box, Button, Code, Group, Select, SimpleGrid, Stack, Text, Title
 import { IconArrowLeft, IconCopy, IconFileImport } from "@tabler/icons-react";
 import { useState } from "react";
 import type { CatalogKind } from "@/features/catalog/spec/catalogSchema";
-import { BACKEND_STARTERS, type Starter, TOOL_STARTERS } from "@/features/catalog/spec/starters";
+import { startersFor } from "@/features/catalog/spec/starters";
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
 import { useCatalogList, useReadOnlyReason } from "./useCatalog";
 import classes from "./catalog.module.css";
 
 type Go = (route: CatalogRoute, mode?: "push" | "replace") => void;
 
-/** A new backend or tool starts from a complete example, never from a blank form. */
+const LABEL: Record<CatalogKind, string> = { tools: "tool", backends: "backend", apps: "app" };
+
+/** A new backend, tool or app starts from a complete example, never from a blank form. */
 export function StarterChooser({ kind, go, canEdit }: { kind: CatalogKind; go: Go; canEdit: boolean }) {
   const list = useCatalogList(kind);
   const backends = useCatalogList("backends");
@@ -17,8 +19,8 @@ export function StarterChooser({ kind, go, canEdit }: { kind: CatalogKind; go: G
   const [backend, setBackend] = useState<string | null>(null);
   const chosenBackend = backend ?? published[0]?.name ?? backends.data?.[0]?.name ?? null;
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
-  const starters: Starter<unknown>[] = kind === "tools" ? TOOL_STARTERS : BACKEND_STARTERS;
-  const label = kind === "tools" ? "tool" : "backend";
+  const starters = startersFor(kind);
+  const label = LABEL[kind];
   const readOnly = useReadOnlyReason();
 
   const start = (id: string) => go({ ...emptyCatalogRoute(kind), newFrom: id, from: kind === "tools" ? chosenBackend : null });

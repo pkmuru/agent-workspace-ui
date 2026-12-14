@@ -1,5 +1,6 @@
 import { Alert, Anchor, Badge, Box, Button, Code, Group, Stack, Table, Text, ThemeIcon, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconAlertCircle, IconAlertTriangle, IconCircleCheck, IconCircleX, IconEyeOff } from "@tabler/icons-react";
+import { appResource, appUri, pageOrigin } from "@/features/catalog/spec/appResource";
 import type { CatalogEntry, SkillLink, ToolCheck } from "@/features/catalog/spec/catalogSchema";
 import type { Check } from "@/features/catalog/spec/checks";
 import { type Section, SECTION_LABELS } from "@/features/catalog/spec/fields";
@@ -110,11 +111,13 @@ export function AgentView({ spec, check }: { spec: Record<string, unknown>; chec
   const name = `${String(spec.group ?? "")}_${String(spec.name ?? "")}`;
   const served = check.data?.served;
   const description = served && typeof served.description === "string" ? served.description : "";
+  const app = typeof spec.app === "string" && spec.app ? spec.app : null;
   let copy: string | null = null;
   if (served) {
     const listed: Record<string, unknown> = { name, description, inputSchema: served.input_schema ?? {} };
     const annotations = servedAnnotations(served);
     if (annotations) listed.annotations = annotations;
+    if (typeof served.app === "string" && served.app) listed._meta = { ui: { resourceUri: appUri(served.app) } };
     copy = pretty(listed);
   }
   const over = !!check.data && check.data.descriptionLength > check.data.descriptionLimit;
@@ -141,6 +144,34 @@ export function AgentView({ spec, check }: { spec: Record<string, unknown>; chec
           <Text size="sm" c="dimmed">The API cannot read this draft yet, so there is no description to show: {check.error.message}</Text>
         ) : <Text size="sm" c="dimmed">Asking the API…</Text>}
         <CodePreview text={pretty(spec.input_schema ?? {})} maxLines={14} />
+        {app && (
+          <Text size="xs" c="dimmed">
+            Hosts that show MCP apps open the app {app} with its result: <Code fz="xs">{`_meta.ui.resourceUri: "${appUri(app)}"`}</Code>
+          </Text>
+        )}
+      </Stack>
+    </Panel>
+  );
+}
+
+/** An app as hosts get it from the MCP server: the resource, and the page it loads. */
+export function AppHostPanel({ spec }: { spec: Record<string, unknown> }) {
+  const resource = appResource(spec);
+  const url = pageOrigin(spec.html_url) ? String(spec.html_url).trim() : null;
+  return (
+    <Panel title="How a host sees it" right={<CopyIcon value={pretty(resource)} label="Copy as resources/list entry" />}>
+      <Stack gap="xs">
+        {spec.enabled === false && (
+          <Alert color="gray" variant="light" p="xs" icon={<IconEyeOff size={16} />}>
+            <Text size="xs">Turned off: the MCP server does not offer this page, and the tools that name it are served without it.</Text>
+          </Alert>
+        )}
+        <Text size="xs" c="dimmed">
+          The MCP server offers it as a resource and fetches its HTML from the page URL. A tool that names this app gets{" "}
+          <Code fz="xs">_meta.ui.resourceUri</Code>; a host that shows MCP apps then shows the page with the tool's result.
+        </Text>
+        <CodePreview text={pretty(resource)} maxLines={14} />
+        {url && <Anchor href={url} target="_blank" rel="noreferrer" size="xs">Open the page (outside a host it shows its sample data)</Anchor>}
       </Stack>
     </Panel>
   );
@@ -193,16 +224,16 @@ export function RequestPreviewView({ request, backendKnown }: { request: Request
   );
 }
 
-/** The tools whose draft or published spec names the backend. */
-export function toolsUsing(tools: readonly CatalogEntry[], backend: string): CatalogEntry[] {
-  return tools.filter((t) => t.draft.backend === backend || t.published?.backend === backend);
+/** The tools whose draft or published spec names the backend (field "backend") or the app (field "app"). */
+export function toolsUsing(tools: readonly CatalogEntry[], name: string, field: "backend" | "app" = "backend"): CatalogEntry[] {
+  return tools.filter((t) => t.draft[field] === name || t.published?.[field] === name);
 }
 
-/** A backend's tools, each a link. */
-export function UsedByPanel({ tools, onOpen }: { tools: readonly CatalogEntry[]; onOpen: (name: string) => void }) {
+/** A backend's or app's tools, each a link. */
+export function UsedByPanel({ tools, what = "backend", onOpen }: { tools: readonly CatalogEntry[]; what?: "backend" | "app"; onOpen: (name: string) => void }) {
   return (
     <Panel title={`Used by ${tools.length === 1 ? "1 tool" : `${tools.length} tools`}`}>
-      {tools.length === 0 ? <Text size="sm" c="dimmed">No tool uses this backend yet.</Text> : (
+      {tools.length === 0 ? <Text size="sm" c="dimmed">No tool uses this {what} yet.</Text> : (
         <Stack gap={4}>
           {tools.map((t) => (
             <Group key={t.name} gap="xs" wrap="nowrap">

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogEntry } from "./catalogSchema";
-import { ToolSpecSchema, BackendSpecSchema } from "./catalogSchema";
-import { backendChecks, toolChecks, withApiProblems } from "./checks";
-import { BACKEND_STARTERS, TOOL_STARTERS, copyName } from "./starters";
+import { AppSpecSchema, ToolSpecSchema, BackendSpecSchema } from "./catalogSchema";
+import { appChecks, backendChecks, toolChecks, withApiProblems } from "./checks";
+import { APP_STARTERS, BACKEND_STARTERS, TOOL_STARTERS, copyName } from "./starters";
 
 const entry = (name: string, published: boolean): CatalogEntry => ({
   name,
@@ -32,6 +32,11 @@ describe("starters", () => {
       const spec = starter.build("");
       expect(BackendSpecSchema.parse(spec)).toEqual(spec);
       expect(messages(backendChecks(spec))).toEqual([]);
+    }
+    for (const starter of APP_STARTERS) {
+      const spec = starter.build("");
+      expect(AppSpecSchema.parse(spec)).toEqual(spec);
+      expect(messages(appChecks(spec))).toEqual([]);
     }
   });
 
@@ -104,6 +109,15 @@ describe("tool checks", () => {
     expect(messages(toolChecks(tool(), { backends: [] }))).toEqual(["backend: The backend orders does not exist."]);
   });
 
+  it("checks its app against the App catalog, when it names one", () => {
+    expect(messages(toolChecks(tool({ app: "hello" }), { apps: [entry("hello", true)] }))).toEqual([]);
+    expect(messages(toolChecks(tool({ app: "hello" }), { apps: [entry("hello", false)] }))).toEqual([
+      "app: The app hello is not published: the tool cannot be published.",
+    ]);
+    expect(messages(toolChecks(tool({ app: "hello" }), { apps: [] }))).toEqual(["app: The app hello does not exist."]);
+    expect(messages(toolChecks(tool(), { apps: [] }))).toEqual([]);
+  });
+
   it("checks names, description, schema and select", () => {
     const checks = toolChecks(tool({ name: "Get", description: "", input_schema: { type: "string" }, select: "items[?" }));
     expect(checks.map((c) => c.field)).toEqual(expect.arrayContaining(["name", "description", "input_schema", "select"]));
@@ -117,7 +131,7 @@ describe("tool checks: Not for and sizes", () => {
   const ctx = {
     backends,
     tools: [published("insights_get"), published("orders_list", false), entry("tickets_get", false)],
-    published: { version: "v1", backends: [{ name: "orders" }], tools: [servedTool] },
+    published: { version: "v1", backends: [{ name: "orders" }], tools: [servedTool], apps: [] },
   };
   const notFor = (text: string) => messages(toolChecks(tool({ not_for: text }), ctx));
 
@@ -214,5 +228,32 @@ describe("backend checks", () => {
 
   it("refuses credentials in fixed headers", () => {
     expect(messages(backendChecks(backend({ headers: { Authorization: "Bearer x" } })))).toEqual([expect.stringMatching(/^headers: Do not put credentials/)]);
+  });
+});
+
+describe("app checks", () => {
+  const app = (fields: Record<string, unknown> = {}) => ({ ...APP_STARTERS[0].build(""), ...fields });
+
+  it("wants a name, a title and an absolute http(s) page URL", () => {
+    expect(messages(appChecks(app({ name: "Hello", title: " ", html_url: "hello/index.html" })))).toEqual([
+      'name: Name "Hello": use lowercase letters, digits and _, starting with a letter.',
+      "title: Title is empty: hosts show it as the app's name.",
+      "html_url: Page URL must be an absolute http(s) URL, e.g. https://mcp-apps.example.com/hello/index.html.",
+    ]);
+    expect(messages(appChecks(app({ html_url: "" })))).toEqual(["html_url: Page URL is empty."]);
+  });
+
+  it("keeps the title and description within the API's limits", () => {
+    expect(messages(appChecks(app({ title: "x".repeat(101), description: "x".repeat(1_025) })))).toEqual([
+      "title: Title has 101 characters: at most 100.",
+      "description: Description has 1,025 characters: at most 1,024.",
+    ]);
+  });
+
+  it("warns about a page over http, except on this machine", () => {
+    expect(messages(appChecks(app({ html_url: "http://apps.example.com/hello/index.html" })))).toEqual([
+      "html_url: The page is served over http: fine on your machine, but a host served over https blocks its scripts.",
+    ]);
+    expect(appChecks(app({ html_url: "http://localhost:5174/hello/index.html" }))).toEqual([]);
   });
 });

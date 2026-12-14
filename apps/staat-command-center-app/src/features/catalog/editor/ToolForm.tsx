@@ -508,12 +508,36 @@ export function CallSection({ spec, set, errorOf, setJsonError, canEdit }: FormP
 
 // ---- 4. Response ----------------------------------------------------------------------------
 
-export function ResponseSection({ spec, set, errorOf, canEdit, onTrySelect }: FormProps & { onTrySelect: () => void }) {
+export function ResponseSection({ spec, set, errorOf, canEdit, onTrySelect, apps, onOpenApp }: FormProps & {
+  onTrySelect: () => void;
+  /** The App catalog, for App. */
+  apps: readonly CatalogEntry[] | undefined;
+  onOpenApp: (name: string) => void;
+}) {
   const rules = Array.isArray(spec.errors) ? (spec.errors as Record<string, unknown>[]) : [];
   const setRule = (i: number, key: string, value: unknown) => set("errors", rules.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
   const select = typeof spec.select === "string" ? spec.select : "";
+  const appName = str(spec.app);
+  const app = apps?.find((a) => a.name === appName);
+  // An app the catalog no longer has stays choosable, so the field shows what the spec says.
+  const appOptions = (apps ?? []).map((a) => ({ value: a.name, label: `${a.name}: ${str((a.published ?? a.draft).title)}${a.published ? "" : " (not published)"}` }));
+  if (appName && !app) appOptions.push({ value: appName, label: `${appName} (not in the App catalog)` });
   return (
     <Stack gap="md">
+      <Stack gap={4}>
+        <Select id={fieldDomId("app")} label="App (optional)" styles={mono} clearable searchable value={appName || null} data={appOptions}
+          description="A page of the App catalog that shows the result. Hosts that show MCP apps open it with the tool's result; others show the result as text."
+          placeholder={apps?.length ? "None: the result as text" : "No apps in the App catalog"} nothingFoundMessage="No such app"
+          onChange={(v) => set("app", v ?? undefined)} error={errorOf("app")} disabled={!canEdit} />
+        {app && (
+          <Group gap="xs" wrap="nowrap">
+            <StateBadge hints={CATALOG_STATE_HINTS} state={app.state} size="xs" />
+            <Text size="xs" ff="monospace" c="dimmed" style={{ overflowWrap: "anywhere" }}>{str((app.published ?? app.draft).html_url)}</Text>
+            <Anchor size="xs" component="button" type="button" onClick={() => onOpenApp(app.name)}>Open</Anchor>
+          </Group>
+        )}
+      </Stack>
+
       <Box>
         <TextInput id={fieldDomId("select")} label="Select (JMESPath)" styles={mono} value={select} error={errorOf("select")}
           placeholder="{id: id, status: status, amount: total.amount}"

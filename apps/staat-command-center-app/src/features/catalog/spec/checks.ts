@@ -11,7 +11,8 @@
  * description is that the agent reads, the classification) comes from POST
  * /api/catalog/tools/check while the user types: see withApiProblems.
  */
-import { CATALOG_NAME, DESCRIPTION_MAX, SPEC_JSON_MAX, TOOL_NAME_MAX, TOOL_SECTION_MAX, TOOL_TEXT_SECTIONS, type CatalogEntry, type PublishedCatalog, type ToolTextSection } from "./catalogSchema";
+import { APP_DESCRIPTION_MAX, APP_TITLE_MAX, CATALOG_NAME, DESCRIPTION_MAX, SPEC_JSON_MAX, TOOL_NAME_MAX, TOOL_SECTION_MAX, TOOL_TEXT_SECTIONS, type CatalogEntry, type PublishedCatalog, type ToolTextSection } from "./catalogSchema";
+import { httpUrl } from "./appResource";
 import { compileJmesPath } from "./jmespath";
 import { notServedReason } from "./served";
 import { pathParams } from "./template";
@@ -69,6 +70,8 @@ function collector() {
 export interface ToolCheckContext {
   /** The catalog's backends, to say whether the tool's backend exists and is published. */
   backends?: readonly CatalogEntry[];
+  /** The App catalog, to say whether the tool's app exists and is published. */
+  apps?: readonly CatalogEntry[];
   /** The catalog's tools and what the MCP server gets, to say whether a tool "Not for" names is served. */
   tools?: readonly CatalogEntry[];
   published?: PublishedCatalog;
@@ -216,6 +219,11 @@ export function toolChecks(spec: Record<string, unknown>, ctx: ToolCheckContext 
       if (problem) add({ level: "error", field: "select", message: `Not a valid JMESPath expression: ${problem}` });
     }
   }
+  if (typeof spec.app === "string" && spec.app && ctx.apps) {
+    const app = ctx.apps.find((a) => a.name === spec.app);
+    if (!app) add({ level: "error", field: "app", message: `The app ${spec.app} does not exist.` });
+    else if (!app.published) add({ level: "warning", field: "app", message: `The app ${spec.app} is not published: the tool cannot be published.` });
+  }
   if (Array.isArray(spec.errors)) {
     spec.errors.forEach((rule, i) => {
       if (!isObject(rule)) return;
@@ -232,6 +240,30 @@ export function toolChecks(spec: Record<string, unknown>, ctx: ToolCheckContext 
 
 export interface BackendCheckContext {
   jsonErrors?: readonly JsonError[];
+}
+
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+/** An app of the App catalog: a page the MCP server fetches from html_url. */
+export function appChecks(spec: Record<string, unknown>, ctx: BackendCheckContext = {}): Check[] {
+  const { checks, add } = collector();
+  for (const error of ctx.jsonErrors ?? []) add({ level: "error", field: error.field, message: `Invalid JSON: ${error.message}` });
+  nameChecks(spec, "name", "Name", add);
+
+  const title = typeof spec.title === "string" ? spec.title.trim() : "";
+  if (!title) add({ level: "error", field: "title", message: "Title is empty: hosts show it as the app's name." });
+  else if (title.length > APP_TITLE_MAX) add({ level: "error", field: "title", message: `Title has ${title.length} characters: at most ${APP_TITLE_MAX}.` });
+  const description = typeof spec.description === "string" ? spec.description : "";
+  if (description.length > APP_DESCRIPTION_MAX) add({ level: "error", field: "description", message: `Description has ${withCommas(description.length)} characters: at most ${withCommas(APP_DESCRIPTION_MAX)}.` });
+
+  const raw = typeof spec.html_url === "string" ? spec.html_url.trim() : "";
+  const url = httpUrl(raw);
+  if (!raw) add({ level: "error", field: "html_url", message: "Page URL is empty." });
+  else if (!url) add({ level: "error", field: "html_url", message: "Page URL must be an absolute http(s) URL, e.g. https://mcp-apps.example.com/hello/index.html." });
+  else if (url.protocol === "http:" && !LOCAL_HOSTS.includes(url.hostname)) {
+    add({ level: "warning", field: "html_url", message: "The page is served over http: fine on your machine, but a host served over https blocks its scripts." });
+  }
+  return checks;
 }
 
 /**

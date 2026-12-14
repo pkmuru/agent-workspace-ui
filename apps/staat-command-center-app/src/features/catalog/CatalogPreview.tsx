@@ -3,19 +3,20 @@ import { ApiError } from "@staat-app/api-client/http";
 import { IconCopy, IconHistory, IconPencil, IconPlayerPlay } from "@tabler/icons-react";
 import { useRef } from "react";
 import type { CatalogKind } from "@/features/catalog/spec/catalogSchema";
-import { backendChecks, toolChecks, withApiProblems } from "@/features/catalog/spec/checks";
+import { appChecks, backendChecks, toolChecks, withApiProblems } from "@/features/catalog/spec/checks";
 import { type Section, sectionOf } from "@/features/catalog/spec/fields";
 import { notServedReason } from "@/features/catalog/spec/served";
 import { TEST_PANEL_ID, TestPanel } from "@/features/catalog/test-panel/TestPanel";
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
 import { StateBadge, WhoWhen } from "@/ui/entryUi";
 import { CATALOG_STATE_HINTS } from "./catalogUi";
-import { AgentView, BackendRequestPanel, ChecksPanel, NotServedNote, skillsLinking, toolsUsing, UsedByPanel, UsedBySkillsPanel } from "./Inspector";
+import { AgentView, AppHostPanel, BackendRequestPanel, ChecksPanel, NotServedNote, skillsLinking, toolsUsing, UsedByPanel, UsedBySkillsPanel } from "./Inspector";
 import { useCatalogEntry, useCatalogList, usePublishedCatalog, useReadOnlyReason, useSkillLinks, useToolCheck } from "./useCatalog";
 
 /*
  * The lists' preview drawer: a click on a row shows the entry here, as the editor's right-hand
- * column does (checks, what the agent sees and the test; for a backend its tools and request),
+ * column does (checks, what the agent sees and the test; for a backend its tools and request; for
+ * an app its tools and how a host sees it),
  * with Edit, Test, Duplicate and History. Nothing is edited here.
  *
  * It does not block the list (no overlay): a click on another row shows that entry instead, and
@@ -27,7 +28,7 @@ type Go = (route: CatalogRoute, mode?: "push" | "replace") => void;
 
 const ignore = () => {};
 const NO_SPEC: Record<string, unknown> = {};
-const LABEL: Record<CatalogKind, string> = { tools: "tool", backends: "backend" };
+const LABEL: Record<CatalogKind, string> = { tools: "tool", backends: "backend", apps: "app" };
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
 export function CatalogPreview({ route, go, canEdit, openSkill }: { route: CatalogRoute; go: Go; canEdit: boolean; openSkill: (name: string) => void }) {
@@ -50,6 +51,7 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
   const skillLinks = useSkillLinks(kind === "tools");
   const backends = useCatalogList("backends");
   const tools = useCatalogList("tools");
+  const apps = useCatalogList("apps");
   const readOnly = useReadOnlyReason();
   const publishedCatalog = usePublishedCatalog(!!entry.data?.published || kind === "tools");
   const toolCheck = useToolCheck(entry.data?.draft ?? NO_SPEC, kind === "tools" && !!entry.data);
@@ -76,11 +78,12 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
 
   const { draft, published, state } = entry.data;
   const checks = (kind === "tools"
-    ? withApiProblems(toolChecks(draft, { backends: backends.data, tools: tools.data, published: publishedCatalog.data }), toolCheck.data?.problems ?? [])
+    ? withApiProblems(toolChecks(draft, { backends: backends.data, apps: apps.data, tools: tools.data, published: publishedCatalog.data }), toolCheck.data?.problems ?? [])
+    : kind === "apps" ? appChecks(draft)
     : backendChecks(draft, {}))
     .map((check) => ({ ...check, source: "check" as const }));
   const notServed = publishedCatalog.data && tools.data && backends.data
-    ? notServedReason(kind, name, { tools: tools.data, backends: backends.data, published: publishedCatalog.data })
+    ? notServedReason(kind, name, { tools: tools.data, backends: backends.data, apps: apps.data, published: publishedCatalog.data })
     : null;
 
   return (
@@ -95,6 +98,11 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
           Calls <Code>{str(draft.method)} {str(draft.path)}</Code> on{" "}
           <Anchor component="button" type="button" ff="monospace" size="sm" onClick={() => previewBackend(str(draft.backend))}>{str(draft.backend)}</Anchor>
         </Text>
+      ) : kind === "apps" ? (
+        <>
+          <Text size="sm">{str(draft.title)}</Text>
+          <Text size="sm" ff="monospace" style={{ wordBreak: "break-all" }}>{str(draft.html_url)}</Text>
+        </>
       ) : (
         <Text size="sm" ff="monospace" style={{ wordBreak: "break-all" }}>{str(draft.base_url)}</Text>
       )}
@@ -125,6 +133,11 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
           {/* Try select's "Use" needs the editor, so canEdit is false here. */}
           <TestPanel draft={draft} published={published} backends={backends.data ?? []} canEdit={false} focusOnMount={test}
             onUseSelect={ignore} onJump={jump} onOpenBackend={previewBackend} onFieldProblems={ignore} />
+        </>
+      ) : kind === "apps" ? (
+        <>
+          <UsedByPanel tools={toolsUsing(tools.data ?? [], name, "app")} what="app" onOpen={previewTool} />
+          <AppHostPanel spec={draft} />
         </>
       ) : (
         <>

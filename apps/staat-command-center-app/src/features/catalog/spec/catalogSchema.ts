@@ -4,7 +4,7 @@ import { z } from "zod";
  * The tool catalog (agent-workspace-api: app/schemas.py, app/api/routes/catalog.py) and the MCP
  * server's catalog routes (staat-mcp: catalog/tool.py, app.py).
  *
- * The specs (BackendSpec, ToolSpec) keep the API's snake_case names: they are the contract with
+ * The specs (BackendSpec, ToolSpec, AppSpec) keep the API's snake_case names: they are the contract with
  * the MCP server. Everything around them (CatalogEntry, revisions) is camelCase like the rest of
  * our API. Spec objects are loose: a field this app does not know yet is kept, never dropped.
  */
@@ -25,7 +25,12 @@ export type ActionType = (typeof ACTION_TYPES)[number];
 /** A whole tool or backend spec, as JSON. */
 export const SPEC_JSON_MAX = 50_000;
 
-export type CatalogKind = "backends" | "tools";
+/** An app's title and description: the API's limits. */
+export const APP_TITLE_MAX = 100;
+export const APP_DESCRIPTION_MAX = 1_024;
+
+/** apps: the App catalog (MCP apps: pages a tool opens in hosts that show them); the others: the Tool catalog. */
+export type CatalogKind = "backends" | "tools" | "apps";
 
 export const BACKEND_AUTH = ["obo", "app", "passthrough", "api_key", "none"] as const;
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -94,12 +99,27 @@ export const ToolSpecSchema = z.looseObject({
   headers: z.record(z.string(), z.string()).nullable().default(null),
   select: z.string().nullable().default(null),
   errors: z.array(ErrorRuleSchema).default([]),
+  /** The app (App catalog) that shows the tool's result; absent for none. */
+  app: Name.optional(),
 });
 export type ToolSpec = z.infer<typeof ToolSpecSchema>;
 
+/**
+ * An MCP app: a page that staat-mcp-apps builds, at `html_url`. The MCP server serves it as the
+ * resource `ui://staat/<name>` (appResource.ts) and names it on the tools that name the app.
+ */
+export const AppSpecSchema = z.looseObject({
+  name: Name,
+  title: z.string(),
+  description: z.string().default(""),
+  html_url: z.string(),
+  enabled: z.boolean().default(true),
+});
+export type AppSpec = z.infer<typeof AppSpecSchema>;
+
 export type CatalogState = "draft" | "published" | "changed";
 
-/** A backend or tool as the admins see it: the draft and what is published. */
+/** A backend, tool or app as the admins see it: the draft and what is published. */
 export const CatalogEntrySchema = z.object({
   name: z.string(),
   draft: z.record(z.string(), Json),
@@ -174,6 +194,8 @@ export const PublishedCatalogSchema = z.object({
   version: z.string(),
   backends: z.array(z.record(z.string(), Json)),
   tools: z.array(z.record(z.string(), Json)),
+  /** Missing from an API older than the App catalog. */
+  apps: z.array(z.record(z.string(), Json)).default([]),
 });
 export type PublishedCatalog = z.infer<typeof PublishedCatalogSchema>;
 

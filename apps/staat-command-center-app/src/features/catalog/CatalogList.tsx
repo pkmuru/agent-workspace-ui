@@ -19,6 +19,7 @@ const STATES = [
   { value: "changed", label: "Changed" },
 ];
 
+const LABEL: Record<CatalogKind, string> = { tools: "tool", backends: "backend", apps: "app" };
 const AUTH_LABEL: Record<string, string> = { obo: "as the user", app: "as the MCP server", passthrough: "user's token", api_key: "API key", none: "none" };
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -32,7 +33,7 @@ export function filterEntries(entries: CatalogEntry[], route: CatalogRoute): Cat
     if (route.backend && e.draft.backend !== route.backend) return false;
     if (route.group && e.draft.group !== route.group) return false;
     if (!q) return true;
-    return [e.name, str(e.draft.description), str(e.draft.base_url), str(e.draft.path)].some((s) => s.toLowerCase().includes(q));
+    return [e.name, str(e.draft.description), str(e.draft.base_url), str(e.draft.path), str(e.draft.title), str(e.draft.html_url)].some((s) => s.toLowerCase().includes(q));
   });
   const sort = route.sort ?? "name";
   const desc = sort.startsWith("-");
@@ -59,6 +60,22 @@ function SortHeader({ label, sortKey, route, go }: { label: string; sortKey: Sor
         {active && (desc ? <IconArrowDown size={13} /> : <IconArrowUp size={13} />)}
       </UnstyledButton>
     </Table.Th>
+  );
+}
+
+/** The App catalog before its first app: what an app is, and the way to add one. */
+function NoApps({ go, canEdit }: { go: Go; canEdit: boolean }) {
+  const readOnly = useReadOnlyReason();
+  return (
+    <Paper withBorder p="lg" radius="sm" maw={720}>
+      <Title order={3} fz="lg" mb={4}>No apps yet</Title>
+      <Text size="sm" c="dimmed" mb="md">
+        An app is a page of staat-mcp-apps that shows a tool's result in hosts that show MCP apps (MCP Apps). Add the page's URL here and
+        publish it; then choose it as the App of the tools whose result it shows.
+      </Text>
+      <Button size="sm" leftSection={<IconPlus size={16} />} onClick={() => go({ ...emptyCatalogRoute("apps"), newFrom: "1" })} disabled={!canEdit}>Add an app</Button>
+      {!canEdit && <Text size="xs" c="dimmed" mt="md">Read-only: {readOnly}</Text>}
+    </Paper>
   );
 }
 
@@ -144,11 +161,14 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
   const filtered = !!(route.q || route.state || route.backend || route.group);
   const groups = useMemo(() => [...new Set((tools.data ?? []).map((t) => str(t.draft.group)).filter(Boolean))].sort(), [tools.data]);
   const backendsByName = useMemo(() => new Map((backends.data ?? []).map((b) => [b.name, b])), [backends.data]);
+  // How many tools name each backend (or, in the App catalog, each app).
   const usage = useMemo(() => {
+    const field = kind === "apps" ? "app" : "backend";
     const map = new Map<string, number>();
-    for (const t of tools.data ?? []) map.set(str(t.draft.backend), (map.get(str(t.draft.backend)) ?? 0) + 1);
+    for (const t of tools.data ?? []) map.set(str(t.draft[field]), (map.get(str(t.draft[field])) ?? 0) + 1);
     return map;
-  }, [tools.data]);
+  }, [tools.data, kind]);
+  const usedBy = (name: string) => (usage.get(name) ? `${usage.get(name)} ${usage.get(name) === 1 ? "tool" : "tools"}` : "no tools yet");
 
   // A row opens the preview drawer (CatalogPreview). Like the filters, it replaces the address
   // instead of adding a history entry, so Back never lands on the same list again.
@@ -157,7 +177,7 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
   const onRowKey = (e: KeyboardEvent, name: string) => {
     if (e.key === "Enter") preview(name);
   };
-  const label = kind === "tools" ? "tool" : "backend";
+  const label = LABEL[kind];
 
   if (list.isPending) {
     return (
@@ -182,7 +202,7 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
   if (entries.length === 0) {
     return (
       <Box p="lg">
-        <Steps kind={kind} hasBackends={(backends.data ?? []).length > 0} hasTools={(tools.data ?? []).length > 0} go={go} canEdit={canEdit} />
+        {kind === "apps" ? <NoApps go={go} canEdit={canEdit} /> : <Steps kind={kind} hasBackends={(backends.data ?? []).length > 0} hasTools={(tools.data ?? []).length > 0} go={go} canEdit={canEdit} />}
       </Box>
     );
   }
@@ -191,7 +211,7 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
     <Stack p="lg" gap="md">
       <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
         <Group gap="xs" wrap="wrap" align="flex-end">
-          <TextInput placeholder={kind === "tools" ? "Search name, description, path" : "Search name or URL"} leftSection={<IconSearch size={16} />} w={280}
+          <TextInput placeholder={kind === "tools" ? "Search name, description, path" : kind === "apps" ? "Search name, title or URL" : "Search name or URL"} leftSection={<IconSearch size={16} />} w={280}
             value={route.q} onChange={(e) => go({ ...route, q: e.currentTarget.value }, "replace")} aria-label={`Search ${kind}`}
             rightSection={route.q ? <ActionIcon variant="subtle" color="gray" size="sm" onClick={() => go({ ...route, q: "" }, "replace")} aria-label="Clear search"><IconX size={14} /></ActionIcon> : undefined} />
           <Select placeholder="Any state" data={STATES} value={route.state} onChange={(v) => go({ ...route, state: v }, "replace")} clearable w={150} aria-label="Filter by state" />
@@ -224,8 +244,10 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
           <Table verticalSpacing={8} highlightOnHover={false} miw={760}>
             <Table.Thead>
               <Table.Tr>
-                <SortHeader label={kind === "tools" ? "Tool (as the agent sees it)" : "Backend"} sortKey="name" route={route} go={go} />
-                {kind === "tools" ? <SortHeader label="Backend" sortKey="backend" route={route} go={go} /> : <><Table.Th>Base URL</Table.Th><Table.Th>Sign-in</Table.Th></>}
+                <SortHeader label={kind === "tools" ? "Tool (as the agent sees it)" : kind === "apps" ? "App" : "Backend"} sortKey="name" route={route} go={go} />
+                {kind === "tools" ? <SortHeader label="Backend" sortKey="backend" route={route} go={go} />
+                  : kind === "apps" ? <><Table.Th>Page</Table.Th><Table.Th>Used by</Table.Th></>
+                  : <><Table.Th>Base URL</Table.Th><Table.Th>Sign-in</Table.Th></>}
                 <SortHeader label="State" sortKey="state" route={route} go={go} />
                 <SortHeader label="Last change" sortKey="updated" route={route} go={go} />
                 <Table.Th style={{ width: 1 }}><VisuallyHidden>Actions</VisuallyHidden></Table.Th>
@@ -249,7 +271,8 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
                         )}
                       </Group>
                       {kind === "tools" && <Text size="xs" c="dimmed" lineClamp={1}>{str(e.draft.description)}</Text>}
-                      {kind === "backends" && <Text size="xs" c="dimmed">{usage.get(e.name) ? `${usage.get(e.name)} ${usage.get(e.name) === 1 ? "tool" : "tools"}` : "no tools yet"}</Text>}
+                      {kind === "backends" && <Text size="xs" c="dimmed">{usedBy(e.name)}</Text>}
+                      {kind === "apps" && <Text size="xs" c="dimmed" lineClamp={1}>{str(e.draft.title)}</Text>}
                     </Table.Td>
                     {kind === "tools" ? (
                       <Table.Td>
@@ -260,6 +283,11 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
                         </Group>
                         <Text size="xs" c="dimmed" ff="monospace">{str(e.draft.method)} {str(e.draft.path)}</Text>
                       </Table.Td>
+                    ) : kind === "apps" ? (
+                      <>
+                        <Table.Td><Text size="sm" ff="monospace" style={{ wordBreak: "break-all" }}>{str(e.draft.html_url)}</Text></Table.Td>
+                        <Table.Td><Text size="sm">{usedBy(e.name)}</Text></Table.Td>
+                      </>
                     ) : (
                       <>
                         <Table.Td><Text size="sm" ff="monospace" style={{ wordBreak: "break-all" }}>{str(e.draft.base_url)}</Text></Table.Td>

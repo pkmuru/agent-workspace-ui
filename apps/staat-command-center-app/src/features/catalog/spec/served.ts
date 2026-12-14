@@ -1,8 +1,8 @@
 /*
  * GET /api/catalog/published is what the MCP server gets. It leaves out what it cannot serve: a
- * disabled backend or tool, a tool whose backend is unpublished or disabled, and a record whose
- * published spec no longer fits the spec model. So a published entry is not always there; this
- * says why, where the catalog shows it.
+ * disabled backend, tool or app, a tool whose backend is unpublished or disabled, and a record
+ * whose published spec no longer fits the spec model. So a published entry is not always there;
+ * this says why, where the catalog shows it.
  */
 import type { CatalogEntry, CatalogKind, McpHealth, PublishedCatalog } from "./catalogSchema";
 
@@ -18,11 +18,17 @@ const toolName = (spec: Record<string, unknown>) => `${String(spec.group ?? "")}
 export function notServedReason(
   kind: CatalogKind,
   name: string,
-  ctx: { tools: readonly CatalogEntry[]; backends: readonly CatalogEntry[]; published: PublishedCatalog },
+  ctx: { tools: readonly CatalogEntry[]; backends: readonly CatalogEntry[]; apps?: readonly CatalogEntry[]; published: PublishedCatalog },
 ): NotServed | null {
-  const list = kind === "tools" ? ctx.tools : ctx.backends;
+  const list = kind === "tools" ? ctx.tools : kind === "apps" ? (ctx.apps ?? []) : ctx.backends;
   const spec = list.find((e) => e.name === name)?.published;
   if (!spec) return null;
+
+  if (kind === "apps") {
+    if (ctx.published.apps.some((a) => a.name === name)) return null;
+    if (spec.enabled === false) return { message: `The app ${name} is turned off (Enabled), so the MCP server does not offer its page; the tools that name it are served without it.` };
+    return { message: `The API leaves the app ${name} out: its published spec is no longer valid (the API's log says why). Publish it again.` };
+  }
 
   if (kind === "backends") {
     if (ctx.published.backends.some((b) => b.name === name)) return null;

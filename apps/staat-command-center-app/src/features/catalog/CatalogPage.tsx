@@ -1,5 +1,5 @@
 import { Box, Group, Skeleton, Tabs, Text, Tooltip } from "@mantine/core";
-import { IconPlugConnected, IconServer2 } from "@tabler/icons-react";
+import { IconAppWindow, IconPlugConnected, IconServer2 } from "@tabler/icons-react";
 import { config } from "@/config";
 import { EntryEditor } from "@/features/catalog/editor/EntryEditor";
 import type { CatalogKind } from "@/features/catalog/spec/catalogSchema";
@@ -88,7 +88,10 @@ export function McpStatus() {
   );
 }
 
-/** The tool catalog: Backends and Tools lists, the starter chooser and the editors. `openSkill` opens a skill that links a tool. */
+/**
+ * The Tool catalog (Tools and Backends) or, for `apps`, the App catalog: the lists, the starter
+ * chooser and the editors. `openSkill` opens a skill that links a tool.
+ */
 export function CatalogPage({ route, go, canEdit, openSkill }: { route: CatalogRoute; go: Go; canEdit: boolean; openSkill: (name: string) => void }) {
   const tools = useCatalogList("tools");
   const backends = useCatalogList("backends");
@@ -112,15 +115,17 @@ export function CatalogPage({ route, go, canEdit, openSkill }: { route: CatalogR
       <Group justify="space-between" wrap="wrap" gap="xs" px="lg" pt={8} style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}>
         <Group gap="lg" wrap="nowrap" align="flex-end">
           <Group gap={6} pb={8} wrap="nowrap">
-            <IconPlugConnected size={18} />
-            <Text fw={700}>Tool catalog</Text>
+            {route.kind === "apps" ? <IconAppWindow size={18} /> : <IconPlugConnected size={18} />}
+            <Text fw={700}>{route.kind === "apps" ? "App catalog" : "Tool catalog"}</Text>
           </Group>
-          <Tabs value={route.kind} onChange={(k) => k && go(emptyCatalogRoute(k as CatalogKind))}>
-            <Tabs.List style={{ borderBottom: 0 }}>
-              <Tabs.Tab value="tools">Tools{count(tools.data?.length)}</Tabs.Tab>
-              <Tabs.Tab value="backends">Backends{count(backends.data?.length)}</Tabs.Tab>
-            </Tabs.List>
-          </Tabs>
+          {route.kind !== "apps" && (
+            <Tabs value={route.kind} onChange={(k) => k && go(emptyCatalogRoute(k as CatalogKind))}>
+              <Tabs.List style={{ borderBottom: 0 }}>
+                <Tabs.Tab value="tools">Tools{count(tools.data?.length)}</Tabs.Tab>
+                <Tabs.Tab value="backends">Backends{count(backends.data?.length)}</Tabs.Tab>
+              </Tabs.List>
+            </Tabs>
+          )}
         </Group>
         <Box pb={8}><McpStatus /></Box>
       </Group>

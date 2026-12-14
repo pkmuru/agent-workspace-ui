@@ -5,7 +5,7 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import type { CatalogEntry } from "@/features/catalog/spec/catalogSchema";
 import { fieldDomId } from "@/features/catalog/spec/fields";
-import { ArgumentsSection, BasicsSection } from "./ToolForm";
+import { ArgumentsSection, BasicsSection, ResponseSection } from "./ToolForm";
 
 /** The Arguments section on a spec it edits, as the tool editor holds it. */
 function Harness({ schema, onSchema }: { schema: Record<string, unknown>; onSchema: (schema: unknown) => void }) {
@@ -105,6 +105,53 @@ describe("Basics: the sections of the description", () => {
 
 /** A field's input, by the id problems jump to (a Mantine Select labels its input and its list alike). */
 const field = (name: string) => document.getElementById(fieldDomId(name))!;
+
+describe("Response: the app that shows the result", () => {
+  const app = (name: string, title: string, published: boolean): CatalogEntry => ({
+    ...catalogTool(name, "", published),
+    draft: { name, title, html_url: `https://apps.example.com/${name}/index.html` },
+    published: published ? { name, title, html_url: `https://apps.example.com/${name}/index.html` } : null,
+  });
+
+  function ResponseHarness({ onSpec, start = {} }: { onSpec: (spec: Record<string, unknown>) => void; start?: Record<string, unknown> }) {
+    const [spec, setSpec] = useState<Record<string, unknown>>({ group: "hello", name: "greet", ...start });
+    return (
+      <MantineProvider env="test">
+        <ResponseSection spec={spec} errorOf={() => undefined} setJsonError={() => {}} canEdit isNew={false} onTrySelect={() => {}}
+          apps={[app("hello", "Hello", true), app("orders", "Orders", false)]} onOpenApp={() => {}}
+          set={(key, value) => setSpec((prev) => {
+            const next = { ...prev, [key]: value };
+            onSpec(next);
+            return next;
+          })} />
+      </MantineProvider>
+    );
+  }
+
+  it("offers the App catalog's apps and sets the tool's app", async () => {
+    let spec: Record<string, unknown> = {};
+    render(<ResponseHarness onSpec={(s) => (spec = s)} />);
+    await userEvent.click(field("app"));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["hello: Hello", "orders: Orders (not published)"]);
+    await userEvent.click(screen.getByRole("option", { name: "hello: Hello" }));
+    expect(spec.app).toBe("hello");
+    expect(screen.getByText("https://apps.example.com/hello/index.html")).toBeInTheDocument();
+  });
+
+  it("leaves the field out of the spec when the app is cleared", async () => {
+    let spec: Record<string, unknown> = {};
+    render(<ResponseHarness onSpec={(s) => (spec = s)} start={{ app: "hello" }} />);
+    expect(field("app")).toHaveValue("hello: Hello");
+    await userEvent.click(field("app").parentElement!.querySelector("button")!);
+    expect(spec.app).toBeUndefined();
+    expect(JSON.stringify(spec)).not.toContain("app");
+  });
+
+  it("keeps showing an app the catalog no longer has", () => {
+    render(<ResponseHarness onSpec={() => {}} start={{ app: "gone" }} />);
+    expect(field("app")).toHaveValue("gone (not in the App catalog)");
+  });
+});
 
 describe("Basics: classification", () => {
   it("sets the action type, and the Read-only hint that follows from it", async () => {

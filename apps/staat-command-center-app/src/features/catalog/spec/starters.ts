@@ -1,8 +1,8 @@
 /*
- * Complete, valid examples a new backend or tool starts from: the developer edits a working
+ * Complete, valid examples a new backend, tool or app starts from: the developer edits a working
  * spec instead of filling in a blank form.
  */
-import type { BackendSpec, ToolSpec } from "./catalogSchema";
+import type { AppSpec, BackendSpec, CatalogKind, ToolSpec } from "./catalogSchema";
 
 export interface Starter<T> {
   id: string;
@@ -184,6 +184,36 @@ export const BACKEND_STARTERS: Starter<BackendSpec>[] = [
     build: () => backendBase("mock", "http://localhost:9000"),
   },
 ];
+
+const appBase = (html_url: string): AppSpec => ({
+  name: "hello",
+  title: "Hello",
+  description: "Greets the user by name.",
+  html_url,
+  enabled: true,
+});
+
+export const APP_STARTERS: Starter<AppSpec>[] = [
+  {
+    id: "page",
+    title: "A deployed page",
+    summary: "A page of staat-mcp-apps where it is deployed: its folder's index.html. Its host must be in the API's catalog.allowed_hosts.",
+    example: "https://<apps host>/hello/index.html",
+    build: () => appBase("https://mcp-apps.example.com/hello/index.html"),
+  },
+  {
+    id: "local",
+    title: "A page on your machine",
+    summary: "A page served by `pnpm nx preview staat-mcp-apps` after a build, for a local MCP server.",
+    example: "http://localhost:5174/hello/index.html",
+    build: () => appBase("http://localhost:5174/hello/index.html"),
+  },
+];
+
+/** The starters of a kind. */
+export function startersFor(kind: CatalogKind): Starter<Record<string, unknown>>[] {
+  return kind === "tools" ? TOOL_STARTERS : kind === "apps" ? APP_STARTERS : BACKEND_STARTERS;
+}
 
 /** A copy of a spec under a free name: `<name>_copy`, `<name>_copy2`, … */
 export function copyName(name: string, taken: (candidate: string) => boolean): string {

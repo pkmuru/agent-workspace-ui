@@ -204,7 +204,7 @@ export function App() {
   );
   const catalogUnavailable = catalogAccess.error && (
     <Center h="100%" p="md">
-      <Alert color="orange" variant="light" icon={<IconAlertCircle size={18} />} title={route.skills ? "Skills aren't available" : route.prompts ? "Agent prompts aren't available" : "The tool catalog isn't available"} maw={520}>
+      <Alert color="orange" variant="light" icon={<IconAlertCircle size={18} />} title={route.skills ? "Skills aren't available" : route.prompts ? "Agent prompts aren't available" : route.catalog?.kind === "apps" ? "The App catalog isn't available" : "The tool catalog isn't available"} maw={520}>
         <Stack gap="xs" align="flex-start">
           <Text size="sm">{catalogAccess.error.message}</Text>
           <Button size="xs" variant="light" onClick={() => void catalogAccess.refetch()}>
@@ -323,6 +323,9 @@ export function App() {
   );
 
   // A link to the page that is under the chat shows that page as it was left; else it opens the place.
+  // The Tool catalog (tools, backends) and the App catalog (apps) are one page with two sidebar links.
+  const appCatalogOpen = route.catalog?.kind === "apps";
+  const toolCatalogOpen = !!route.catalog && !appCatalogOpen;
   const openPage = (under: boolean, open: () => void) => {
     if (under && !pageShown) go.setChatView("side");
     else open();
@@ -367,8 +370,12 @@ export function App() {
             onOpen: () => openPage(route.agents !== null, () => go.openAgents()),
           }}
           catalog={catalogAccess.data ? {
-            open: pageShown && !!route.catalog,
-            onOpen: () => openPage(!!route.catalog, () => go.openCatalog(emptyCatalogRoute(route.catalog?.kind ?? "tools"))),
+            open: pageShown && toolCatalogOpen,
+            onOpen: () => openPage(toolCatalogOpen, () => go.openCatalog(emptyCatalogRoute(toolCatalogOpen ? route.catalog!.kind : "tools"))),
+          } : undefined}
+          apps={catalogAccess.data ? {
+            open: pageShown && appCatalogOpen,
+            onOpen: () => openPage(appCatalogOpen, () => go.openCatalog(emptyCatalogRoute("apps"))),
           } : undefined}
           skills={{
             open: pageShown && route.skills !== null,

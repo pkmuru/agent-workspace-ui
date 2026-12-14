@@ -54,7 +54,7 @@ export async function saveDraft(kind: CatalogKind, name: string, spec: Record<st
   return CatalogEntrySchema.parse(await apiFetch<unknown>(entryPath(kind, name), getToken, send("PUT", spec)));
 }
 
-/** 409 (a tool uses this backend) rejects with the server's message. */
+/** 409 (a tool uses this backend or app) rejects with the server's message. */
 export async function deleteEntry(kind: CatalogKind, name: string, getToken: GetToken): Promise<void> {
   await apiFetch<void>(entryPath(kind, name), getToken, send("DELETE"));
 }
