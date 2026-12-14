@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"],
+    "paths": { "@/*": ["./src/*"] },
+    // dev/mcp-server.ts runs on Node as it is (node strips the types): its imports name .ts files,
+    // and it may use only syntax that stripping removes.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
+  },
+  "include": ["pages", "src", "dev", "*.ts"]
+}

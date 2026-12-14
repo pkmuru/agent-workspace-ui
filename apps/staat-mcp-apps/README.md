@@ -1,0 +1,124 @@
+# MCP apps
+
+Every MCP app is a page of this one Vite app. An MCP app is a UI an MCP server hands to a chat
+(Microsoft 365 Copilot, Claude, VS Code, our own chat app once it hosts them): a tool names it
+(`_meta.ui.resourceUri = "ui://staat/<page>"`), and the chat shows it in a sandboxed iframe with
+the tool's input and result. The page can call the server's tools through the chat. It never
+signs in and holds no token.
+
+```
+pages/<page>/        one folder = one MCP app = one endpoint, /<page>/
+  index.html         its <title> and <meta name="description"> become the resource's name and description
+  main.tsx           mountMcpApp({ name, version, Page, loadMock })
+  <Page>.tsx         the UI: useAppHost() gives toolInput, toolResult, cancelled, callTool, openLink
+  <page>Mock.ts      sample data for the page opened on its own (never loaded in a chat)
+  <Page>.test.tsx
+src/                 what every page shares: mountMcpApp, HostedApp (the connection to the chat),
+                     PreviewApp (sample data), AppHostContext (useAppHost, resultText), PageShell (theme)
+dev/mcp-server.ts    a local MCP server that offers the pages, for trying them in a real host
+apps.config.ts       where the pages are served (publicOrigin), the dev port, the ui:// prefix
+mcpAppsManifest.ts   writes dist/mcp-apps.json, the list of pages (dev/mcp-server.ts reads it)
+```
+
+## Add an MCP app
+
+1. Copy `pages/hello` to `pages/<page>` and rename the files. The folder name is the endpoint and
+   the URI: `ui://staat/<page>`.
+2. Write the page with `useAppHost()`. Parse `toolResult.structuredContent` with a zod schema;
+   show `resultText(result)` for a result with `isError`.
+3. Put realistic data in the mock, and look at it: `pnpm nx dev staat-mcp-apps`, then
+   `http://localhost:5174/<page>/`.
+4. The pages build together: `pnpm nx build staat-mcp-apps`. Once deployed, publish the page in
+   the App catalog and choose it as the App of its tools (see "Publish a page").
+
+## How the pages load fast
+
+- **The HTML is about 1 KB.** The MCP server hands the chat only the page's `index.html`. It names
+  the scripts, styles and fonts with absolute URLs under `publicOrigin`, and the browser loads
+  them from there.
+- **What every page needs is shared and cached.** React, Mantine and the MCP Apps runtime are
+  chunks of their own (`codeSplitting` in `vite.config.ts`), whose file names don't change when a
+  page does. After the first MCP app, the next one downloads only its own code.
+- **Nothing runs on a server per request**: the pages are static files.
+
+## How they are served
+
+1. `pnpm nx build staat-mcp-apps` writes `dist/`: `<page>/index.html`, `assets/` (hashed files)
+   and `mcp-apps.json`. Build with the origin the files will be served from:
+   `MCP_APPS_ORIGIN=https://<apps-host> pnpm nx build staat-mcp-apps`, or
+   `python scripts/deploy_azure.py --app staat-mcp-apps -g <rg> -n <app-service> --build`, which
+   builds for that App Service's URL.
+2. Host `dist/` as static files. The chat shows the HTML in its own sandbox, so the files can be
+   served from anywhere the resource's CSP allows; their own origin (for example an App Service of
+   their own) keeps their releases and headers independent of the chat app.
+3. The endpoint must send:
+   - `/assets/*`: `Access-Control-Allow-Origin: *` (a sandboxed page has the origin `null`, and
+     module scripts and fonts are loaded with CORS), `Cache-Control: public, max-age=31536000,
+     immutable` (the names change with the content), and brotli or gzip.
+   - `/<page>/index.html` and `/mcp-apps.json`: `Cache-Control: no-cache`.
+   How to set these depends on the App Service's stack (Windows/IIS: a `web.config`; Linux: the
+   server that serves the files). That configuration is not in this repo yet.
+4. A deploy keeps the files of earlier deploys (`deploy_azure.py` deploys this app without
+   `--clean`): an MCP server may still hand out a page's previous HTML for a while.
+
+## What the MCP server does
+
+An MCP server offers each page as a resource and names it on a tool. `dev/mcp-server.ts` does
+this for every page of `mcp-apps.json`, in TypeScript:
+
+```jsonc
+// GET https://<apps-host>/mcp-apps.json
+{ "origin": "https://<apps-host>",
+  "pages": [{ "name": "hello", "uri": "ui://staat/hello", "html": "/hello/index.html",
+              "title": "Hello", "description": "…" }] }
+```
+
+- **Resource** `uri`: `resources/read` answers with the page's HTML, read from
+  `origin + html` (and kept, refreshed now and then), as
+  `{ uri, mimeType: "text/html;profile=mcp-app", text, _meta: { ui: { csp: { resourceDomains: [origin] } } } }`.
+  The CSP goes on the content, in the `resources/read` answer.
+- **Tool**: `_meta: { ui: { resourceUri: "ui://staat/hello" } }`, and a result with
+  `structuredContent` the page parses. A tool only the page may call (not the model) adds
+  `visibility: ["app"]`.
+
+## Publish a page
+
+`staat-mcp` serves the pages of the **App catalog**, which the chat app edits and our API stores,
+next to the tool catalog:
+
+1. Deploy this app (see "How they are served").
+2. In the chat app's App catalog, add an app: its name (usually the page's folder: the URI is
+   `ui://staat/<name>`), a title, and the page URL `https://<apps-host>/<page>/index.html`. Its
+   host must be in the API's `catalog.allowed_hosts`. Publish it.
+3. In the Tool catalog, choose it as the **App** of the tools whose result it shows (the tool's
+   Response section), and publish them.
+
+`staat-mcp` then offers the app as a resource, fetching its HTML from the page URL (the CSP allows
+that URL's origin), and names it on those tools as above. A redeploy of the pages needs no new
+publish.
+
+## Test locally
+
+1. **The page alone**, with its sample data and hot reload: `pnpm nx dev staat-mcp-apps`, then
+   `http://localhost:5174/<page>/`.
+2. **Its tests**: `pnpm nx test staat-mcp-apps`.
+3. **In a real host.** Three terminals, from the repository root:
+
+   ```bash
+   pnpm nx build staat-mcp-apps && pnpm nx preview staat-mcp-apps   # the built pages, on :5174
+   pnpm --filter @staat-app/staat-mcp-apps mcp-server                # the MCP server, on :3001/mcp
+   ```
+
+   and the reference host of the MCP Apps project, outside this repo (it needs
+   [bun](https://bun.sh), which runs its server):
+
+   ```bash
+   git clone https://github.com/modelcontextprotocol/ext-apps.git
+   cd ext-apps/examples/basic-host
+   npm install
+   npm run start                    # http://localhost:8080, connects to http://localhost:3001/mcp
+   ```
+
+   Call `hello_greet` there: the hello page opens in the host's sandbox, and its button calls the
+   tool again through the host. After changing a page, build again (the MCP server reads the new
+   HTML at the next request).

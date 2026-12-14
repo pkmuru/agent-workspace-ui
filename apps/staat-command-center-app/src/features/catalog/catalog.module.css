@@ -1,0 +1,207 @@
+/* The tool catalog pages. Colours come from the theme (libs/brand/src/theme.ts) and work in both schemes. */
+
+.page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pageHeader {
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+  padding: 10px 20px 0;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Editor: form and inspector scroll on their own, so the test panel stays beside the field
+   being edited, with a divider to drag between them (SplitColumns). Below ~1100px they stack and
+   the page scrolls. */
+.form,
+.inspector {
+  overflow: auto;
+  min-height: 0;
+  padding: 16px 20px 48px;
+}
+
+.inspector {
+  background: var(--app-side);
+}
+
+@media (max-width: 1100px) {
+  .inspector {
+    border-top: 1px solid var(--mantine-color-default-border);
+  }
+}
+
+.problem:hover,
+.problem:focus-visible {
+  background: var(--mantine-color-default-hover);
+}
+
+.result {
+  border-top: 1px solid var(--mantine-color-default-border);
+  padding-top: var(--mantine-spacing-sm);
+}
+
+.row {
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+/* The row in the preview drawer. The bar is on the first cell: browsers do not draw a shadow on
+   a table row. */
+.row[data-active] {
+  background: var(--mantine-color-default-hover);
+}
+
+.row[data-active] > td:first-child {
+  box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.starter {
+  text-align: left;
+  height: 100%;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  padding: var(--mantine-spacing-md);
+  background: var(--mantine-color-body);
+  transition: border-color 120ms ease;
+}
+
+.starter:hover,
+.starter:focus-visible {
+  border-color: var(--mantine-primary-color-filled);
+}
+
+/* OpenAPI import: the endpoint list beside the chosen endpoint; stacked on narrow screens. */
+.importGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--mantine-spacing-xl);
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .importGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.endpoint {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--mantine-radius-sm);
+  border: 1px solid transparent;
+}
+
+.endpoint:hover:not(:disabled) {
+  background: var(--mantine-color-default-hover);
+}
+
+.endpoint[data-active] {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-color-default-hover);
+}
+
+.endpoint:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.endpoint:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+/* History: a split panel, the revisions beside the chosen one, with a divider to drag
+   (SplitColumns). Each side scrolls on its own, as the editor's form and inspector do. Below
+   ~800px they stack and the page scrolls. */
+.historyList {
+  overflow: auto;
+  min-height: 0;
+  padding: 16px 10px 48px;
+  background: var(--app-side);
+}
+
+.historyDetail {
+  overflow: auto;
+  min-height: 0;
+  padding: 16px 20px 48px;
+}
+
+.revision {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--mantine-radius-sm);
+  border: 1px solid transparent;
+}
+
+/* A step darker than the usual hover, which is the colour of the tinted column the list is in. */
+.revision:hover {
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+}
+
+.revision[data-active] {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-color-body);
+}
+
+.revision:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+/* Stacked, the list keeps a height of its own and scrolls in it. */
+@media (max-width: 800px) {
+  .historyList {
+    --split-stacked-overflow: auto;
+    max-height: 240px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--mantine-color-default-border);
+  }
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* The form's fields, disabled together for people who may only read. */
+.fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+/* The active section pill is filled with the primary colour, near-black or near-white by scheme;
+   its text takes the scheme's contrast colour (see theme.ts). */
+.sectionTab[data-active] {
+  color: var(--mantine-primary-color-contrast);
+}

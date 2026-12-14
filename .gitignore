@@ -7,3 +7,5 @@ coverage/
 # vitest's last-run report
 .vitest/
 dist.zip
+# Nx cache and workspace data
+.nx/
