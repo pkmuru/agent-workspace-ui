@@ -13,7 +13,8 @@ import type { CatalogEntry, SseEvent, TestTrace } from "@/features/catalog/spec/
 import { curlCommand } from "@/features/catalog/spec/curl";
 import { searchJmesPath } from "@/features/catalog/spec/jmespath";
 import { exampleToText, sameJson } from "@/features/catalog/spec/schemaProperties";
-import { buildRequest } from "@/features/catalog/spec/template";
+import { buildRequest, contextPlaceholders } from "@/features/catalog/spec/template";
+import { useCatalogOptions } from "@/features/catalog/useCatalog";
 import { CodePreview } from "@/ui/CodePreview";
 import { type ArgField, type TestProblem, argFields, argsToSend, explainFailure, explainOutcome, initialArgs, loadRememberedArgs, rememberArgs, seededArgs, selectInput, syncSuggested } from "./testing";
 import classes from "@/features/catalog/catalog.module.css";
@@ -296,7 +297,10 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
   const backend = backends.find((b) => b.name === backendName);
   const backendSpec = backend ? (backend.published ?? backend.draft) : undefined;
   const args = useMemo(() => argsToSend(values), [values]);
-  const request = useMemo(() => buildRequest(spec, backendSpec, args), [spec, backendSpec, args]);
+  // The context variables as "<user_gpn>": only the MCP server knows their values (the tester's own on "Run").
+  const contextVariables = useCatalogOptions().data?.contextVariables;
+  const context = useMemo(() => contextPlaceholders((contextVariables ?? []).map((v) => v.name)), [contextVariables]);
+  const request = useMemo(() => buildRequest(spec, backendSpec, args, context), [spec, backendSpec, args, context]);
 
   useEffect(() => {
     if (!running) return;

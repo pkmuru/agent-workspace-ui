@@ -433,8 +433,12 @@ const PROGRESS = [
   { value: "none", label: "Nothing; only the final answer" },
 ];
 
-export function CallSection({ spec, set, errorOf, setJsonError, canEdit }: FormProps) {
+export function CallSection({ spec, set, errorOf, setJsonError, canEdit, options }: FormProps & {
+  /** Its context variables are the "Insert context" chips (GET /api/catalog/options). */
+  options?: CatalogOptions;
+}) {
   const args = argumentNames(spec);
+  const context = options?.contextVariables;
   const pathRef = useRef<HTMLInputElement>(null);
   const sse = isObject(spec.sse) ? spec.sse : null;
   const mode = spec.mode === "sse" ? "sse" : "rest";
@@ -491,15 +495,16 @@ export function CallSection({ spec, set, errorOf, setJsonError, canEdit }: FormP
       )}
 
       <Text size="xs" c="dimmed">
-        Templates: <Code fz={11}>"${"{args.limit}"}"</Code> is the argument with its type; inside text it is written as text. Empty values are left out, so optional arguments can stay unset.
+        Templates: <Code fz={11}>"${"{args.limit}"}"</Code> is the argument with its type; inside text it is written as text. Empty values are left out, so optional arguments can stay unset.{" "}
+        <Code fz={11}>"${"{context.user_gpn}"}"</Code> is a context variable: the MCP server fills it in from the signed-in user's token, so the agent never passes it. A value the token lacks is left out.
       </Text>
-      <JsonField field="query" label="Query" value={spec.query} onChange={(v) => set("query", v)} onJsonError={setJsonError} args={args}
+      <JsonField field="query" label="Query" value={spec.query} onChange={(v) => set("query", v)} onJsonError={setJsonError} args={args} context={context}
         description="Query parameters as a JSON object; empty for none." placeholder={'{"lines": "${args.include_lines}"}'} emptyValue={{}}
         error={errorOf("query")} readOnly={!canEdit} minRows={2} />
-      <JsonField field="body" label="Body" value={spec.body} onChange={(v) => set("body", v)} onJsonError={setJsonError} args={args} emptyText=""
+      <JsonField field="body" label="Body" value={spec.body} onChange={(v) => set("body", v)} onJsonError={setJsonError} args={args} context={context} emptyText=""
         description="The JSON body; empty for none (usual for GET)." placeholder={'{"title": "${args.title}", "priority": "${args.priority}"}'}
         error={errorOf("body")} readOnly={!canEdit} minRows={2} />
-      <JsonField field="headers" label="Headers" value={spec.headers} onChange={(v) => set("headers", v)} onJsonError={setJsonError} args={args}
+      <JsonField field="headers" label="Headers" value={spec.headers} onChange={(v) => set("headers", v)} onJsonError={setJsonError} args={args} context={context}
         description="Extra headers, values as text; empty for none. Sign-in headers come from the backend." placeholder={'{"Accept-Language": "${args.language}"}'} emptyValue={{}}
         error={errorOf("headers")} readOnly={!canEdit} minRows={2} />
     </Stack>

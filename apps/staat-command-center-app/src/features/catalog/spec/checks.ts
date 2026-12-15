@@ -45,13 +45,14 @@ export const SECTION_TEXT_LABELS: Record<ToolTextSection, string> = { use_when: 
 const withCommas = (n: number) => n.toLocaleString("en");
 
 const REFERENCE = /\$\{args\.([^}]*)\}/g;
+const CONTEXT_REFERENCE = /\$\{context\.([^}]*)\}/g;
 const PLAIN_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-/** Every "${args.…}" reference in the strings of a template, with where it is. */
-function references(template: unknown, field: string, out: { name: string; field: string }[] = []) {
-  if (typeof template === "string") for (const m of template.matchAll(REFERENCE)) out.push({ name: m[1], field });
-  else if (Array.isArray(template)) template.forEach((value, i) => references(value, `${field}.${i}`, out));
-  else if (isObject(template)) for (const [key, value] of Object.entries(template)) references(value, `${field}.${key}`, out);
+/** Every "${args.…}" reference (or, with CONTEXT_REFERENCE, "${context.…}") in the strings of a template, with where it is. */
+function references(template: unknown, field: string, out: { name: string; field: string }[] = [], pattern = REFERENCE) {
+  if (typeof template === "string") for (const m of template.matchAll(pattern)) out.push({ name: m[1], field });
+  else if (Array.isArray(template)) template.forEach((value, i) => references(value, `${field}.${i}`, out, pattern));
+  else if (isObject(template)) for (const [key, value] of Object.entries(template)) references(value, `${field}.${key}`, out, pattern);
   return out;
 }
 
@@ -76,6 +77,8 @@ export interface ToolCheckContext {
   tools?: readonly CatalogEntry[];
   published?: PublishedCatalog;
   jsonErrors?: readonly JsonError[];
+  /** The context variables "${context.<name>}" may name (GET /api/catalog/options); unchecked while unknown. */
+  contextVariables?: readonly { name: string }[];
 }
 
 /** Why agents don't get a catalog tool (served.ts), or null when they do or it can't be told yet. */
@@ -196,6 +199,21 @@ export function toolChecks(spec: Record<string, unknown>, ctx: ToolCheckContext 
   const usedNames = new Set(used.map((u) => u.name));
   for (const name of defined) {
     if (!usedNames.has(name)) add({ level: "warning", field: "input_schema", message: `The argument "${name}" is never used in the path, query, body or headers.` });
+  }
+
+  // Context variables: filled in by the MCP server from the user's token; publishing refuses other names.
+  if (ctx.contextVariables) {
+    const known = ctx.contextVariables.map((variable) => variable.name);
+    const usedContext: { name: string; field: string }[] = [];
+    for (const field of ["query", "body", "headers"]) references(spec[field], field, usedContext, CONTEXT_REFERENCE);
+    if (Array.isArray(spec.errors)) spec.errors.forEach((rule, i) => isObject(rule) && references(rule.message, `errors.${i}.message`, usedContext, CONTEXT_REFERENCE));
+    const reportedContext = new Set<string>();
+    for (const { name, field } of usedContext) {
+      const top = field.split(".").slice(0, field.startsWith("errors") ? 3 : 1).join(".");
+      if (known.includes(name) || reportedContext.has(`${top}:${name}`)) continue;
+      reportedContext.add(`${top}:${name}`);
+      add({ level: "error", field: top, message: `\${context.${name}} is not a context variable. Known: ${known.join(", ") || "none"}.` });
+    }
   }
 
   if (spec.mode === "rest" && spec.sse !== null && spec.sse !== undefined) {

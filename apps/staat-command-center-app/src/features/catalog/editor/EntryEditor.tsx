@@ -225,7 +225,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
   // ---- problems ----
   const checks = useMemo(() => {
     let list = kind === "tools"
-      ? toolChecks(spec, { backends: backends.data, apps: apps.data, tools: tools.data, published: publishedCatalog.data, jsonErrors: editor.jsonErrors })
+      ? toolChecks(spec, { backends: backends.data, apps: apps.data, tools: tools.data, published: publishedCatalog.data, jsonErrors: editor.jsonErrors, contextVariables: options.data?.contextVariables })
       : kind === "apps" ? appChecks(spec, { jsonErrors: editor.jsonErrors })
       : backendChecks(spec, { jsonErrors: editor.jsonErrors });
     if (kind === "tools") {
@@ -237,7 +237,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
       list.unshift({ id: "taken", level: "error", field: "name", message: `A ${LABEL[kind]} named ${name} exists already: saving would overwrite it. Choose another name.` });
     }
     return list;
-  }, [kind, spec, backends.data, apps.data, tools.data, publishedCatalog.data, editor.jsonErrors, editor.serverProblems, toolCheck.data, toolCheck.error, isNew, takenNames, name]);
+  }, [kind, spec, backends.data, apps.data, tools.data, publishedCatalog.data, editor.jsonErrors, editor.serverProblems, toolCheck.data, toolCheck.error, isNew, takenNames, name, options.data]);
 
   const items: ProblemItem[] = useMemo(() => [
     ...editor.serverProblems.map((p, i) => ({ id: `server:${i}`, level: "error" as const, field: p.field, message: p.message, source: p.source })),
@@ -398,7 +398,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
     );
   } else if (kind === "tools") {
     form = section === "arguments" ? <ArgumentsSection {...formProps} />
-      : section === "call" ? <CallSection {...formProps} />
+      : section === "call" ? <CallSection {...formProps} options={options.data} />
       : section === "response" ? <ResponseSection {...formProps} onTrySelect={() => go({ ...route, tab: "edit", test: true })} apps={apps.data} onOpenApp={openApp} />
       : <BasicsSection {...formProps} backends={backends.data} tools={tools.data} options={options.data} onOpenBackend={openBackend} />;
   } else if (kind === "apps") {

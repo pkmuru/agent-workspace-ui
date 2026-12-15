@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRequest, pathParams, pyJson, quotePathValue, render, renderHeaders } from "./template";
+import { buildRequest, contextPlaceholders, pathParams, pyJson, quotePathValue, render, renderHeaders } from "./template";
 
 // The same cases as staat-mcp's tests/test_catalog_specs.py ("templates" and "one call").
 
@@ -41,6 +41,19 @@ describe("render (staat-mcp catalog/specs.py)", () => {
   it("renders headers as text", () => {
     expect(renderHeaders({ "X-Top": "${args.n}", "X-Gone": "${args.no}" }, { n: 5 })).toEqual({ "X-Top": "5" });
     expect(renderHeaders(null, {})).toEqual({});
+  });
+
+  it("fills context variables by the same rules, never from an argument of the same name", () => {
+    const context = { user_gpn: "012323", user_email: "jane@example.com", user_upn: null };
+    const template = {
+      advisorGpn: "${context.user_gpn}", // the whole value: as is, a GPN stays a string
+      note: "for ${context.user_email} (${args.user_gpn})",
+      upn: "${context.user_upn}", // the token has no such claim: left out, like an empty argument
+      other: "${context.unknown}", // not a context variable: left out too
+    };
+    expect(render(template, { user_gpn: "99999999" }, context)).toEqual({ advisorGpn: "012323", note: "for jane@example.com (99999999)" });
+    expect(render(template, {})).toEqual({ note: "for  ()" }); // no context: every value left out
+    expect(renderHeaders({ "X-User": "${context.user_email}", "X-Upn": "${context.user_upn}" }, {}, context)).toEqual({ "X-User": "jane@example.com" });
   });
 
   it("writes JSON like Python", () => {
@@ -110,5 +123,13 @@ describe("buildRequest (staat-mcp catalog/tool.py execute)", () => {
 
   it("lists path parameters", () => {
     expect(pathParams("/a/{x}/b/{y_2}")).toEqual(["x", "y_2"]);
+  });
+});
+
+describe("buildRequest with context variables", () => {
+  it("previews them as placeholders: only the MCP server knows the values", () => {
+    const spec = { method: "POST", path: "/orders", body: { advisorGpn: "${context.user_gpn}", id: "${args.id}" } };
+    const request = buildRequest(spec, undefined, { id: "A-1" }, contextPlaceholders(["user_gpn", "user_email"]));
+    expect(request.body).toEqual({ advisorGpn: "<user_gpn>", id: "A-1" });
   });
 });
