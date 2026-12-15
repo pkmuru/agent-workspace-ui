@@ -6,14 +6,17 @@
  *
  *   "${args.limit}"            the whole value: replaced by the argument, keeping its type
  *   "Bearer ${args.ticket}"    inside a longer string: interpolated as text
+ *   "${context.user_gpn}"      a context variable, by the same two rules: the MCP server fills it
+ *                              in from the signed-in user's token; a preview shows a placeholder
  *   null or empty ("", [], {}) values are dropped, so optional arguments can be left out
  *   "{name}" in the path       filled from the argument of that name, percent-encoded
  */
 
 export type Args = Record<string, unknown>;
 
-const WHOLE = /^\$\{args\.([A-Za-z_][A-Za-z0-9_]*)\}$/;
-const ARG = /\$\{args\.([A-Za-z_][A-Za-z0-9_]*)\}/g;
+/** "${args.x}" and "${context.x}": group 1 is the namespace, group 2 the name. */
+const WHOLE = /^\$\{(args|context)\.([A-Za-z_][A-Za-z0-9_]*)\}$/;
+const REFERENCE = /\$\{(args|context)\.([A-Za-z_][A-Za-z0-9_]*)\}/g;
 /** "{name}" in a path. */
 export const PLACEHOLDER = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
@@ -56,21 +59,25 @@ function isEmpty(value: unknown): boolean {
   return typeof value === "object" && Object.keys(value).length === 0;
 }
 
-/** The template with "${args.x}" replaced from `args` and empty values dropped. */
-export function render(template: unknown, args: Args): unknown {
+/**
+ * The template with "${args.x}" replaced from `args`, "${context.x}" from `context` (the context
+ * variables) and empty values dropped.
+ */
+export function render(template: unknown, args: Args, context: Args = {}): unknown {
+  const lookup = (namespace: string, name: string) => arg(namespace === "context" ? context : args, name);
   if (typeof template === "string") {
     const whole = WHOLE.exec(template);
-    if (whole) return arg(args, whole[1]);
-    return template.replace(ARG, (_, name: string) => {
-      const value = arg(args, name);
+    if (whole) return lookup(whole[1], whole[2]);
+    return template.replace(REFERENCE, (_, namespace: string, name: string) => {
+      const value = lookup(namespace, name);
       return value === null ? "" : text(value);
     });
   }
-  if (Array.isArray(template)) return template.map((value) => render(value, args)).filter((value) => !isEmpty(value));
+  if (Array.isArray(template)) return template.map((value) => render(value, args, context)).filter((value) => !isEmpty(value));
   if (template && typeof template === "object") {
     const out: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(template)) {
-      const rendered = render(value, args);
+      const rendered = render(value, args, context);
       if (!isEmpty(rendered)) out[key] = rendered;
     }
     return out;
@@ -79,9 +86,17 @@ export function render(template: unknown, args: Args): unknown {
 }
 
 /** Header templates: rendered, then every value as text. */
-export function renderHeaders(template: Record<string, unknown> | null | undefined, args: Args): Record<string, string> {
-  const rendered = render(template ?? {}, args) as Record<string, unknown>;
+export function renderHeaders(template: Record<string, unknown> | null | undefined, args: Args, context: Args = {}): Record<string, string> {
+  const rendered = render(template ?? {}, args, context) as Record<string, unknown>;
   return Object.fromEntries(Object.entries(rendered).map(([name, value]) => [name, text(value)]));
+}
+
+/**
+ * Stand-ins for the context variables in a request preview: "<user_gpn>". Only the MCP server
+ * knows the real values (from the signed-in user's token); "Try it" sends them.
+ */
+export function contextPlaceholders(names: readonly string[]): Args {
+  return Object.fromEntries(names.map((name) => [name, `<${name}>`]));
 }
 
 /** Python's urllib.parse.quote(value, safe=""): only A-Z a-z 0-9 _ . - ~ stay as they are. */
@@ -165,8 +180,8 @@ function authHeader(backend: BackendInfo): PreviewHeader | null {
   }
 }
 
-/** What the MCP server would send for these arguments (tool.py `execute`). */
-export function buildRequest(spec: RequestSpec, backend: BackendInfo | undefined, args: Args): RequestPreview {
+/** What the MCP server would send for these arguments (tool.py `execute`); `context` fills "${context.x}". */
+export function buildRequest(spec: RequestSpec, backend: BackendInfo | undefined, args: Args, context: Args = {}): RequestPreview {
   const method = typeof spec.method === "string" ? spec.method : "GET";
   const path = typeof spec.path === "string" ? spec.path : "";
   const params = pathParams(path);
@@ -175,11 +190,11 @@ export function buildRequest(spec: RequestSpec, backend: BackendInfo | undefined
     missing.includes(name) ? whole : quotePathValue(pyStr(args[name])),
   );
   const base = typeof backend?.base_url === "string" ? backend.base_url.replace(/\/+$/, "") : "";
-  const rendered = render(spec.query ?? {}, args) as Record<string, unknown>;
+  const rendered = render(spec.query ?? {}, args, context) as Record<string, unknown>;
   const query = Object.keys(rendered).length > 0 ? rendered : null;
   const qs = queryString(query);
   const url = `${base ? `${base}/${filled.replace(/^\/+/, "")}` : filled}${qs ? `?${qs}` : ""}`;
-  const bodyValue = render(spec.body ?? null, args);
+  const bodyValue = render(spec.body ?? null, args, context);
 
   const headers: PreviewHeader[] = [];
   const set = (header: PreviewHeader) => {
@@ -191,7 +206,7 @@ export function buildRequest(spec: RequestSpec, backend: BackendInfo | undefined
     for (const [name, value] of Object.entries(backend.headers)) set({ name, value: String(value), from: "backend" });
   }
   const toolHeaders = spec.headers && typeof spec.headers === "object" ? (spec.headers as Record<string, unknown>) : {};
-  for (const [name, value] of Object.entries(renderHeaders(toolHeaders, args))) set({ name, value, from: "tool" });
+  for (const [name, value] of Object.entries(renderHeaders(toolHeaders, args, context))) set({ name, value, from: "tool" });
   const auth = backend ? authHeader(backend) : null;
   if (auth) set(auth);
   if (bodyValue !== null && !headers.some((h) => h.name.toLowerCase() === "content-type")) {

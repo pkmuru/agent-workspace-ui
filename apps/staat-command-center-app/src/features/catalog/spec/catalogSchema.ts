@@ -156,10 +156,16 @@ export const ToolCheckSchema = z.object({
 export type ToolCheck = z.infer<typeof ToolCheckSchema>;
 
 /** GET /api/catalog/options: the choices of the classification fields, lowest first. */
+/** A context variable: "${context.<name>}" in a template, filled in by the MCP server from the user's token. */
+export const ContextVariableSchema = z.object({ name: z.string(), description: z.string() });
+export type ContextVariable = z.infer<typeof ContextVariableSchema>;
+
 export const CatalogOptionsSchema = z.object({
   actionTypes: z.array(z.string()),
   sensitivityLevels: z.array(z.string()),
   descriptionLimit: z.number(),
+  /** Missing from an API older than context variables. */
+  contextVariables: z.array(ContextVariableSchema).default([]),
 });
 export type CatalogOptions = z.infer<typeof CatalogOptionsSchema>;
 

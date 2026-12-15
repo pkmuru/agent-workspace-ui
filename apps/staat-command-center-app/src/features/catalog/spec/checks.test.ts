@@ -257,3 +257,24 @@ describe("app checks", () => {
     expect(appChecks(app({ html_url: "http://localhost:5174/hello/index.html" }))).toEqual([]);
   });
 });
+
+describe("tool checks: context variables", () => {
+  const contextVariables = [{ name: "user_gpn" }, { name: "user_email" }];
+
+  it("accepts the known ones and names the others, once per field", () => {
+    const spec = tool({
+      method: "POST",
+      body: { advisorGpn: "${context.user_gpn}", by: "${context.user_mail}", again: "${context.user_mail}" },
+      headers: { "X-User": "${context.user_email}" },
+      errors: [{ status: 403, contains: null, message: "Not for ${context.gpn}." }],
+    });
+    expect(messages(toolChecks(spec, { contextVariables }))).toEqual([
+      "body: ${context.user_mail} is not a context variable. Known: user_gpn, user_email.",
+      "errors.0.message: ${context.gpn} is not a context variable. Known: user_gpn, user_email.",
+    ]);
+  });
+
+  it("checks nothing while the list is unknown (the options have not loaded)", () => {
+    expect(messages(toolChecks(tool({ method: "POST", body: { a: "${context.anything}" } })))).toEqual([]);
+  });
+});

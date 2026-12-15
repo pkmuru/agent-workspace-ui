@@ -5,7 +5,7 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import type { CatalogEntry } from "@/features/catalog/spec/catalogSchema";
 import { fieldDomId } from "@/features/catalog/spec/fields";
-import { ArgumentsSection, BasicsSection, ResponseSection } from "./ToolForm";
+import { ArgumentsSection, BasicsSection, CallSection, ResponseSection } from "./ToolForm";
 
 /** The Arguments section on a spec it edits, as the tool editor holds it. */
 function Harness({ schema, onSchema }: { schema: Record<string, unknown>; onSchema: (schema: unknown) => void }) {
@@ -42,7 +42,15 @@ const catalogTool = (name: string, description: string, published: boolean): Cat
   updatedBy: "u", updatedByName: "", updatedAt: "2026-12-01T10:00:00Z", publishedBy: null, publishedByName: null, publishedAt: null, agentDescription: null,
 });
 
-const OPTIONS = { actionTypes: ["READ", "PREPARE", "ACT"], sensitivityLevels: ["Public", "Internal", "Confidential"], descriptionLimit: 1024 };
+const OPTIONS = {
+  actionTypes: ["READ", "PREPARE", "ACT"],
+  sensitivityLevels: ["Public", "Internal", "Confidential"],
+  descriptionLimit: 1024,
+  contextVariables: [
+    { name: "user_gpn", description: "The signed-in user's GPN" },
+    { name: "user_email", description: "The signed-in user's email address" },
+  ],
+};
 
 /** Basics on a spec it edits; `spec` holds the latest. */
 function BasicsHarness({ onSpec, start = {} }: { onSpec: (spec: Record<string, unknown>) => void; start?: Record<string, unknown> }) {
@@ -177,5 +185,36 @@ describe("Basics: classification", () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Public", "Internal", "Confidential", "Secret"]);
     await userEvent.click(screen.getByRole("option", { name: "Internal" }));
     expect(spec.sensitivity).toBe("Internal");
+  });
+});
+
+describe("Call: context variables", () => {
+  function CallHarness({ onSpec }: { onSpec: (spec: Record<string, unknown>) => void }) {
+    const [spec, setSpec] = useState<Record<string, unknown>>({ method: "POST", path: "/orders", input_schema: { type: "object", properties: {} } });
+    return (
+      <MantineProvider>
+        <CallSection spec={spec} errorOf={() => undefined} setJsonError={() => {}} canEdit isNew={false} options={OPTIONS}
+          set={(key, value) => setSpec((prev) => {
+            const next = { ...prev, [key]: value };
+            onSpec(next);
+            return next;
+          })} />
+      </MantineProvider>
+    );
+  }
+
+  it("inserts a context variable into the body, quoted outside a string, its description as a tooltip", async () => {
+    let spec: Record<string, unknown> = {};
+    render(<CallHarness onSpec={(s) => (spec = s)} />);
+    const body = screen.getByLabelText("Body");
+    await userEvent.click(body);
+    await userEvent.paste('{"advisorGpn": }');
+    (body as HTMLTextAreaElement).setSelectionRange(15, 15);
+    // One "Insert context:" row each under Query, Body and Headers: the Body one is the second.
+    const chips = screen.getAllByRole("button", { name: "user_gpn" });
+    expect(chips).toHaveLength(3);
+    expect(chips[1]).toHaveAttribute("title", "The signed-in user's GPN");
+    await userEvent.click(chips[1]);
+    expect(spec.body).toEqual({ advisorGpn: "${context.user_gpn}" });
   });
 });

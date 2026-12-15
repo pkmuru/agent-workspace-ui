@@ -133,11 +133,13 @@ describe("catalog API client", () => {
     await expect(checkTool({ ...spec, name: "Get" }, token)).rejects.toMatchObject({ status: 422, problems: [{ field: "name", message: "String should match pattern" }] });
   });
 
-  it("reads the choices of the classification fields", async () => {
-    const options = { actionTypes: ["READ", "PREPARE", "ACT"], sensitivityLevels: ["Internal", "Confidential"], descriptionLimit: 1024 };
-    const { call } = stubFetch(json(options));
+  it("reads the choices of the classification fields and the context variables", async () => {
+    const older = { actionTypes: ["READ", "PREPARE", "ACT"], sensitivityLevels: ["Internal", "Confidential"], descriptionLimit: 1024 };
+    const options = { ...older, contextVariables: [{ name: "user_gpn", description: "The signed-in user's GPN" }] };
+    const { call } = stubFetch(json(options), json(older));
     expect(await getOptions(token)).toEqual(options);
     expect(call(0).url).toMatch(/\/api\/catalog\/options$/);
+    expect(await getOptions(token)).toEqual({ ...older, contextVariables: [] }); // an API older than context variables
   });
 
   it("downloads the register as text, in the format asked for", async () => {

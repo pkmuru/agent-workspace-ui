@@ -1,5 +1,6 @@
 import { Button, Group, Stack, Text, Textarea } from "@mantine/core";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import type { ContextVariable } from "@/features/catalog/spec/catalogSchema";
 import { fieldDomId } from "@/features/catalog/spec/fields";
 import type { StateHints } from "@/ui/entryUi";
 
@@ -49,7 +50,7 @@ export function insideJsonString(text: string, position: number): boolean {
 }
 
 /** Clickable argument names that insert a reference at the cursor of `target`. */
-export function ArgChips({ names, label, onInsert, disabled }: { names: string[]; label: string; onInsert: (name: string) => void; disabled?: boolean }) {
+export function ArgChips({ names, label, onInsert, disabled, titles }: { names: string[]; label: string; onInsert: (name: string) => void; disabled?: boolean; titles?: Record<string, string> }) {
   if (names.length === 0) return null;
   return (
     <Group gap={4} mt={4}>
@@ -57,7 +58,7 @@ export function ArgChips({ names, label, onInsert, disabled }: { names: string[]
         {label}
       </Text>
       {names.map((name) => (
-        <Button key={name} size="compact-xs" variant="light" color="gray" ff="monospace" fw={400} disabled={disabled}
+        <Button key={name} size="compact-xs" variant="light" color="gray" ff="monospace" fw={400} disabled={disabled} title={titles?.[name]}
           onMouseDown={(e) => e.preventDefault() /* keep the cursor in the field */} onClick={() => onInsert(name)}>
           {name}
         </Button>
@@ -81,6 +82,8 @@ export interface JsonFieldProps {
   error?: ReactNode;
   /** Argument names for the insert chips; inserts "${args.name}" (quoted outside a string). */
   args?: string[];
+  /** Context variables for a second row of chips; inserts "${context.name}", which the MCP server fills in from the user's token. */
+  context?: readonly ContextVariable[];
   readOnly?: boolean;
   /** Shown for null/undefined values instead of "null" (e.g. "" for an empty body). */
   emptyText?: string;
@@ -93,7 +96,7 @@ export interface JsonFieldProps {
  * JSON in a textarea: validated while typing, with a Format button. The spec only changes when
  * the text is valid, so a half-typed object never overwrites the form.
  */
-export function JsonField({ field, label, description, value, onChange, onJsonError, placeholder, minRows = 3, maxRows = 18, error, args, readOnly, emptyText, emptyValue = null, extra }: JsonFieldProps) {
+export function JsonField({ field, label, description, value, onChange, onJsonError, placeholder, minRows = 3, maxRows = 18, error, args, context, readOnly, emptyText, emptyValue = null, extra }: JsonFieldProps) {
   const toText = (v: unknown) => (v === null || v === undefined ? (emptyText ?? "null") : pretty(v));
   const [text, setText] = useState(() => toText(value));
   const [parseError, setParseError] = useState<string | null>(null);
@@ -143,11 +146,11 @@ export function JsonField({ field, label, description, value, onChange, onJsonEr
     }
   };
 
-  const insert = (name: string) => {
+  const insert = (namespace: "args" | "context") => (name: string) => {
     const element = ref.current;
     const at = element?.selectionStart ?? text.length;
-    const reference = insideJsonString(text, at) ? `\${args.${name}}` : `"\${args.${name}}"`;
-    update(insertAtCursor(element, text, reference));
+    const reference = `\${${namespace}.${name}}`;
+    update(insertAtCursor(element, text, insideJsonString(text, at) ? reference : `"${reference}"`));
   };
 
   return (
@@ -181,7 +184,11 @@ export function JsonField({ field, label, description, value, onChange, onJsonEr
         }
         rightSectionProps={{ style: { alignItems: "flex-start" } }}
       />
-      {args && !readOnly && <ArgChips names={args} label="Insert argument:" onInsert={insert} />}
+      {args && !readOnly && <ArgChips names={args} label="Insert argument:" onInsert={insert("args")} />}
+      {context && !readOnly && (
+        <ArgChips names={context.map((c) => c.name)} titles={Object.fromEntries(context.map((c) => [c.name, c.description]))}
+          label="Insert context:" onInsert={insert("context")} />
+      )}
       {extra}
     </Stack>
   );
