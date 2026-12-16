@@ -1,0 +1,22 @@
+/* An app in the chat's side panel: a header, then the page filling the rest (as an HTML preview). */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  background: var(--mantine-color-body);
+}
+
+.panel:focus {
+  outline: none;
+}
+
+.panelHeader {
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.panelBody {
+  flex: 1;
+  min-height: 0;
+}

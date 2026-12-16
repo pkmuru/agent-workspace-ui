@@ -65,7 +65,7 @@ const BACKEND_FIELD_SECTION: Record<string, BackendSection> = {
   endpoints: "advanced",
 };
 
-const APP_FIELD_SECTION: Record<string, Section> = { name: "basics", title: "basics", description: "basics", html_url: "basics", enabled: "basics" };
+const APP_FIELD_SECTION: Record<string, Section> = { name: "basics", title: "basics", description: "basics", html_url: "basics", enabled: "basics", display: "basics" };
 
 /** The section that shows a field ("errors.0.status" -> response); JSON for anything unknown. */
 export function sectionOf(kind: CatalogKind, field: string): Section {

@@ -250,6 +250,11 @@ describe("app checks", () => {
     ]);
   });
 
+  it("takes inline or drawer for where the chat shows it", () => {
+    expect(messages(appChecks(app({ display: "drawer" })))).toEqual([]);
+    expect(messages(appChecks(app({ display: "modal" })))).toEqual(["display: Shown must be inline or drawer."]);
+  });
+
   it("warns about a page over http, except on this machine", () => {
     expect(messages(appChecks(app({ html_url: "http://apps.example.com/hello/index.html" })))).toEqual([
       "html_url: The page is served over http: fine on your machine, but a host served over https blocks its scripts.",

@@ -1,4 +1,4 @@
-import { Anchor, Code, Group, Stack, Switch, Text, TextInput, Textarea } from "@mantine/core";
+import { Anchor, Code, Group, Radio, Stack, Switch, Text, TextInput, Textarea } from "@mantine/core";
 import { appUri, pageOrigin } from "@/features/catalog/spec/appResource";
 import { APP_DESCRIPTION_MAX, APP_TITLE_MAX } from "@/features/catalog/spec/catalogSchema";
 import { fieldDomId } from "@/features/catalog/spec/fields";
@@ -33,6 +33,16 @@ export function AppBasics({ spec, set, errorOf, isNew }: FormProps) {
           <Anchor href={url} target="_blank" rel="noreferrer" size="xs" w="fit-content">Open page (outside a host it shows its sample data)</Anchor>
         )}
       </Stack>
+      <Radio.Group id={fieldDomId("display")} label="Shown" error={errorOf("display")}
+        description="Where the chat shows the app at first. People can move it either way from there; other hosts place it themselves."
+        value={spec.display === "drawer" ? "drawer" : "inline"}
+        // Inline is the default: the API leaves it out of the spec, and so does the editor.
+        onChange={(value) => set("display", value === "drawer" ? "drawer" : undefined)}>
+        <Stack gap={6} mt={6}>
+          <Radio value="inline" label="Inline: in the conversation, where the tool was called" />
+          <Radio value="drawer" label="Drawer: in the panel beside the conversation, as HTML previews open" />
+        </Stack>
+      </Radio.Group>
       <Switch id={fieldDomId("enabled")} label="Enabled" description="Off: the MCP server does not offer the page, and the tools that name it are served without it."
         checked={spec.enabled !== false} onChange={(e) => set("enabled", e.currentTarget.checked)} />
     </Stack>

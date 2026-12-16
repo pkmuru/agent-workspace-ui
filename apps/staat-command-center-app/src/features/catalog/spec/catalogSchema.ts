@@ -28,6 +28,8 @@ export const SPEC_JSON_MAX = 50_000;
 /** An app's title and description: the API's limits. */
 export const APP_TITLE_MAX = 100;
 export const APP_DESCRIPTION_MAX = 1_024;
+/** Where the chat shows an app at first: in the conversation, or in the panel beside it. */
+export const APP_DISPLAYS = ["inline", "drawer"] as const;
 
 /** apps: the App catalog (MCP apps: pages a tool opens in hosts that show them); the others: the Tool catalog. */
 export type CatalogKind = "backends" | "tools" | "apps";
@@ -114,6 +116,8 @@ export const AppSpecSchema = z.looseObject({
   description: z.string().default(""),
   html_url: z.string(),
   enabled: z.boolean().default(true),
+  /** Where the chat shows it at first; absent: inline (the API leaves the default out). */
+  display: z.enum(APP_DISPLAYS).optional(),
 });
 export type AppSpec = z.infer<typeof AppSpecSchema>;
 

@@ -83,7 +83,7 @@ All settings are TypeScript files in `src/config/`:
 | File | What it holds |
 |---|---|
 | `auth.config.ts` | MSAL `clientId`, `tenantId`, `agentScopes` (Agent Server), `apiScopes` (our API), `mcpScopes` (the MCP server, for catalog tests; empty = no token, only for an MCP server without auth), `redirectUri` |
-| `api.config.ts` | `agentServerUrl`, `apiBaseUrl` (our API), `mcpServerUrl` (the MCP server: `POST /catalog/test`, `GET /health`; empty = the catalog pages work without testing and without the "live" check), `catalog.liveWaitSeconds` (how long to watch the MCP server after a publish, default 30), which assistants to offer (`include` / `exclude` by assistant id or graph id), `m365Agents` (`enabled`, and `relayAssistant`: the assistant that relays chats to Microsoft 365 agents; see My Agents), thread list size, `debugTools` (event inspector) |
+| `api.config.ts` | `agentServerUrl`, `apiBaseUrl` (our API), `mcpServerUrl` (the MCP server: `POST /catalog/test`, `GET /health`, and `/mcp` for the chat's MCP apps; empty = the catalog pages work without testing and without the "live" check, and the chat shows no apps), `catalog.liveWaitSeconds` (how long to watch the MCP server after a publish, default 30), which assistants to offer (`include` / `exclude` by assistant id or graph id), `m365Agents` (`enabled`, and `relayAssistant`: the assistant that relays chats to Microsoft 365 agents; see My Agents), thread list size, `debugTools` (event inspector) |
 | `agents.config.ts` | Logo (optional), colour and starter prompts per graph id or assistant id. Names and descriptions come from the server. |
 
 Look and feel is shared with the MCP apps, in the `brand` library (`libs/brand/src/`): the UBS
@@ -308,10 +308,37 @@ The **App catalog** entry (under Tool catalog, with the same rights) lists the M
 tool's result. It is the same list, preview, editor, history and publish as the Tool catalog
 (`?catalog=apps`). An app has a name (the MCP server offers it as `ui://staat/<name>`), a title,
 an optional description, the URL of the deployed page (its host must be in the API's
-`catalog.allowed_hosts`) and Enabled. Beside the editor: its checks, the tools that use it, and
+`catalog.allowed_hosts`), **Shown** (where the chat shows it at first: inline, or in the drawer)
+and Enabled. Beside the editor: its checks, the tools that use it, and
 **How a host sees it** (the resource and its content security policy). A tool names its app in its
 Response section; our API refuses to publish a tool whose app is not published, and to unpublish or
-delete an app a tool uses. The chat app itself does not show MCP apps yet.
+delete an app a tool uses.
+
+## MCP apps in the chat
+
+When a tool the agent called has an app, the chat shows the result in it, as hosts such as Claude
+do (`src/features/mcp-apps/`):
+
+- **Where.** Inline, in the tool call's box in the conversation; or in the drawer: the side panel
+  that HTML previews use, beside the conversation (over it on a narrow screen). The app's
+  **Shown** setting decides where it goes first. A drawer app opens there by itself when its call
+  finishes while the chat is open; in a conversation opened later it waits for a click. People
+  move it either way ("Open in the side panel", "Show it here"), and the page can ask too (the
+  MCP Apps display modes: inline or fullscreen).
+- **How.** The chat lists the MCP server's tools once, as the user (the MCP token, `mcpServerUrl`),
+  to know which have an app. A tool call shows one when its name is one of them: the agent calls a
+  catalog tool by the name it is served under, `<group>_<name>` (`contacts_search`), as skills
+  and the agents' prompt name it. The chat reads
+  the app's page from the MCP server and runs it in a sandboxed iframe with an origin of its own
+  (no access to the chat, its storage or the sign-in), under the CSP the resource asks for. It
+  hands the page the call's arguments and result as the agent streamed them.
+- **The page's tool calls** go to the MCP server as the user, not through the agent, so the agent
+  never asks for approval. A page may therefore call only the tools linked to its app (their
+  **App** in the Tool catalog); the chat refuses any other.
+- **Needs.** `mcpServerUrl` and `mcpScopes` set, and the chat's origin in the MCP server's
+  `server.cors_origins`. Without them, or when the MCP server
+  cannot be reached, tool calls show as before. The MCP client loads with the first tool call of a
+  chat (to list the tools), not with the chat's first page.
 
 ## Skills
 

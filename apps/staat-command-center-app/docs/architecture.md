@@ -35,6 +35,8 @@ src/
                              file/ (Office files a tool made)
   features/projects/         project page, dialogs, hook, API calls and schema
   features/catalog/          the Tool catalog and the App catalog; parts spec/ (pure logic), editor/, test-panel/
+  features/mcp-apps/         a tool call's MCP app: inline in the conversation or in the side panel (ToolApp,
+                             AppPanelView), the sandboxed frame and its bridge, the chat's MCP client
   features/skills/           the Skills pages; parts editor/ and spec/ (pure logic)
   features/prompts/          the Agent prompts pages: one template per agent, and the text the API writes from it
   features/event-inspector/  the event inspector
@@ -54,7 +56,7 @@ src/
 2. Imports go one way: `app/` → `features/` → common folders (`api`, `auth`, `config`, `ui`, `lib`,
    `assets`, `test`). `main.tsx` imports only `app/` and the common folders.
 3. Features import each other only along `FEATURE_DEPS`: chat → agents, tool-ui, skills,
-   rich-content; skills → rich-content; threads → agents; projects → threads.
+   rich-content, mcp-apps; skills → rich-content; threads → agents; projects → threads.
 4. A feature is one flat folder (no `hooks/`, `utils/` or `components/`). A big one is split by
    part, never by kind (`tool-ui/email`, `catalog/editor`). Tool folders never import each other.
 5. Inside catalog: CatalogPage → `editor/` → `test-panel/` → `spec/`. Parts may use the catalog

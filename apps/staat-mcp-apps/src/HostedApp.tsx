@@ -2,9 +2,11 @@ import { Alert, Center, Loader } from "@mantine/core";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { type McpUiHostContext, useApp } from "@modelcontextprotocol/ext-apps/react";
 import { type ComponentType, useCallback, useMemo, useState } from "react";
-import { type AppHost, AppHostContext } from "./AppHostContext";
+import { type AppHost, AppHostContext, type DisplayMode } from "./AppHostContext";
 import { log } from "./log";
 import { PageShell } from "./PageShell";
+
+const NO_CHOICE: readonly DisplayMode[] = ["inline"];
 
 /**
  * A page inside a chat: connects to the host (the MCP Apps handshake over postMessage), passes the
@@ -46,12 +48,23 @@ export function HostedApp({ name, version, Page }: { name: string; version: stri
     },
     [app],
   );
-  const host = useMemo<AppHost>(
-    () => ({ toolInput, toolResult, cancelled, callTool, openLink }),
-    [toolInput, toolResult, cancelled, callTool, openLink],
+  const requestDisplayMode = useCallback(
+    async (mode: DisplayMode) => {
+      if (!app) throw new Error("Not connected to the host yet");
+      return (await app.requestDisplayMode({ mode })).mode;
+    },
+    [app],
   );
 
-  const colorScheme = (hostContext ?? app?.getHostContext())?.theme;
+  const context = hostContext ?? app?.getHostContext();
+  const displayMode = context?.displayMode ?? "inline";
+  const availableDisplayModes = context?.availableDisplayModes ?? NO_CHOICE;
+  const host = useMemo<AppHost>(
+    () => ({ toolInput, toolResult, cancelled, callTool, openLink, displayMode, availableDisplayModes, requestDisplayMode }),
+    [toolInput, toolResult, cancelled, callTool, openLink, displayMode, availableDisplayModes, requestDisplayMode],
+  );
+
+  const colorScheme = context?.theme;
   return (
     <PageShell colorScheme={colorScheme}>
       {error ? (

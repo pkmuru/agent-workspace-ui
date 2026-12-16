@@ -14,9 +14,10 @@ export interface ApiConfig {
   apiBaseUrl: string;
   /**
    * Base URL of the MCP server (staat-mcp): POST /catalog/test runs a tool draft as the
-   * signed-in user, GET /health says which catalog version it serves. Used by the tool
-   * catalog pages only; its server.cors_origins must include this app's origin.
-   * Empty = the catalog pages work, but testing and "live on the MCP server" are off.
+   * signed-in user, GET /health says which catalog version it serves, and /mcp gives the chat
+   * the MCP apps of the tools the agent calls. Its server.cors_origins must include this app's
+   * origin. Empty = the catalog pages work, but testing and "live on the MCP server" are off,
+   * and the chat shows no MCP apps.
    */
   mcpServerUrl: string;
   /** The tool catalog pages (Backends, Tools). */

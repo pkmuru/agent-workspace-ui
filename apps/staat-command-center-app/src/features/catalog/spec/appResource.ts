@@ -8,6 +8,8 @@
 
 export const APP_URI_PREFIX = "ui://staat/";
 export const APP_MIME_TYPE = "text/html;profile=mcp-app";
+/** Where our chat shows the app at first, when not inline: staat-mcp's own key beside `ui`. */
+export const APP_DISPLAY_META_KEY = "staat/display";
 
 export const appUri = (name: string) => `${APP_URI_PREFIX}${name}`;
 
@@ -35,6 +37,9 @@ export function appResource(spec: Record<string, unknown>): Record<string, unkno
     title: String(spec.title ?? ""),
     ...(spec.description ? { description: String(spec.description) } : {}),
     mimeType: APP_MIME_TYPE,
-    _meta: { ui: { csp: { resourceDomains: origin ? [origin] : [] } } },
+    _meta: {
+      ui: { csp: { resourceDomains: origin ? [origin] : [] } },
+      ...(spec.display === "drawer" ? { [APP_DISPLAY_META_KEY]: "drawer" } : {}),
+    },
   };
 }

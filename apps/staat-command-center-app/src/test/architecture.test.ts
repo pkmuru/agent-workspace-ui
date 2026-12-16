@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 /** Which feature may import which (docs/architecture.md, "Project structure"). Add an edge only on purpose. */
 const FEATURE_DEPS: Record<string, readonly string[]> = {
-  chat: ["agents", "tool-ui", "skills", "rich-content"],
+  chat: ["agents", "tool-ui", "skills", "rich-content", "mcp-apps"],
   skills: ["rich-content"],
   threads: ["agents"],
   projects: ["threads"],
