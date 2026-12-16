@@ -1,16 +1,17 @@
 # MCP apps
 
 Every MCP app is a page of this one Vite app. An MCP app is a UI an MCP server hands to a chat
-(Microsoft 365 Copilot, Claude, VS Code, our own chat app once it hosts them): a tool names it
+(our own chat app, Microsoft 365 Copilot, Claude, VS Code): a tool names it
 (`_meta.ui.resourceUri = "ui://staat/<page>"`), and the chat shows it in a sandboxed iframe with
-the tool's input and result. The page can call the server's tools through the chat. It never
-signs in and holds no token.
+the tool's input and result. The page can call the server's tools through the chat (our chat: only
+the tools linked to its app). It never signs in and holds no token.
 
 ```
 pages/<page>/        one folder = one MCP app = one endpoint, /<page>/
   index.html         its <title> and <meta name="description"> become the resource's name and description
   main.tsx           mountMcpApp({ name, version, Page, loadMock })
-  <Page>.tsx         the UI: useAppHost() gives toolInput, toolResult, cancelled, callTool, openLink
+  <Page>.tsx         the UI: useAppHost() gives toolInput, toolResult, cancelled, callTool, openLink,
+                     displayMode, availableDisplayModes, requestDisplayMode
   <page>Mock.ts      sample data for the page opened on its own (never loaded in a chat)
   <Page>.test.tsx
 src/                 what every page shares: mountMcpApp, HostedApp (the connection to the chat),
@@ -20,12 +21,21 @@ apps.config.ts       where the pages are served (publicOrigin), the dev port, th
 mcpAppsManifest.ts   writes dist/mcp-apps.json, the list of pages (dev/mcp-server.ts reads it)
 ```
 
+Two samples: `pages/hello` (the greeting of `hello_greet`, shown inline) and `pages/contacts` (the
+clients `contacts_search` found, shown in the drawer: a short list in the conversation, the list
+beside one client's details in the side panel, with a search that calls the tool again).
+
 ## Add an MCP app
 
 1. Copy `pages/hello` to `pages/<page>` and rename the files. The folder name is the endpoint and
    the URI: `ui://staat/<page>`.
 2. Write the page with `useAppHost()`. Parse `toolResult.structuredContent` with a zod schema;
    show `resultText(result)` for a result with `isError`.
+   - `displayMode` is where the host shows the page: `inline` in the conversation, or
+     `fullscreen` (our chat: its side panel). Lay the page out for it, and offer a switch with
+     `requestDisplayMode` only to a mode in `availableDisplayModes` (`pages/contacts`).
+   - No `<form>` submit: a host's sandbox blocks form submission. Act on a button's click or on
+     Enter.
 3. Put realistic data in the mock, and look at it: `pnpm nx dev staat-mcp-apps`, then
    `http://localhost:5174/<page>/`.
 4. The pages build together: `pnpm nx build staat-mcp-apps`. Once deployed, publish the page in
@@ -88,8 +98,9 @@ next to the tool catalog:
 
 1. Deploy this app (see "How they are served").
 2. In the chat app's App catalog, add an app: its name (usually the page's folder: the URI is
-   `ui://staat/<name>`), a title, and the page URL `https://<apps-host>/<page>/index.html`. Its
-   host must be in the API's `catalog.allowed_hosts`. Publish it.
+   `ui://staat/<name>`), a title, the page URL `https://<apps-host>/<page>/index.html` (its host
+   must be in the API's `catalog.allowed_hosts`) and **Shown**: inline, or drawer for a page that
+   needs room. Publish it.
 3. In the Tool catalog, choose it as the **App** of the tools whose result it shows (the tool's
    Response section), and publish them.
 
@@ -119,6 +130,12 @@ publish.
    npm run start                    # http://localhost:8080, connects to http://localhost:3001/mcp
    ```
 
-   Call `hello_greet` there: the hello page opens in the host's sandbox, and its button calls the
-   tool again through the host. After changing a page, build again (the MCP server reads the new
+   Call `hello_greet` or `contacts_search` there (this server answers `contacts_search` from the
+   contacts page's sample clients): the page opens in the host's sandbox, and its buttons call
+   the tool again through the host. After changing a page, build again (the MCP server reads the new
    HTML at the next request).
+4. **In our chat**, the whole path: publish the samples with agent-workspace-api's
+   `sql/seed_catalog_hello_app.sql` and `sql/seed_catalog_contacts_app.sql` (after
+   `seed_catalog_staat.sql`), run staat-mcp with its catalog on and its mock backend
+   (`uv run dev/mock_backend.py`), serve the built pages as in 3, and ask the chat to greet someone
+   or to search contacts. See the chat app's README, "MCP apps in the chat".

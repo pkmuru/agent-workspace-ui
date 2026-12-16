@@ -7,6 +7,8 @@ import { AgentAvatar, M365AgentAvatar } from "@/features/agents/AgentAvatar";
 import type { M365Agent } from "@/features/agents/m365AgentsApi";
 import type { AgentInfo } from "@/features/agents/useAssistants";
 import { useM365Agents } from "@/features/agents/useM365Agents";
+import { AppPanelContext, useAppPanelState } from "@/features/mcp-apps/appPanel";
+import { AppPanelView } from "@/features/mcp-apps/AppPanelView";
 import { DocumentPanel } from "@/features/rich-content/document/DocumentPanel";
 import { DocumentPreviewContext, type HtmlDocument } from "@/features/rich-content/document/documentPreview";
 import { usePublishedSkills } from "@/features/skills/useSkills";
@@ -100,11 +102,21 @@ export function ChatView({ agent, m365Agent, onNewM365Chat, askM365Here = false,
   // An HTML document of the answer, opened from its card: beside the conversation, or over
   // it where there is no room. Shown only while the window is full.
   const [preview, setPreview] = useState<HtmlDocument | null>(null);
+  // An MCP app opened from its tool call shows in the same panel, in place of a document.
+  const appPanel = useAppPanelState({
+    visible: view === "full",
+    inFront: !hidden,
+    onOpen: () => {
+      setPreview(null);
+      makeRoom();
+    },
+  });
+  const { close: closeApp } = appPanel;
   const [maximised, setMaximised] = useState(false);
   const [documentWidth, setDocumentWidth] = useState(storedDocumentWidth);
   const [resizing, setResizing] = useState(false);
   const narrow = !useMediaQuery(ROOM_FOR_SPLIT, true, { getInitialValueInEffect: false });
-  const panelShown = preview !== null && view === "full";
+  const panelShown = (preview !== null || appPanel.opened !== null) && view === "full";
   const layout = !panelShown ? "none" : narrow || maximised ? "cover" : "split";
   // The conversation shares the width: its header is the docked one.
   const compact = docked || layout === "split";
@@ -117,19 +129,24 @@ export function ChatView({ agent, m365Agent, onNewM365Chat, askM365Here = false,
   useLayoutEffect(() => {
     latest.current = { view, onToggleView };
   });
-  const openDocument = useCallback((doc: HtmlDocument) => {
-    setPreview(doc);
+  const makeRoom = useCallback(() => {
     if (latest.current.view !== "full") {
       dockOnClose.current = true;
       latest.current.onToggleView();
     }
   }, []);
+  const openDocument = useCallback((doc: HtmlDocument) => {
+    setPreview(doc);
+    closeApp();
+    makeRoom();
+  }, [closeApp, makeRoom]);
   const closeDocument = useCallback(() => {
     setPreview(null);
+    closeApp();
     setMaximised(false);
     if (dockOnClose.current && latest.current.view === "full") latest.current.onToggleView();
     dockOnClose.current = false;
-  }, []);
+  }, [closeApp]);
   // The user docks or expands the window: the document stays for the next Expand, and is
   // no longer a reason to dock.
   const toggleView = () => {
@@ -216,6 +233,7 @@ export function ChatView({ agent, m365Agent, onNewM365Chat, askM365Here = false,
   return (
     <ChatActionsContext.Provider value={actions}>
       <DocumentPreviewContext.Provider value={documentPreview}>
+      <AppPanelContext.Provider value={appPanel.value}>
         <div className={classes.root} data-preview={layout} data-resizing={resizing || undefined} style={{ display: hidden ? "none" : undefined }}>
           <Stack gap={0} className={classes.conversation}>
             <Group px={compact ? "sm" : { base: "sm", sm: "lg" }} py={8} gap="sm" wrap="nowrap" justify="space-between"
@@ -317,14 +335,24 @@ export function ChatView({ agent, m365Agent, onNewM365Chat, askM365Here = false,
               </Box>
             </Box>
           </Stack>
-          {panelShown && preview && (
+          {panelShown && (
             <div className={classes.document} style={documentWidth ? ({ "--document-width": `${documentWidth}px` } as CSSProperties) : undefined}>
               {layout === "split" && <DocumentDivider className={classes.divider} onResize={setDocumentWidth} onDragging={setResizing} />}
-              <DocumentPanel key={preview.source} doc={preview} onClose={closeDocument} back={narrow} maximised={maximised}
-                onToggleMaximised={narrow ? undefined : () => setMaximised((m) => !m)} />
+              {preview ? (
+                <DocumentPanel key={preview.source} doc={preview} onClose={closeDocument} back={narrow} maximised={maximised}
+                  onToggleMaximised={narrow ? undefined : () => setMaximised((m) => !m)} />
+              ) : appPanel.opened && (
+                <AppPanelView key={appPanel.opened.call.id} app={appPanel.opened} onClose={closeDocument} back={narrow} maximised={maximised}
+                  onShowInline={() => {
+                    if (appPanel.opened) appPanel.value.showInline(appPanel.opened.call.id);
+                    closeDocument();
+                  }}
+                  onToggleMaximised={narrow ? undefined : () => setMaximised((m) => !m)} />
+              )}
             </div>
           )}
         </div>
+      </AppPanelContext.Provider>
       </DocumentPreviewContext.Provider>
     </ChatActionsContext.Provider>
   );

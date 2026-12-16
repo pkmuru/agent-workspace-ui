@@ -20,6 +20,11 @@ describe("an app as hosts get it", () => {
     expect(resource._meta).toEqual({ ui: { csp: { resourceDomains: [] } } });
   });
 
+  it("says so when the chat shows it in the drawer at first", () => {
+    const resource = appResource({ name: "x", title: "X", html_url: "https://apps.example.com/x/index.html", display: "drawer" });
+    expect(resource._meta).toEqual({ ui: { csp: { resourceDomains: ["https://apps.example.com"] } }, "staat/display": "drawer" });
+  });
+
   it("takes only absolute http(s) page URLs", () => {
     expect(pageOrigin("http://localhost:5174/hello/index.html")).toBe("http://localhost:5174");
     expect(pageOrigin("ftp://apps.example.com/x")).toBeNull();

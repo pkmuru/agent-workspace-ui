@@ -11,7 +11,7 @@
  * description is that the agent reads, the classification) comes from POST
  * /api/catalog/tools/check while the user types: see withApiProblems.
  */
-import { APP_DESCRIPTION_MAX, APP_TITLE_MAX, CATALOG_NAME, DESCRIPTION_MAX, SPEC_JSON_MAX, TOOL_NAME_MAX, TOOL_SECTION_MAX, TOOL_TEXT_SECTIONS, type CatalogEntry, type PublishedCatalog, type ToolTextSection } from "./catalogSchema";
+import { APP_DESCRIPTION_MAX, APP_DISPLAYS, APP_TITLE_MAX, CATALOG_NAME, DESCRIPTION_MAX, SPEC_JSON_MAX, TOOL_NAME_MAX, TOOL_SECTION_MAX, TOOL_TEXT_SECTIONS, type CatalogEntry, type PublishedCatalog, type ToolTextSection } from "./catalogSchema";
 import { httpUrl } from "./appResource";
 import { compileJmesPath } from "./jmespath";
 import { notServedReason } from "./served";
@@ -280,6 +280,9 @@ export function appChecks(spec: Record<string, unknown>, ctx: BackendCheckContex
   else if (!url) add({ level: "error", field: "html_url", message: "Page URL must be an absolute http(s) URL, e.g. https://mcp-apps.example.com/hello/index.html." });
   else if (url.protocol === "http:" && !LOCAL_HOSTS.includes(url.hostname)) {
     add({ level: "warning", field: "html_url", message: "The page is served over http: fine on your machine, but a host served over https blocks its scripts." });
+  }
+  if (spec.display !== undefined && !(APP_DISPLAYS as readonly unknown[]).includes(spec.display)) {
+    add({ level: "error", field: "display", message: `Shown must be ${APP_DISPLAYS.join(" or ")}.` });
   }
   return checks;
 }

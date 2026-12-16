@@ -1,8 +1,10 @@
 import { Alert, Badge, Group, Loader, Paper, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import { IconAlertTriangle } from "@tabler/icons-react";
-import { type ReactNode, memo } from "react";
+import { type ReactNode, memo, useRef } from "react";
 import { Blocks } from "@/features/rich-content/Blocks";
 import { blocksOf } from "@/features/rich-content/toolBlocks";
+import { ToolApp } from "@/features/mcp-apps/ToolApp";
+import { useToolAppUri } from "@/features/mcp-apps/useMcpApps";
 import { GenericApproval } from "@/features/tool-ui/GenericApproval";
 import { toolPresentation } from "@/features/tool-ui/presentation";
 import type { ToolUi } from "@/features/tool-ui/toolUiTypes";
@@ -41,13 +43,18 @@ function StatusBadge({ call }: { call: ToolCallView }) {
  * What a tool call shows the user in the conversation:
  * - something to answer (an approval, a tool asking for input);
  * - a tool's own result view (inbox, articles ...): the agent's reply relies on it;
+ * - the tool's MCP app, when the MCP server names one for it (features/mcp-apps);
  * - the blocks a tool returned (a table, a chart, a diagram, an image);
  * - a failure: a short message.
  * null when there is nothing for the user; the raw call is in the "Reasoning and tool calls" group.
  */
-function userContent({ call, interrupt, answer, onAnswer, onRespond, running, ui, label }: ToolOutputProps & {
+function userContent({ call, interrupt, answer, onAnswer, onRespond, running, ui, label, appUri, live }: ToolOutputProps & {
   ui: ToolUi | undefined;
   label: string;
+  /** The MCP app that shows the result (a ui:// resource), if the tool has one. */
+  appUri: string | undefined;
+  /** The call ran while the chat was open (not one of a conversation opened later). */
+  live: boolean;
 }): ReactNode {
   if (call.status === "awaiting_approval" && interrupt) {
     const props = { call, interrupt, answer, onAnswer: (r: InterruptResponse) => onAnswer(interrupt.id, r), disabled: running };
@@ -72,6 +79,8 @@ function userContent({ call, interrupt, answer, onAnswer, onRespond, running, ui
       )
     );
   }
+
+  if (call.status === "complete" && appUri) return <ToolApp call={call} uri={appUri} title={label} live={live} />;
 
   // A tool without a view of its own that returned blocks (a table, a chart, an image ...).
   const blocks = blocksOf(call);
@@ -99,7 +108,9 @@ function userContent({ call, interrupt, answer, onAnswer, onRespond, running, ui
 export const ToolOutput = memo(function ToolOutput(props: ToolOutputProps) {
   const { call } = props;
   const { ui, icon: Icon, label } = toolPresentation(call);
-  const content = userContent({ ...props, ui, label });
+  const appUri = useToolAppUri(call.name);
+  const live = useRef(call.status !== "complete" && call.status !== "error" && call.status !== "incomplete").current;
+  const content = userContent({ ...props, ui, label, appUri, live });
   if (content === null || content === undefined || content === false) return null;
 
   const title = call.status === "running" ? (ui?.runningLabel ?? label) : label;

@@ -1,0 +1,88 @@
+import type { CallToolResult } from "@modelcontextprotocol/client";
+import type { McpUiResourceCsp } from "@modelcontextprotocol/ext-apps/app-bridge";
+import type { ToolCallView } from "@/lib/agent-server/agentTypes";
+
+/*
+ * The chat as a host of MCP apps (the MCP Apps extension): the rules that need no browser.
+ * Type imports only, so this file costs the chat's first load nothing.
+ */
+
+/** Where the chat shows an app: in the conversation, or in the panel beside it. */
+export type AppDisplay = "inline" | "drawer";
+
+/** staat-mcp's key for an app's first place in our chat, beside the spec's `ui` (its catalog/apps.py). */
+export const DISPLAY_META_KEY = "staat/display";
+
+/** An app's page as the MCP server serves it (resources/read). */
+export interface AppPage {
+  uri: string;
+  html: string;
+  csp: McpUiResourceCsp | undefined;
+  display: AppDisplay;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * The call's result as the MCP server sent it, rebuilt from what the agent streamed: the text the
+ * model read, and the JSON. LangChain's MCP adapter keeps the JSON (`structuredContent`) as the
+ * tool message's artifact; without it, the text when it is a JSON object. Only a call that
+ * succeeded shows its app, so the result is never an error.
+ */
+export function toolResultOf(call: ToolCallView): CallToolResult {
+  const artifact = call.artifact;
+  const structured = isRecord(artifact) && isRecord(artifact.structured_content)
+    ? artifact.structured_content
+    : isRecord(call.result) ? call.result : undefined;
+  return {
+    content: call.resultText ? [{ type: "text", text: call.resultText }] : [],
+    ...(structured ? { structuredContent: structured } : {}),
+  };
+}
+
+/**
+ * Whether a page may call a tool: only the tools that show it, the ones the catalog links to its
+ * app. A page's call runs as the user and skips the agent's approval, so no other tool may run.
+ */
+export function mayCall(tool: string, pageUri: string, appTools: ReadonlyMap<string, string> | undefined): boolean {
+  return appTools?.get(tool) === pageUri;
+}
+
+/** Where the MCP server says to show the app at first: `_meta["staat/display"]`, else inline. */
+export function displayOf(meta: unknown): AppDisplay {
+  return isRecord(meta) && meta[DISPLAY_META_KEY] === "drawer" ? "drawer" : "inline";
+}
+
+// An origin a CSP may name: scheme, host (a leading *. allowed), port. Anything else (a path, a
+// quote, a ";") is dropped, so a resource cannot add directives of its own.
+const ORIGIN = /^https?:\/\/(\*\.)?[a-z0-9.-]+(:\d{1,5})?$/i;
+
+function sources(domains: readonly string[] | undefined, ...always: string[]): string {
+  const list = [...always, ...(domains ?? []).filter((domain) => ORIGIN.test(domain))];
+  return list.length > 0 ? list.join(" ") : "'none'";
+}
+
+/**
+ * The page's HTML under the content security policy its resource asks for (`_meta.ui.csp`), as the
+ * MCP Apps spec maps it: scripts, styles, images, fonts and media only from `resourceDomains`; no
+ * network of its own unless `connectDomains` names it; no frames, no base URL, no forms.
+ */
+export function withCsp(html: string, csp: McpUiResourceCsp | undefined): string {
+  const resources = csp?.resourceDomains;
+  const policy = [
+    "default-src 'none'",
+    `script-src ${sources(resources)}`,
+    `style-src ${sources(resources, "'unsafe-inline'")}`,
+    `img-src ${sources(resources, "data:", "blob:")}`,
+    `font-src ${sources(resources, "data:")}`,
+    `media-src ${sources(resources, "data:", "blob:")}`,
+    `connect-src ${sources(csp?.connectDomains)}`,
+    `frame-src ${sources(csp?.frameDomains)}`,
+    `base-uri ${sources(csp?.baseUriDomains)}`,
+    "form-action 'none'",
+  ].join("; ");
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}">`;
+  const head = /<head(\s[^>]*)?>/i.exec(html);
+  return head ? `${html.slice(0, head.index + head[0].length)}${meta}${html.slice(head.index + head[0].length)}` : `${meta}${html}`;
+}

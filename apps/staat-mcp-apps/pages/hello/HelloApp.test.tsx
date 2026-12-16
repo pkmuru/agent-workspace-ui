@@ -13,7 +13,10 @@ const hello = (greeting: string): CallToolResult => ({
 });
 
 function renderPage(host: Partial<AppHost>) {
-  const value: AppHost = { toolInput: undefined, toolResult: undefined, cancelled: false, callTool: vi.fn(), openLink: vi.fn(), ...host };
+  const value: AppHost = {
+    toolInput: undefined, toolResult: undefined, cancelled: false, callTool: vi.fn(), openLink: vi.fn(),
+    displayMode: "inline", availableDisplayModes: ["inline"], requestDisplayMode: vi.fn(), ...host,
+  };
   render(
     <MantineProvider theme={theme}>
       <AppHostContext.Provider value={value}>
