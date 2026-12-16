@@ -20,6 +20,14 @@ export interface ApiConfig {
    * and the chat shows no MCP apps.
    */
   mcpServerUrl: string;
+  /**
+   * The agent's name for the MCP server: its key in the agent's MCP client config
+   * (langchain-mcp-adapters' MultiServerMCPClient). The agent puts it before every tool of the
+   * server (tool_name_prefix): the model sees and calls hello_greet as staat_hello_greet. The chat
+   * shows a tool call's MCP app by it, and the Tool catalog shows the name the agent sees. Empty:
+   * the agent uses the tools' own names (tool_name_prefix off).
+   */
+  mcpServerKey: string;
   /** The tool catalog pages (Backends, Tools). */
   catalog: {
     /**
@@ -63,6 +71,7 @@ export const apiConfig: ApiConfig = {
   // The MCP server's own default port is 8000 too; locally run it on 8001
   // (STAAT_MCP__SERVER__PORT=8001) next to our API.
   mcpServerUrl: "http://localhost:8001",
+  mcpServerKey: "staat",
   catalog: {
     liveWaitSeconds: 30,
   },

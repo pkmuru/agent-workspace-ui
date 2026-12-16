@@ -13,6 +13,7 @@ export const config = {
   agentServerUrl,
   apiBaseUrl: trimSlash(apiConfig.apiBaseUrl),
   mcpServerUrl: trimSlash(apiConfig.mcpServerUrl.trim()),
+  mcpServerKey: apiConfig.mcpServerKey.trim(),
   catalog: apiConfig.catalog,
   assistants: apiConfig.assistants,
   m365Agents: { enabled: apiConfig.m365Agents.enabled, relayAssistant: apiConfig.m365Agents.relayAssistant.trim() },

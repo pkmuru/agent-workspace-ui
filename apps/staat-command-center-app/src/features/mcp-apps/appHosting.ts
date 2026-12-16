@@ -21,6 +21,17 @@ export interface AppPage {
   display: AppDisplay;
 }
 
+/**
+ * The resource of the app that shows a call's result, among the MCP server's tools that have one
+ * (MCP tool name -> resource). The agent calls a tool by its own name after its key for the server
+ * (`serverKey`): `staat_hello_greet` is the tool `hello_greet`. Only that name matches, so another
+ * server's tool of the same name (`crm_hello_greet`) never does.
+ */
+export function appUriFor(callName: string, appTools: ReadonlyMap<string, string>, serverKey: string): string | undefined {
+  const prefix = serverKey ? `${serverKey}_` : "";
+  return callName.startsWith(prefix) ? appTools.get(callName.slice(prefix.length)) : undefined;
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 

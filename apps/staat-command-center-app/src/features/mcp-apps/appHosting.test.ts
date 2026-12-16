@@ -1,9 +1,29 @@
 import { describe, expect, it } from "vitest";
 import type { ToolCallView } from "@/lib/agent-server/agentTypes";
-import { displayOf, mayCall, toolResultOf, withCsp } from "./appHosting";
+import { appUriFor, displayOf, mayCall, toolResultOf, withCsp } from "./appHosting";
 
 const call = (fields: Partial<ToolCallView>): ToolCallView => ({
   id: "c1", name: "hello_greet", argsText: "{}", args: { name: "Ada" }, status: "complete", declined: false, ...fields,
+});
+
+describe("appUriFor", () => {
+  const tools = new Map([["hello_greet", "ui://staat/hello"], ["staat_insights", "ui://staat/insights"]]);
+
+  it("finds the tool the agent calls by its key for the server and the tool's own name", () => {
+    expect(appUriFor("staat_hello_greet", tools, "staat")).toBe("ui://staat/hello");
+    expect(appUriFor("staat_staat_insights", tools, "staat")).toBe("ui://staat/insights"); // a tool named staat_insights
+    expect(appUriFor("staat_orders_get", tools, "staat")).toBeUndefined();
+  });
+
+  it("matches nothing else: not another server's tool of the same name, nor the bare name", () => {
+    expect(appUriFor("crm_hello_greet", tools, "staat")).toBeUndefined();
+    expect(appUriFor("hello_greet", tools, "staat")).toBeUndefined();
+  });
+
+  it("takes the tools' own names from an agent that does not prefix them", () => {
+    expect(appUriFor("hello_greet", tools, "")).toBe("ui://staat/hello");
+    expect(appUriFor("staat_hello_greet", tools, "")).toBeUndefined();
+  });
 });
 
 describe("mayCall", () => {

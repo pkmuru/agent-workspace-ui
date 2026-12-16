@@ -6,6 +6,7 @@ import type { Check } from "@/features/catalog/spec/checks";
 import { type Section, SECTION_LABELS } from "@/features/catalog/spec/fields";
 import type { NotServed } from "@/features/catalog/spec/served";
 import { buildRequest, type RequestPreview } from "@/features/catalog/spec/template";
+import { config } from "@/config";
 import { CodePreview } from "@/ui/CodePreview";
 import { CopyIcon, Panel, StateBadge } from "@/ui/entryUi";
 import { CATALOG_STATE_HINTS, pretty } from "./catalogUi";
@@ -108,7 +109,10 @@ function servedAnnotations(served: Record<string, unknown>): Record<string, unkn
  * the API serves. Nothing of it is put together here.
  */
 export function AgentView({ spec, check }: { spec: Record<string, unknown>; check: ToolCheckState }) {
+  // As the MCP server lists it (and the tools/list entry to copy), and as the agent names it to the
+  // model: its key for the server first (config.mcpServerKey).
   const name = `${String(spec.group ?? "")}_${String(spec.name ?? "")}`;
+  const agentName = config.mcpServerKey ? `${config.mcpServerKey}_${name}` : name;
   const served = check.data?.served;
   const description = served && typeof served.description === "string" ? served.description : "";
   const app = typeof spec.app === "string" && spec.app ? spec.app : null;
@@ -129,7 +133,12 @@ export function AgentView({ spec, check }: { spec: Record<string, unknown>; chec
             <Text size="xs">Turned off: agents do not see this tool at all.</Text>
           </Alert>
         )}
-        <Text ff="monospace" fw={700} size="sm" style={{ overflowWrap: "anywhere" }}>{name}</Text>
+        <Text ff="monospace" fw={700} size="sm" style={{ overflowWrap: "anywhere" }}>{agentName}</Text>
+        {agentName !== name && (
+          <Text size="xs" c="dimmed">
+            The MCP server lists it as <Code fz="xs">{name}</Code>; the agent puts its name for the server first.
+          </Text>
+        )}
         {check.data ? (
           <>
             <Text size="sm" style={{ whiteSpace: "pre-wrap", opacity: check.stale ? 0.55 : 1 }} c={description ? undefined : "dimmed"} aria-busy={check.stale}>

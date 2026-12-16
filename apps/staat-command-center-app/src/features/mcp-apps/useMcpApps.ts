@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 import { AuthContext } from "@/auth/AuthContext";
 import { config } from "@/config";
+import { log } from "@/lib/log";
+import { appUriFor } from "./appHosting";
 
 const load = () => import("./mcpAppsClient");
 
@@ -18,13 +20,22 @@ export function useMcpToken() {
 /**
  * The MCP server's tools that have an app (tool name -> its ui:// resource). Asked once and kept
  * for 5 minutes, as the user; an MCP server that can't be reached just means no apps (tool calls
- * show as before).
+ * show as before), with a warning in the console that says why.
  */
 export function useAppTools() {
   const getToken = useMcpToken();
   return useQuery({
     queryKey: KEY.tools,
-    queryFn: async () => (await load()).listAppTools(getToken!),
+    queryFn: async () => {
+      try {
+        const tools = await (await load()).listAppTools(getToken!);
+        log.info("MCP apps: the tools that have one", { url: config.mcpServerUrl, tools: Object.fromEntries(tools) });
+        return tools;
+      } catch (error) {
+        log.warn("MCP apps: could not list the MCP server's tools, so no tool call shows an app", { url: config.mcpServerUrl, error: String(error) });
+        throw error;
+      }
+    },
     enabled: !!config.mcpServerUrl && getToken !== null,
     staleTime: 5 * 60_000,
     retry: false,
@@ -32,13 +43,10 @@ export function useAppTools() {
   });
 }
 
-/**
- * The ui:// resource of the app that shows a tool call's result, or undefined. The agent calls a
- * tool by the name the MCP server lists it under (a catalog tool's `<group>_<name>`, as skills and
- * the agents' prompt name it), so the names match as they are.
- */
+/** The ui:// resource of the app that shows a tool call's result, or undefined (see appUriFor). */
 export function useToolAppUri(callName: string): string | undefined {
-  return useAppTools().data?.get(callName);
+  const tools = useAppTools().data;
+  return tools ? appUriFor(callName, tools, config.mcpServerKey) : undefined;
 }
 
 /** An app's page, read from the MCP server once a minute at most: staat-mcp keeps it as long. */
