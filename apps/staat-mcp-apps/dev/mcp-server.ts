@@ -5,8 +5,9 @@
  * - reads mcp-apps.json from where the built pages are served (MCP_APPS_ORIGIN, else apps.config.ts),
  * - offers every page as a ui:// resource: the page's HTML, read from there, with that origin
  *   allowed for scripts, styles and fonts (`_meta.ui.csp.resourceDomains`),
- * - has two demo tools: hello_greet, whose result the hello page shows, and contacts_search, whose
- *   result the contacts page shows (the sample of an app our chat opens in its side panel).
+ * - has the samples' tools, as the catalog has them: hello_greet and show_contacts call nothing and
+ *   open their page with their arguments (catalog tools without a backend), and contacts_search is
+ *   a data tool without a page, which the contacts page calls itself (the app lists it).
  *
  * Run, from the repository root:
  *   pnpm nx build staat-mcp-apps && pnpm nx preview staat-mcp-apps   # the pages, on :5174
@@ -39,6 +40,14 @@ async function loadManifest(): Promise<McpAppsManifest> {
   return (await (await fetchOk(`${PAGES_ORIGIN}/mcp-apps.json`)).json()) as McpAppsManifest;
 }
 
+/** What staat-mcp answers a catalog tool without a backend: a line for the agent, the arguments for the page. */
+function opened(title: string, args: Record<string, unknown>) {
+  return {
+    content: [{ type: "text" as const, text: `Shown to the user in the app "${title}". What the app shows is not returned here.` }],
+    structuredContent: args,
+  };
+}
+
 function createMcpServer(manifest: McpAppsManifest): McpServer {
   const server = new McpServer({ name: "staat-mcp-apps-dev", version: "0.1.0" });
 
@@ -49,37 +58,44 @@ function createMcpServer(manifest: McpAppsManifest): McpServer {
     }));
   }
 
+  // The catalog's hello_greet (sql/seed_catalog_hello_app.sql of agent-workspace-api): no backend.
   registerAppTool(
     server,
     "hello_greet",
     {
       title: "Say hello",
-      description: "Greets someone by name. The chat shows the greeting in the hello app.",
+      description: "Greets someone by name in the hello app.",
       inputSchema: z.object({ name: z.string().describe("Who to greet") }),
-      outputSchema: z.object({ greeting: z.string(), servedAt: z.string() }),
       _meta: { ui: { resourceUri: HELLO_URI } },
     },
-    async ({ name }) => {
-      const greeting = { greeting: `Hello, ${name}!`, servedAt: new Date().toISOString() };
-      return { content: [{ type: "text", text: greeting.greeting }], structuredContent: greeting };
-    },
+    async (args) => opened("Hello", args),
   );
 
-  // The catalog's contacts_search (sql/seed_catalog_staat.sql of agent-workspace-api), linked to the
-  // contacts app (sql/seed_catalog_contacts_app.sql), on the contacts page's sample clients instead
-  // of the Lookup Service.
+  // The catalog's show_contacts (sql/seed_catalog_contacts_app.sql): no backend; the page searches.
   registerAppTool(
     server,
+    "show_contacts",
+    {
+      title: "Show contacts",
+      description: "Shows the user a contacts browser that searches clients by name or client id.",
+      inputSchema: z.object({ text: z.string().optional().describe("A name or a client id, e.g. gavinski") }),
+      _meta: { ui: { resourceUri: CONTACTS_URI } },
+    },
+    async (args) => opened("Contacts", args),
+  );
+
+  // The catalog's contacts_search (sql/seed_catalog_staat.sql), a data tool without a page, on the
+  // contacts page's sample clients instead of the Lookup Service.
+  server.registerTool(
     "contacts_search",
     {
       title: "Search contacts",
-      description: "Finds clients by name or client id. The chat shows them in the contacts app.",
+      description: "Finds clients by name or client id, with their addresses, phones and accounts.",
       inputSchema: z.object({
         text: z.string().optional().describe("A name or a client id, e.g. gavinski"),
         limit: z.number().int().min(1).max(50).optional().describe("At most this many clients"),
         offset: z.number().int().min(0).optional().describe("Skip this many, for the next page"),
       }),
-      _meta: { ui: { resourceUri: CONTACTS_URI } },
     },
     async (args) => searchClients(args),
   );

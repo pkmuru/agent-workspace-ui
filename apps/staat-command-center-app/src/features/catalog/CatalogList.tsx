@@ -2,7 +2,7 @@ import { ActionIcon, Alert, Badge, Box, Button, Group, Menu, Paper, Select, Skel
 import { IconAlertCircle, IconArrowDown, IconArrowUp, IconCheck, IconCopy, IconDownload, IconPencil, IconPlayerPlay, IconPlus, IconSearch, IconX } from "@tabler/icons-react";
 import { type KeyboardEvent, useMemo, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
-import type { CatalogEntry, CatalogKind } from "@/features/catalog/spec/catalogSchema";
+import { type CatalogEntry, type CatalogKind, opensAppOnly } from "@/features/catalog/spec/catalogSchema";
 import { getRegister } from "./catalogApi";
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
 import { StateBadge, WhoWhen } from "@/ui/entryUi";
@@ -274,7 +274,12 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
                       {kind === "backends" && <Text size="xs" c="dimmed">{usedBy(e.name)}</Text>}
                       {kind === "apps" && <Text size="xs" c="dimmed" lineClamp={1}>{str(e.draft.title)}</Text>}
                     </Table.Td>
-                    {kind === "tools" ? (
+                    {kind === "tools" && opensAppOnly(e.draft) ? (
+                      <Table.Td>
+                        <Text size="sm" c="dimmed">None</Text>
+                        <Text size="xs" c="dimmed">Opens the app <Text span ff="monospace" inherit>{str(e.draft.app)}</Text></Text>
+                      </Table.Td>
+                    ) : kind === "tools" ? (
                       <Table.Td>
                         <Group gap={6} wrap="nowrap">
                           <Text size="sm" ff="monospace">{str(e.draft.backend)}</Text>
@@ -306,7 +311,7 @@ export function CatalogList({ route, go, canEdit }: { route: CatalogRoute; go: G
                         <Tooltip label={canEdit ? "Edit" : "Open in the editor"}>
                           <ActionIcon variant="subtle" color="gray" onClick={() => edit(e.name)} aria-label={`Edit ${e.name}`}><IconPencil size={16} /></ActionIcon>
                         </Tooltip>
-                        {kind === "tools" && (
+                        {kind !== "backends" && (
                           <Tooltip label="Test">
                             <ActionIcon variant="subtle" color="gray" onClick={() => preview(e.name, true)} aria-label={`Test ${e.name}`}><IconPlayerPlay size={16} /></ActionIcon>
                           </Tooltip>

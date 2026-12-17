@@ -33,9 +33,14 @@ export function searchClients(args: Record<string, unknown>): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
 }
 
-/** contacts_search for "gavinski", two clients at a time, as a chat would show it. */
+/** show_contacts called with "gavinski", as a chat would show it: a tool without a backend answers with its arguments. */
 export const contactsMock: AppMock = {
   toolInput: { text: "gavinski" },
-  toolResult: searchClients({ text: "gavinski" }),
-  callTool: (_tool, args) => searchClients(args),
+  toolResult: {
+    content: [{ type: "text", text: 'Shown to the user in the app "Contacts". What the app shows is not returned here.' }],
+    structuredContent: { text: "gavinski" },
+  },
+  // The page's own calls: contacts_search on the sample clients.
+  callTool: (tool, args) =>
+    tool === "contacts_search" ? searchClients(args) : { content: [{ type: "text", text: `${tool} is not a tool this app may call.` }], isError: true },
 };

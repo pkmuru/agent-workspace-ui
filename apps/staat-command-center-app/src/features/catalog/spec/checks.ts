@@ -11,7 +11,7 @@
  * description is that the agent reads, the classification) comes from POST
  * /api/catalog/tools/check while the user types: see withApiProblems.
  */
-import { APP_DESCRIPTION_MAX, APP_DISPLAYS, APP_TITLE_MAX, CATALOG_NAME, DESCRIPTION_MAX, SPEC_JSON_MAX, TOOL_NAME_MAX, TOOL_SECTION_MAX, TOOL_TEXT_SECTIONS, type CatalogEntry, type PublishedCatalog, type ToolTextSection } from "./catalogSchema";
+import { APP_DESCRIPTION_MAX, APP_DISPLAYS, APP_TITLE_MAX, APP_TOOLS_MAX, CALL_FIELDS, CATALOG_NAME, DESCRIPTION_MAX, NO_CALL, SPEC_JSON_MAX, TOOL_NAME_MAX, TOOL_SECTION_MAX, TOOL_TEXT_SECTIONS, callFieldFilled, opensAppOnly, type CatalogEntry, type PublishedCatalog, type ToolTextSection } from "./catalogSchema";
 import { httpUrl } from "./appResource";
 import { compileJmesPath } from "./jmespath";
 import { notServedReason } from "./served";
@@ -85,7 +85,7 @@ export interface ToolCheckContext {
 function whyNotServed(tool: CatalogEntry, ctx: ToolCheckContext): string | null {
   if (!tool.published) return `${tool.name} is not published.`;
   if (!ctx.tools || !ctx.backends || !ctx.published) return null;
-  return notServedReason("tools", tool.name, { tools: ctx.tools, backends: ctx.backends, published: ctx.published })?.message ?? null;
+  return notServedReason("tools", tool.name, { tools: ctx.tools, backends: ctx.backends, apps: ctx.apps, published: ctx.published })?.message ?? null;
 }
 
 /**
@@ -137,7 +137,10 @@ export function toolChecks(spec: Record<string, unknown>, ctx: ToolCheckContext 
   else if (spec.description.length > DESCRIPTION_MAX) add({ level: "error", field: "description", message: `Description has ${withCommas(spec.description.length)} characters: at most ${withCommas(DESCRIPTION_MAX)}.` });
   sectionChecks(spec, toolName, ctx, add);
 
-  if (typeof spec.backend !== "string" || !spec.backend) add({ level: "error", field: "backend", message: "No backend chosen." });
+  const appOnly = opensAppOnly(spec);
+  if (appOnly) {
+    // It calls nothing: its arguments go to its app, which fetches what it shows.
+  } else if (typeof spec.backend !== "string" || !spec.backend) add({ level: "error", field: "backend", message: "No backend chosen." });
   else if (ctx.backends) {
     const backend = ctx.backends.find((b) => b.name === spec.backend);
     if (!backend) add({ level: "error", field: "backend", message: `The backend ${spec.backend} does not exist.` });
@@ -165,6 +168,43 @@ export function toolChecks(spec: Record<string, unknown>, ctx: ToolCheckContext 
       if (typeof name === "string" && !defined.has(name)) add({ level: "error", field: "input_schema", message: `"${name}" is required but not defined.` });
     }
   }
+
+  if (appOnly) appOnlyChecks(spec, add);
+  else callChecks(spec, ctx, add);
+
+  if (typeof spec.app === "string" && spec.app && ctx.apps) {
+    const app = ctx.apps.find((a) => a.name === spec.app);
+    if (!app) add({ level: "error", field: "app", message: `The app ${spec.app} does not exist.` });
+    else if (!app.published) add({ level: "warning", field: "app", message: `The app ${spec.app} is not published: the tool cannot be published.` });
+  }
+
+  if (JSON.stringify(spec).length > SPEC_JSON_MAX) add({ level: "error", field: "", message: "This tool is too large to save. Shorten the argument schema or the templates." });
+  return checks;
+}
+
+/**
+ * A tool without a backend: it needs the app it opens, and none of the call's fields, which the
+ * MCP server would refuse (the editor's "None" backend clears them; JSON may not).
+ */
+function appOnlyChecks(spec: Record<string, unknown>, add: (c: Omit<Check, "id">) => void) {
+  if (typeof spec.app !== "string" || !spec.app) {
+    add({ level: "error", field: "app", message: "A tool without a backend opens an app: choose it under App." });
+  }
+  for (const field of CALL_FIELDS) {
+    if (!callFieldFilled(spec, field)) continue;
+    add({
+      level: "error", field, message: `${field} is only for a tool with a backend: this one makes no call.`,
+      fix: { label: `Remove ${field}`, apply: (s) => ({ ...s, [field]: NO_CALL[field] }) },
+    });
+  }
+}
+
+/** The call to the backend and what is done with its answer. */
+function callChecks(spec: Record<string, unknown>, ctx: ToolCheckContext, add: (c: Omit<Check, "id">) => void) {
+  const schema = spec.input_schema;
+  const properties = isObject(schema) && isObject(schema.properties) ? schema.properties : {};
+  const defined = new Set(Object.keys(properties));
+  if (typeof spec.method !== "string" || !spec.method) add({ level: "error", field: "method", message: "Choose the HTTP method." });
 
   // Call
   const path = typeof spec.path === "string" ? spec.path : "";
@@ -237,11 +277,6 @@ export function toolChecks(spec: Record<string, unknown>, ctx: ToolCheckContext 
       if (problem) add({ level: "error", field: "select", message: `Not a valid JMESPath expression: ${problem}` });
     }
   }
-  if (typeof spec.app === "string" && spec.app && ctx.apps) {
-    const app = ctx.apps.find((a) => a.name === spec.app);
-    if (!app) add({ level: "error", field: "app", message: `The app ${spec.app} does not exist.` });
-    else if (!app.published) add({ level: "warning", field: "app", message: `The app ${spec.app} is not published: the tool cannot be published.` });
-  }
   if (Array.isArray(spec.errors)) {
     spec.errors.forEach((rule, i) => {
       if (!isObject(rule)) return;
@@ -251,9 +286,6 @@ export function toolChecks(spec: Record<string, unknown>, ctx: ToolCheckContext 
       if (typeof rule.message !== "string" || !rule.message.trim()) add({ level: "error", field: `errors.${i}.message`, message: "The message for the agent is empty." });
     });
   }
-
-  if (JSON.stringify(spec).length > SPEC_JSON_MAX) add({ level: "error", field: "", message: "This tool is too large to save. Shorten the argument schema or the templates." });
-  return checks;
 }
 
 export interface BackendCheckContext {
@@ -262,8 +294,13 @@ export interface BackendCheckContext {
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 
-/** An app of the App catalog: a page the MCP server fetches from html_url. */
-export function appChecks(spec: Record<string, unknown>, ctx: BackendCheckContext = {}): Check[] {
+export interface AppCheckContext extends BackendCheckContext {
+  /** The Tool catalog, to say whether the tools the page may call exist and are published. */
+  tools?: readonly CatalogEntry[];
+}
+
+/** An app of the App catalog: a page the MCP server fetches from html_url, and the tools it may call. */
+export function appChecks(spec: Record<string, unknown>, ctx: AppCheckContext = {}): Check[] {
   const { checks, add } = collector();
   for (const error of ctx.jsonErrors ?? []) add({ level: "error", field: error.field, message: `Invalid JSON: ${error.message}` });
   nameChecks(spec, "name", "Name", add);
@@ -283,6 +320,25 @@ export function appChecks(spec: Record<string, unknown>, ctx: BackendCheckContex
   }
   if (spec.display !== undefined && !(APP_DISPLAYS as readonly unknown[]).includes(spec.display)) {
     add({ level: "error", field: "display", message: `Shown must be ${APP_DISPLAYS.join(" or ")}.` });
+  }
+
+  if (spec.tools !== undefined && !Array.isArray(spec.tools)) add({ level: "error", field: "tools", message: "Tools the page may call must be a list of tool names." });
+  const tools = Array.isArray(spec.tools) ? spec.tools : [];
+  if (tools.length > APP_TOOLS_MAX) add({ level: "error", field: "tools", message: `The page may call at most ${APP_TOOLS_MAX} tools; it lists ${tools.length}.` });
+  for (const tool of tools) {
+    if (typeof tool !== "string" || !CATALOG_NAME.test(tool)) { add({ level: "error", field: "tools", message: `${JSON.stringify(tool)} is not a tool name.` }); continue; }
+    const entry = ctx.tools?.find((t) => t.name === tool);
+    if (ctx.tools && !entry) add({ level: "error", field: "tools", message: `The tool ${tool} does not exist.` });
+    else if (entry && !entry.published) add({ level: "warning", field: "tools", message: `The tool ${tool} is not published: the app cannot be published.` });
+    else if (entry && (entry.published ?? entry.draft).app === spec.name) {
+      add({
+        level: "warning", field: "tools", message: `${tool} opens this app, so the page may call it anyway. Listed here, each needs the other published first.`,
+        fix: { label: `Remove ${tool}`, apply: (s) => {
+          const rest = (Array.isArray(s.tools) ? s.tools : []).filter((t) => t !== tool);
+          return { ...s, tools: rest.length ? rest : undefined };
+        } },
+      });
+    }
   }
   return checks;
 }

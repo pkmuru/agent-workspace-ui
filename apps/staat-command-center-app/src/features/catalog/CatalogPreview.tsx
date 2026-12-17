@@ -2,10 +2,12 @@ import { Alert, Anchor, Badge, Button, Code, Drawer, Group, Skeleton, Stack, Tex
 import { ApiError } from "@staat-app/api-client/http";
 import { IconCopy, IconHistory, IconPencil, IconPlayerPlay } from "@tabler/icons-react";
 import { useRef } from "react";
-import type { CatalogKind } from "@/features/catalog/spec/catalogSchema";
+import { type CatalogKind, opensAppOnly } from "@/features/catalog/spec/catalogSchema";
 import { appChecks, backendChecks, toolChecks, withApiProblems } from "@/features/catalog/spec/checks";
 import { type Section, sectionOf } from "@/features/catalog/spec/fields";
 import { notServedReason } from "@/features/catalog/spec/served";
+import { OPEN_APP_STARTER } from "@/features/catalog/spec/starters";
+import { AppTestPanel } from "@/features/catalog/test-panel/AppTestPanel";
 import { TEST_PANEL_ID, TestPanel } from "@/features/catalog/test-panel/TestPanel";
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
 import { StateBadge, WhoWhen } from "@/ui/entryUi";
@@ -79,7 +81,7 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
   const { draft, published, state } = entry.data;
   const checks = (kind === "tools"
     ? withApiProblems(toolChecks(draft, { backends: backends.data, apps: apps.data, tools: tools.data, published: publishedCatalog.data }), toolCheck.data?.problems ?? [])
-    : kind === "apps" ? appChecks(draft)
+    : kind === "apps" ? appChecks(draft, { tools: tools.data })
     : backendChecks(draft, {}))
     .map((check) => ({ ...check, source: "check" as const }));
   const notServed = publishedCatalog.data && tools.data && backends.data
@@ -93,7 +95,12 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
         {draft.enabled === false && <Badge size="sm" variant="outline" color="gray" radius="sm">off</Badge>}
         {kind === "tools" && draft.mode === "sse" && <Badge size="sm" variant="light" color="gray" radius="sm">SSE</Badge>}
       </Group>
-      {kind === "tools" ? (
+      {kind === "tools" && opensAppOnly(draft) ? (
+        <Text size="sm">
+          Calls nothing: opens the app{" "}
+          <Anchor component="button" type="button" ff="monospace" size="sm" onClick={() => go({ ...emptyCatalogRoute("apps"), preview: str(draft.app) })}>{str(draft.app)}</Anchor>
+        </Text>
+      ) : kind === "tools" ? (
         <Text size="sm">
           Calls <Code>{str(draft.method)} {str(draft.path)}</Code> on{" "}
           <Anchor component="button" type="button" ff="monospace" size="sm" onClick={() => previewBackend(str(draft.backend))}>{str(draft.backend)}</Anchor>
@@ -114,7 +121,7 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
 
       <Group gap="xs">
         <Button size="xs" leftSection={<IconPencil size={14} />} onClick={() => edit()}>{canEdit ? "Edit" : "Open in the editor"}</Button>
-        {kind === "tools" && <Button size="xs" variant="default" leftSection={<IconPlayerPlay size={14} />} onClick={showTest}>Test</Button>}
+        {kind !== "backends" && <Button size="xs" variant="default" leftSection={<IconPlayerPlay size={14} />} onClick={showTest}>Test</Button>}
         <Tooltip label={readOnly} disabled={canEdit}>
           <Button size="xs" variant="default" leftSection={<IconCopy size={14} />} disabled={!canEdit}
             onClick={() => go({ ...emptyCatalogRoute(kind), newFrom: "copy", from: name })}>
@@ -136,7 +143,10 @@ function PreviewBody({ kind, name, test, go, canEdit, openSkill }: { kind: Catal
         </>
       ) : kind === "apps" ? (
         <>
-          <UsedByPanel tools={toolsUsing(tools.data ?? [], name, "app")} what="app" onOpen={previewTool} />
+          <UsedByPanel tools={toolsUsing(tools.data ?? [], name, "app")} what="app" onOpen={previewTool}
+            onAddTool={() => go({ ...emptyCatalogRoute("tools"), newFrom: OPEN_APP_STARTER, from: name })} addToolDisabled={canEdit ? undefined : readOnly} />
+          <AppTestPanel name={name} published={published} changed={state === "changed"} openers={toolsUsing(tools.data ?? [], name, "app")} focusOnMount={test}
+            onTestTool={(tool) => go({ ...emptyCatalogRoute("tools"), preview: tool, test: true })} />
           <AppHostPanel spec={draft} />
         </>
       ) : (

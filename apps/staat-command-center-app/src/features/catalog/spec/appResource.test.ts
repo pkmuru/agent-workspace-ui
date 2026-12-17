@@ -25,6 +25,12 @@ describe("an app as hosts get it", () => {
     expect(resource._meta).toEqual({ ui: { csp: { resourceDomains: ["https://apps.example.com"] } }, "staat/display": "drawer" });
   });
 
+  it("lists the tools the page may call, when it may call any", () => {
+    const resource = appResource({ name: "contacts", title: "Contacts", html_url: "https://apps.example.com/contacts/index.html", tools: ["contacts_search"] });
+    expect(resource._meta).toEqual({ ui: { csp: { resourceDomains: ["https://apps.example.com"] } }, "staat/tools": ["contacts_search"] });
+    expect(appResource({ name: "x", title: "X", html_url: "https://apps.example.com/x/index.html", tools: [] })._meta).not.toHaveProperty("staat/tools");
+  });
+
   it("takes only absolute http(s) page URLs", () => {
     expect(pageOrigin("http://localhost:5174/hello/index.html")).toBe("http://localhost:5174");
     expect(pageOrigin("ftp://apps.example.com/x")).toBeNull();

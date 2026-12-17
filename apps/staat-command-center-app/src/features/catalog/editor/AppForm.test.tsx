@@ -3,15 +3,23 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
+import type { CatalogEntry } from "@/features/catalog/spec/catalogSchema";
 import { APP_STARTERS } from "@/features/catalog/spec/starters";
+import { fieldDomId } from "@/features/catalog/spec/fields";
 import { AppBasics } from "./AppForm";
 
 /** The app form on a spec it edits, as the editor holds it; `onSpec` gets the latest. */
+const catalogTool = (name: string, published: boolean): CatalogEntry => ({
+  name, draft: { name }, published: published ? { name } : null, state: published ? "published" : "draft",
+  updatedBy: "u", updatedByName: "", updatedAt: "2026-12-01T10:00:00Z", publishedBy: null, publishedByName: null, publishedAt: null, agentDescription: null,
+});
+const TOOLS = [catalogTool("contacts_search", true), catalogTool("insights_get", false)];
+
 function Harness({ isNew = false, onSpec = () => {}, start = {} }: { isNew?: boolean; onSpec?: (spec: Record<string, unknown>) => void; start?: Record<string, unknown> }) {
   const [spec, setSpec] = useState<Record<string, unknown>>({ ...APP_STARTERS[0].build(""), ...start });
   return (
     <MantineProvider env="test">
-      <AppBasics spec={spec} errorOf={() => undefined} setJsonError={() => {}} canEdit isNew={isNew}
+      <AppBasics spec={spec} errorOf={() => undefined} setJsonError={() => {}} canEdit isNew={isNew} tools={TOOLS}
         set={(key, value) => setSpec((prev) => {
           const next = { ...prev, [key]: value };
           onSpec(next);
@@ -55,5 +63,21 @@ describe("App form", () => {
   it("keeps the name of a saved app", () => {
     render(<Harness />);
     expect(screen.getByLabelText("Name")).toHaveAttribute("readonly");
+  });
+
+  it("chooses the tools the page may call from the Tool catalog, and leaves none out of the spec", async () => {
+    let spec: Record<string, unknown> = {};
+    render(<Harness onSpec={(s) => (spec = s)} />);
+    await userEvent.click(document.getElementById(fieldDomId("tools"))!);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["contacts_search", "insights_get (not published)"]);
+    await userEvent.click(screen.getByRole("option", { name: "contacts_search" }));
+    expect(spec.tools).toEqual(["contacts_search"]);
+    await userEvent.click(document.getElementById(fieldDomId("tools"))!.parentElement!.querySelector("button")!);
+    expect(spec.tools).toBeUndefined();
+  });
+
+  it("keeps showing a listed tool the catalog no longer has", () => {
+    render(<Harness start={{ tools: ["orders_gone"] }} />);
+    expect(screen.getAllByText("orders_gone (not in the Tool catalog)").length).toBeGreaterThan(0);
   });
 });

@@ -52,6 +52,22 @@ describe("why a published entry is not served", () => {
     expect(unservedTools(ctx).map((t) => t.name)).toEqual(["orders_off", "reports_get", "drafts_get", "gone_get"]);
   });
 
+  it("names the app as the reason for a tool without a backend", () => {
+    const opens = (name: string, app: string) => entry(`show_${name}`, { group: "show", name, app, enabled: true });
+    const hello = { name: "hello", enabled: true };
+    const apps = [entry("hello", hello), entry("off", { name: "off", enabled: false }), entry("drafty", null)];
+    const withApps = {
+      tools: [opens("hello", "hello"), opens("off", "off"), opens("drafty", "drafty"), opens("gone", "gone")],
+      backends,
+      apps,
+      published: { ...published, tools: [{ group: "show", name: "hello", app: "hello" }], apps: [hello] },
+    };
+    expect(notServedReason("tools", "show_hello", withApps)).toBeNull();
+    expect(notServedReason("tools", "show_off", withApps)?.message).toBe("Its app off is turned off, so the MCP server does not serve show_off.");
+    expect(notServedReason("tools", "show_drafty", withApps)?.message).toBe("Its app drafty is not published, so the MCP server cannot serve show_drafty.");
+    expect(notServedReason("tools", "show_gone", withApps)?.message).toBe("Its app gone does not exist, so the MCP server cannot serve show_gone.");
+  });
+
   it("names the reason for an app", () => {
     const hello = { name: "hello", enabled: true };
     const apps = [entry("hello", hello), entry("off", { name: "off", enabled: false }), entry("broken", { name: "broken", enabled: true })];

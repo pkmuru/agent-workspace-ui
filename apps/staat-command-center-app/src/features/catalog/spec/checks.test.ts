@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CatalogEntry } from "./catalogSchema";
 import { AppSpecSchema, ToolSpecSchema, BackendSpecSchema } from "./catalogSchema";
 import { appChecks, backendChecks, toolChecks, withApiProblems } from "./checks";
-import { APP_STARTERS, BACKEND_STARTERS, TOOL_STARTERS, copyName } from "./starters";
+import { APP_STARTERS, BACKEND_STARTERS, TOOL_STARTERS, copyName, toolOpeningApp } from "./starters";
 
 const entry = (name: string, published: boolean): CatalogEntry => ({
   name,
@@ -121,6 +121,39 @@ describe("tool checks", () => {
   it("checks names, description, schema and select", () => {
     const checks = toolChecks(tool({ name: "Get", description: "", input_schema: { type: "string" }, select: "items[?" }));
     expect(checks.map((c) => c.field)).toEqual(expect.arrayContaining(["name", "description", "input_schema", "select"]));
+  });
+});
+
+describe("tool checks: a tool without a backend", () => {
+  const appTool = (fields: Record<string, unknown> = {}) => ({ ...toolOpeningApp({ name: "contacts", spec: { title: "Contacts" } }), ...fields });
+
+  it("starts complete and valid from an app", () => {
+    const spec = appTool();
+    expect(ToolSpecSchema.parse(spec)).toEqual(spec);
+    expect(spec).toMatchObject({ group: "show", name: "contacts", app: "contacts", action_type: "READ" });
+    expect("backend" in JSON.parse(JSON.stringify(spec))).toBe(false);
+    expect(messages(toolChecks(spec, { apps: [entry("contacts", true)] }))).toEqual([]);
+  });
+
+  it("needs the app it opens", () => {
+    expect(messages(toolChecks(appTool({ app: undefined })))).toEqual(["app: A tool without a backend opens an app: choose it under App."]);
+    expect(messages(toolChecks(appTool(), { apps: [entry("contacts", false)] }))).toEqual(["app: The app contacts is not published: the tool cannot be published."]);
+  });
+
+  it("refuses the fields of a call, and offers to remove each", () => {
+    const checks = toolChecks(appTool({ method: "GET", path: "/x", query: { a: 1 }, headers: {}, select: "id", errors: [{ status: 404, message: "x" }], mode: "sse" }));
+    expect(checks.map((c) => c.field)).toEqual(["method", "path", "query", "select", "errors", "mode"]);
+    const fixed = checks.reduce((spec, check) => check.fix!.apply(spec), appTool({ method: "GET", path: "/x", query: { a: 1 }, select: "id", errors: [{ status: 404, message: "x" }], mode: "sse" }) as Record<string, unknown>);
+    expect(messages(toolChecks(fixed))).toEqual([]);
+  });
+
+  it("does not ask for a path, nor for its arguments to be used in one", () => {
+    const spec = appTool({ input_schema: { type: "object", properties: { email: { type: "string" } }, required: ["email"] } });
+    expect(messages(toolChecks(spec))).toEqual([]);
+  });
+
+  it("describes the app it opens for the agent", () => {
+    expect(toolOpeningApp({ name: "hello", spec: { title: "Hello", description: "Greets someone." } }).description).toBe('Show the user the app "Hello" in the chat. Greets someone.');
   });
 });
 
@@ -260,6 +293,24 @@ describe("app checks", () => {
       "html_url: The page is served over http: fine on your machine, but a host served over https blocks its scripts.",
     ]);
     expect(appChecks(app({ html_url: "http://localhost:5174/hello/index.html" }))).toEqual([]);
+  });
+
+  it("checks the tools the page may call against the Tool catalog", () => {
+    const tools = [entry("contacts_search", true), entry("insights_get", false), { ...entry("show_hello", true), published: { app: "hello" } }];
+    expect(messages(appChecks(app({ tools: ["contacts_search"] }), { tools }))).toEqual([]);
+    expect(messages(appChecks(app({ tools: ["insights_get", "orders_gone", "Bad"] }), { tools }))).toEqual([
+      "tools: The tool insights_get is not published: the app cannot be published.",
+      "tools: The tool orders_gone does not exist.",
+      'tools: "Bad" is not a tool name.',
+    ]);
+    expect(messages(appChecks(app({ tools: Array.from({ length: 21 }, (_, i) => `t${i}`) })))).toEqual(["tools: The page may call at most 20 tools; it lists 21."]);
+  });
+
+  it("warns about listing a tool that opens the app, and offers to remove it", () => {
+    const tools = [entry("contacts_search", true), { ...entry("show_hello", true), published: { app: "hello" } }];
+    const [check] = appChecks(app({ tools: ["show_hello"] }), { tools });
+    expect(check.message).toBe("show_hello opens this app, so the page may call it anyway. Listed here, each needs the other published first.");
+    expect(check.fix!.apply(app({ tools: ["show_hello"] }))).not.toHaveProperty("tools", expect.anything());
   });
 });
 

@@ -83,7 +83,7 @@ All settings are TypeScript files in `src/config/`:
 | File | What it holds |
 |---|---|
 | `auth.config.ts` | MSAL `clientId`, `tenantId`, `agentScopes` (Agent Server), `apiScopes` (our API), `mcpScopes` (the MCP server, for catalog tests; empty = no token, only for an MCP server without auth), `redirectUri` |
-| `api.config.ts` | `agentServerUrl`, `apiBaseUrl` (our API), `mcpServerUrl` (the MCP server: `POST /catalog/test`, `GET /health`, and `/mcp` for the chat's MCP apps; empty = the catalog pages work without testing and without the "live" check, and the chat shows no apps), `catalog.liveWaitSeconds` (how long to watch the MCP server after a publish, default 30), which assistants to offer (`include` / `exclude` by assistant id or graph id), `m365Agents` (`enabled`, and `relayAssistant`: the assistant that relays chats to Microsoft 365 agents; see My Agents), thread list size, `debugTools` (event inspector) |
+| `api.config.ts` | `agentServerUrl`, `apiBaseUrl` (our API), `mcpServerUrl` (the MCP server: `POST /catalog/test`, `GET /health`, and `/mcp` for the chat's MCP apps; empty = the catalog pages work without testing and without the "live" check, and the chat shows no apps), `mcpServerKey` (the agent's name for the MCP server, default `staat`: the agent calls its tool `hello_greet` `staat_hello_greet`; see "MCP apps in the chat"), `catalog.liveWaitSeconds` (how long to watch the MCP server after a publish, default 30), which assistants to offer (`include` / `exclude` by assistant id or graph id), `m365Agents` (`enabled`, and `relayAssistant`: the assistant that relays chats to Microsoft 365 agents; see My Agents), thread list size, `debugTools` (event inspector) |
 | `agents.config.ts` | Logo (optional), colour and starter prompts per graph id or assistant id. Names and descriptions come from the server. |
 
 Look and feel is shared with the MCP apps, in the `brand` library (`libs/brand/src/`): the UBS
@@ -259,7 +259,8 @@ place.
   edit, test (in the preview), duplicate. An empty catalog shows the three steps (add a backend,
   add a tool, test and publish) with the first button.
 - **New**: always from a complete example (REST GET by id, REST POST with a JSON body, SSE text
-  stream, or a copy of an existing tool; for backends one starter per sign-in mode).
+  stream, or a copy of an existing tool; for backends one starter per sign-in mode). **Open an
+  app** starts a tool without a backend that opens the chosen app (see "App catalog").
 - **Import from OpenAPI** (New tool): paste or upload an OpenAPI 3 spec (JSON or YAML). The page
   lists all its endpoints by tag, with a search; choosing one shows the tool it becomes (our API
   reads and converts the spec, and stores nothing). Create draft saves that one tool. Its backend
@@ -284,6 +285,10 @@ place.
   tool's description; the agents' prompt and the register use them. The tools list shows the
   action type, and **Register** (next to New tool) downloads every published tool and skill with
   these fields as YAML or JSON, for review.
+- **A tool without a backend** (Backend: **None**) calls nothing: the MCP server answers it with
+  its arguments, and the host shows them in its **App**, which it needs. Choosing None empties the
+  Call and Response fields. The agent calls such a tool when the user should see the app; the app
+  fetches what it shows itself (see "App catalog").
 - **Test**: a form from `input_schema` (pre-filled from the last values for that tool, kept in
   `localStorage`, else defaults and examples; a pre-filled value follows the schema while you have
   not changed it, each argument's `examples` are offered as chips, and "Reset to examples" brings
@@ -292,7 +297,10 @@ place.
   **request preview** (the MCP server's template rules), Run
   (Ctrl/Cmd+Enter), the result or the error with what to do next, the trace (request, status,
   response or SSE events, request id), "Copy as curl" (secrets stay redacted) and **Try select**
-  (JMESPath on the received response, in the browser, with "Use this").
+  (JMESPath on the received response, in the browser, with "Use this"). A tool that names an app
+  offers **Show in the app** after a run: the published app opens below with the run's arguments
+  and result, as in the chat. A tool without a backend makes no request: **Open the app** opens it
+  with the arguments at once.
 - **Backend editor**: the same pattern; checks for the URL, scopes, and that `api_key_ref` is the
   NAME of a secret on the MCP server, never the key; the tools that use it.
 - **Saving and publishing**: Save draft (Ctrl/Cmd+S), an "Unsaved changes" badge and a warning
@@ -309,10 +317,26 @@ tool's result. It is the same list, preview, editor, history and publish as the 
 (`?catalog=apps`). An app has a name (the MCP server offers it as `ui://staat/<name>`), a title,
 an optional description, the URL of the deployed page (its host must be in the API's
 `catalog.allowed_hosts`), **Shown** (where the chat shows it at first: inline, or in the drawer)
-and Enabled. Beside the editor: its checks, the tools that use it, and
-**How a host sees it** (the resource and its content security policy). A tool names its app in its
-Response section; our API refuses to publish a tool whose app is not published, and to unpublish or
-delete an app a tool uses.
+**Tools the page may call** (the tools it fetches its data with, through the chat; see below) and
+Enabled. Beside the editor: its checks, the tools that use it (with **Add a tool that opens this
+app**), the **Test** and **How a host sees it** (the resource and its content security policy). A
+tool names its app in its Response section; our API refuses to publish a tool whose app is not
+published, an app that lists a tool that is not, and to unpublish or delete an app a tool uses.
+
+An app is opened only by a tool that names it. Two kinds:
+
+- **A data tool with an app**: a tool with a backend whose result the app shows.
+- **A tool that opens the app** (no backend): it calls nothing, and the app gets its arguments,
+  such as a contact's email, and fetches what it shows by calling the tools it may call. The data
+  tools stay as they are, for the agent's own lookups and for other apps, so adding an app changes
+  no existing tool. `show_contacts` and the contacts app are the sample
+  (agent-workspace-api's `sql/seed_catalog_contacts_app.sql`).
+
+**Test** opens the published app with arguments typed as JSON (pre-filled from the examples of the
+first tool that opens it), as a tool without a backend would, in the chat's own sandbox and without
+the agent: inline or as in the side panel, with the page's tool calls listed (allowed, refused or
+failed, and how long they took). An unpublished app cannot be tested: the MCP server offers only
+published apps, and a draft differs from what the test shows.
 
 ## MCP apps in the chat
 
@@ -326,17 +350,18 @@ do (`src/features/mcp-apps/`):
   move it either way ("Open in the side panel", "Show it here"), and the page can ask too (the
   MCP Apps display modes: inline or fullscreen).
 - **How.** The chat lists the MCP server's tools once, as the user (the MCP token, `mcpServerUrl`),
-  to know which have an app. A tool call shows one when its name is one of them: the agent calls a
-  catalog tool by the name it is served under, `<group>_<name>` (`contacts_search`), as skills
-  and the agents' prompt name it. The chat reads
+  to know which have an app. The agent names each tool with its name for the MCP server first
+  (langchain-mcp-adapters' `tool_name_prefix`): it calls `hello_greet` `staat_hello_greet`.
+  `mcpServerKey` is that name, so a call matches exactly one MCP tool. The chat reads
   the app's page from the MCP server and runs it in a sandboxed iframe with an origin of its own
   (no access to the chat, its storage or the sign-in), under the CSP the resource asks for. It
   hands the page the call's arguments and result as the agent streamed them.
 - **The page's tool calls** go to the MCP server as the user, not through the agent, so the agent
-  never asks for approval. A page may therefore call only the tools linked to its app (their
-  **App** in the Tool catalog); the chat refuses any other.
-- **Needs.** `mcpServerUrl` and `mcpScopes` set, and the chat's origin in the MCP server's
-  `server.cors_origins`. Without them, or when the MCP server
+  never asks for approval. A page may therefore call only the tools its app lists (**Tools the
+  page may call**, which the MCP server sends with the page as `_meta["staat/tools"]`) and the
+  tools that open it; the chat refuses any other.
+- **Needs.** `mcpServerUrl` and `mcpScopes` set, `mcpServerKey` matching the agent, and the
+  chat's origin in the MCP server's `server.cors_origins`. Without them, or when the MCP server
   cannot be reached, tool calls show as before. The MCP client loads with the first tool call of a
   chat (to list the tools), not with the chat's first page.
 

@@ -122,7 +122,7 @@ describe("Response: the app that shows the result", () => {
   });
 
   function ResponseHarness({ onSpec, start = {} }: { onSpec: (spec: Record<string, unknown>) => void; start?: Record<string, unknown> }) {
-    const [spec, setSpec] = useState<Record<string, unknown>>({ group: "hello", name: "greet", ...start });
+    const [spec, setSpec] = useState<Record<string, unknown>>({ group: "hello", name: "greet", backend: "demo", ...start });
     return (
       <MantineProvider env="test">
         <ResponseSection spec={spec} errorOf={() => undefined} setJsonError={() => {}} canEdit isNew={false} onTrySelect={() => {}}
@@ -159,6 +159,36 @@ describe("Response: the app that shows the result", () => {
     render(<ResponseHarness onSpec={() => {}} start={{ app: "gone" }} />);
     expect(field("app")).toHaveValue("gone (not in the App catalog)");
   });
+
+  it("needs the app, and has no select or error rules, for a tool without a backend", () => {
+    render(<ResponseHarness onSpec={() => {}} start={{ backend: undefined, app: "hello" }} />);
+    expect(screen.getByText(/This tool has no backend, so it needs one/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Select (JMESPath)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Error messages for the agent")).not.toBeInTheDocument();
+  });
+});
+
+describe("A tool without a backend", () => {
+  it("is chosen as the backend None, which empties the call", async () => {
+    let spec: Record<string, unknown> = {};
+    render(<BasicsHarness onSpec={(s) => (spec = s)} start={{ backend: "orders", method: "POST", path: "/orders", query: { a: 1 }, select: "id", errors: [{ status: 404, message: "x" }] }} />);
+    await userEvent.click(field("backend"));
+    await userEvent.click(screen.getByRole("option", { name: "None: opens an app, calls nothing" }));
+    expect(JSON.parse(JSON.stringify(spec))).toEqual({
+      group: "orders", name: "get", description: "Get one order.", mode: "rest", sse: null, query: null, body: null, headers: null, select: null, errors: [],
+    });
+    expect(screen.getByText(/This tool calls nothing/)).toBeInTheDocument();
+  });
+
+  it("has no call to edit", () => {
+    render(
+      <MantineProvider>
+        <CallSection spec={{ group: "show", name: "contacts", app: "contacts" }} errorOf={() => undefined} setJsonError={() => {}} canEdit isNew={false} options={OPTIONS} set={() => {}} />
+      </MantineProvider>,
+    );
+    expect(screen.getByText(/This tool has no backend, so it makes no call/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Path")).not.toBeInTheDocument();
+  });
 });
 
 describe("Basics: classification", () => {
@@ -190,7 +220,7 @@ describe("Basics: classification", () => {
 
 describe("Call: context variables", () => {
   function CallHarness({ onSpec }: { onSpec: (spec: Record<string, unknown>) => void }) {
-    const [spec, setSpec] = useState<Record<string, unknown>>({ method: "POST", path: "/orders", input_schema: { type: "object", properties: {} } });
+    const [spec, setSpec] = useState<Record<string, unknown>>({ backend: "orders", method: "POST", path: "/orders", input_schema: { type: "object", properties: {} } });
     return (
       <MantineProvider>
         <CallSection spec={spec} errorOf={() => undefined} setJsonError={() => {}} canEdit isNew={false} options={OPTIONS}

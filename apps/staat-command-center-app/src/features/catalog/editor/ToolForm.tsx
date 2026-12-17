@@ -3,7 +3,7 @@ import { IconAlertTriangle, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArgChips, CATALOG_STATE_HINTS, JsonField, besideOthers, insertAtCursor } from "@/features/catalog/catalogUi";
 import { StateBadge } from "@/ui/entryUi";
-import { ACTION_TYPES, type CatalogEntry, type CatalogOptions, DESCRIPTION_MAX, HTTP_METHODS, TOOL_NAME_MAX, TOOL_SECTION_MAX, type ToolTextSection } from "@/features/catalog/spec/catalogSchema";
+import { ACTION_TYPES, type CatalogEntry, type CatalogOptions, DESCRIPTION_MAX, HTTP_METHODS, NO_CALL, opensAppOnly, TOOL_NAME_MAX, TOOL_SECTION_MAX, type ToolTextSection } from "@/features/catalog/spec/catalogSchema";
 import { ANNOTATION_KEYS, SECTION_TEXT_LABELS } from "@/features/catalog/spec/checks";
 import { fieldDomId } from "@/features/catalog/spec/fields";
 import { PROPERTY_TYPES, type PropertyRow, type SchemaModel, emptyRow, exampleToText, fromSchema, listable, textToExample, textToValue, toSchema, valueToText } from "@/features/catalog/spec/schemaProperties";
@@ -21,6 +21,8 @@ export interface FormProps {
 
 const mono = { input: { fontFamily: "var(--mantine-font-family-monospace)" } };
 const str = (value: unknown) => (typeof value === "string" ? value : "");
+/** The Backend select's "None": not a catalog name, so no backend can be called that. */
+const NO_BACKEND = "(none)";
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 
 /** The argument names of a spec's input_schema. */
@@ -170,9 +172,19 @@ export function BasicsSection({ spec, set, errorOf, isNew, canEdit, backends, to
   const toolName = `${group}_${name}`;
   const description = str(spec.description);
   const annotations = isObject(spec.annotations) ? spec.annotations : {};
+  const appOnly = opensAppOnly(spec);
   const backendName = str(spec.backend);
   const backend = backends?.find((b) => b.name === backendName);
   const backendUrl = backend ? str((backend.published ?? backend.draft).base_url) : "";
+  const chooseBackend = (value: string | null) => {
+    // None: the tool calls nothing, so the call's fields go (an app-only tool must not have them).
+    if (value === NO_BACKEND) for (const [key, empty] of Object.entries(NO_CALL)) set(key, empty);
+    else if (appOnly && value) {
+      set("backend", value);
+      set("method", "GET");
+      set("path", "/");
+    } else set("backend", value ?? "");
+  };
 
   const setAnnotation = (key: string, value: unknown) => {
     const next = { ...annotations };
@@ -211,10 +223,15 @@ export function BasicsSection({ spec, set, errorOf, isNew, canEdit, backends, to
       <ClassificationFields spec={spec} set={set} errorOf={errorOf} canEdit={canEdit} options={options} />
 
       <Stack gap={4}>
-        <Select id={fieldDomId("backend")} label="Backend" description="The service this tool calls. The test and the MCP server use its published version."
-          placeholder={backends?.length ? "Choose a backend" : "No backends yet"} searchable value={backendName || null}
-          data={(backends ?? []).map((b) => ({ value: b.name, label: `${b.name}${b.published ? "" : " (not published)"}` }))}
-          onChange={(v) => set("backend", v ?? "")} error={errorOf("backend")} disabled={!canEdit} styles={mono} nothingFoundMessage="No such backend" />
+        <Select id={fieldDomId("backend")} label="Backend" description="The service this tool calls. The test and the MCP server use its published version. None: the tool only opens an app."
+          placeholder={backends?.length ? "Choose a backend" : "No backends yet"} searchable value={appOnly ? NO_BACKEND : backendName || null}
+          data={[{ value: NO_BACKEND, label: "None: opens an app, calls nothing" }, ...(backends ?? []).map((b) => ({ value: b.name, label: `${b.name}${b.published ? "" : " (not published)"}` }))]}
+          onChange={chooseBackend} error={errorOf("backend")} disabled={!canEdit} styles={mono} nothingFoundMessage="No such backend" />
+        {appOnly && (
+          <Text size="xs" c="dimmed">
+            This tool calls nothing. The agent calls it when the user should see its app (Response): the app gets the arguments and fetches what it shows itself, with the tools it may call (App catalog).
+          </Text>
+        )}
         {backend && (
           <Group gap="xs" wrap="nowrap">
             <StateBadge hints={CATALOG_STATE_HINTS} state={backend.state} size="xs" />
@@ -440,6 +457,7 @@ export function CallSection({ spec, set, errorOf, setJsonError, canEdit, options
   const args = argumentNames(spec);
   const context = options?.contextVariables;
   const pathRef = useRef<HTMLInputElement>(null);
+  if (opensAppOnly(spec)) return <NoCall />;
   const sse = isObject(spec.sse) ? spec.sse : null;
   const mode = spec.mode === "sse" ? "sse" : "rest";
 
@@ -511,6 +529,18 @@ export function CallSection({ spec, set, errorOf, setJsonError, canEdit, options
   );
 }
 
+/** The Call section of a tool without a backend. */
+function NoCall() {
+  return (
+    <Alert variant="light" color="gray" p="sm">
+      <Text size="sm">
+        This tool has no backend, so it makes no call. The MCP server answers it with its arguments, and the host shows them in its app (Response). The app fetches what it shows itself, by calling the tools it may call (App catalog).
+      </Text>
+      <Text size="sm" mt={6}>To make it call a service, choose a backend under Basics.</Text>
+    </Alert>
+  );
+}
+
 // ---- 4. Response ----------------------------------------------------------------------------
 
 export function ResponseSection({ spec, set, errorOf, canEdit, onTrySelect, apps, onOpenApp }: FormProps & {
@@ -522,6 +552,7 @@ export function ResponseSection({ spec, set, errorOf, canEdit, onTrySelect, apps
   const rules = Array.isArray(spec.errors) ? (spec.errors as Record<string, unknown>[]) : [];
   const setRule = (i: number, key: string, value: unknown) => set("errors", rules.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
   const select = typeof spec.select === "string" ? spec.select : "";
+  const appOnly = opensAppOnly(spec);
   const appName = str(spec.app);
   const app = apps?.find((a) => a.name === appName);
   // An app the catalog no longer has stays choosable, so the field shows what the spec says.
@@ -530,9 +561,12 @@ export function ResponseSection({ spec, set, errorOf, canEdit, onTrySelect, apps
   return (
     <Stack gap="md">
       <Stack gap={4}>
-        <Select id={fieldDomId("app")} label="App (optional)" styles={mono} clearable searchable value={appName || null} data={appOptions}
-          description="A page of the App catalog that shows the result. Hosts that show MCP apps open it with the tool's result; others show the result as text."
-          placeholder={apps?.length ? "None: the result as text" : "No apps in the App catalog"} nothingFoundMessage="No such app"
+        <Select id={fieldDomId("app")} label={appOnly ? "App" : "App (optional)"} styles={mono} clearable={!appOnly} searchable value={appName || null} data={appOptions}
+          withAsterisk={appOnly}
+          description={appOnly
+            ? "The page this tool opens: hosts that show MCP apps open it with the tool's arguments. This tool has no backend, so it needs one."
+            : "A page of the App catalog that shows the result. Hosts that show MCP apps open it with the tool's result; others show the result as text."}
+          placeholder={apps?.length ? (appOnly ? "Choose the app" : "None: the result as text") : "No apps in the App catalog"} nothingFoundMessage="No such app"
           onChange={(v) => set("app", v ?? undefined)} error={errorOf("app")} disabled={!canEdit} />
         {app && (
           <Group gap="xs" wrap="nowrap">
@@ -543,6 +577,9 @@ export function ResponseSection({ spec, set, errorOf, canEdit, onTrySelect, apps
         )}
       </Stack>
 
+      {appOnly ? (
+        <Text size="sm" c="dimmed">There is no backend answer to reshape or errors to translate: the tool answers with its arguments.</Text>
+      ) : <>
       <Box>
         <TextInput id={fieldDomId("select")} label="Select (JMESPath)" styles={mono} value={select} error={errorOf("select")}
           placeholder="{id: id, status: status, amount: total.amount}"
@@ -582,6 +619,7 @@ export function ResponseSection({ spec, set, errorOf, canEdit, onTrySelect, apps
           </Button>
         </Stack>
       </Box>
+      </>}
     </Stack>
   );
 }

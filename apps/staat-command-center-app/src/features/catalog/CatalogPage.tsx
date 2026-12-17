@@ -26,7 +26,8 @@ export function McpStatus() {
   const published = usePublishedCatalog(!!config.mcpServerUrl);
   const tools = useCatalogList("tools");
   const backends = useCatalogList("backends");
-  const unserved = published.data && tools.data && backends.data ? unservedTools({ tools: tools.data, backends: backends.data, published: published.data }) : [];
+  const apps = useCatalogList("apps");
+  const unserved = published.data && tools.data && backends.data ? unservedTools({ tools: tools.data, backends: backends.data, apps: apps.data, published: published.data }) : [];
   const unservedNote = unserved.length > 0
     ? ` Published but not served: ${unserved.map((t) => `${t.name} (${t.reason.message})`).join("; ")}`
     : "";

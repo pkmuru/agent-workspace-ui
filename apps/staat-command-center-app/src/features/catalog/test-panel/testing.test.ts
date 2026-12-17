@@ -1,7 +1,7 @@
 import { ApiError } from "@staat-app/api-client/http";
 import { describe, expect, it } from "vitest";
 import { McpHttpError, McpUnreachableError } from "@/features/catalog/mcpApi";
-import { argFields, argsToSend, explainFailure, explainOutcome, initialArgs, loadRememberedArgs, problemField, rememberArgs, seededArgs, selectInput, syncSuggested } from "./testing";
+import { appOnlyResult, argFields, argsToSend, explainFailure, explainOutcome, initialArgs, loadRememberedArgs, problemField, rememberArgs, seededArgs, selectInput, syncSuggested, toolCallResult } from "./testing";
 
 const schema = {
   type: "object",
@@ -186,5 +186,20 @@ describe("Try select input", () => {
     const body = { ok: true, result: { answer: "Hi", followups: [] }, trace: { ...trace, sse_events: [] } };
     expect(selectInput(body, { sse: { decoder: "text" } }, false)).toEqual({ ok: true, data: { answer: "Hi", followups: [] } });
     expect(selectInput(body, { sse: { decoder: "text" } }, true).ok).toBe(false);
+  });
+});
+
+describe("what an app gets from a test", () => {
+  it("is the arguments, for a tool without a backend, as the MCP server answers it", () => {
+    expect(appOnlyResult("Contacts", { text: "gavinski" })).toEqual({
+      content: [{ type: "text", text: 'Shown to the user in the app "Contacts". What the app shows is not returned here.' }],
+      structuredContent: { text: "gavinski" },
+    });
+  });
+
+  it("is the run's result as text, and as JSON when it is an object", () => {
+    expect(toolCallResult({ clients: [] })).toEqual({ content: [{ type: "text", text: '{"clients":[]}' }], structuredContent: { clients: [] } });
+    expect(toolCallResult([1, 2])).toEqual({ content: [{ type: "text", text: "[1,2]" }] });
+    expect(toolCallResult("plain")).toEqual({ content: [{ type: "text", text: "plain" }] });
   });
 });

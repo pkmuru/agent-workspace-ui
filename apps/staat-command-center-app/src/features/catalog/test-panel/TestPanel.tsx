@@ -1,6 +1,7 @@
 import { Alert, Anchor, Badge, Box, Button, Code, Group, Kbd, Loader, NumberInput, SegmentedControl, Select, Stack, Switch, Table, Text, TextInput, Textarea, Tooltip } from "@mantine/core";
 import { useHotkeys } from "@mantine/hooks";
 import { IconAlertCircle, IconCheck, IconPlayerPlay, IconPlayerStop, IconRefresh, IconTerminal2 } from "@tabler/icons-react";
+import type { CallToolResult } from "@modelcontextprotocol/client";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { config } from "@/config";
@@ -9,14 +10,16 @@ import { pretty } from "@/features/catalog/catalogUi";
 import { CopyIcon, Panel } from "@/ui/entryUi";
 import { RequestPreviewView } from "@/features/catalog/Inspector";
 import { type TestOutcome, runCatalogTest } from "@/features/catalog/mcpApi";
-import type { CatalogEntry, SseEvent, TestTrace } from "@/features/catalog/spec/catalogSchema";
+import { type CatalogEntry, opensAppOnly, type SseEvent, type TestTrace } from "@/features/catalog/spec/catalogSchema";
+import { appUri } from "@/features/catalog/spec/appResource";
+import { AppPreview } from "@/features/mcp-apps/AppPreview";
 import { curlCommand } from "@/features/catalog/spec/curl";
 import { searchJmesPath } from "@/features/catalog/spec/jmespath";
 import { exampleToText, sameJson } from "@/features/catalog/spec/schemaProperties";
 import { buildRequest, contextPlaceholders } from "@/features/catalog/spec/template";
 import { useCatalogOptions } from "@/features/catalog/useCatalog";
 import { CodePreview } from "@/ui/CodePreview";
-import { type ArgField, type TestProblem, argFields, argsToSend, explainFailure, explainOutcome, initialArgs, loadRememberedArgs, rememberArgs, seededArgs, selectInput, syncSuggested } from "./testing";
+import { type ArgField, type TestProblem, appOnlyResult, argFields, argsToSend, explainFailure, explainOutcome, initialArgs, loadRememberedArgs, rememberArgs, seededArgs, selectInput, syncSuggested, toolCallResult } from "./testing";
 import classes from "@/features/catalog/catalog.module.css";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -228,6 +231,8 @@ function TrySelect({ data, current, onUse, canEdit }: { data: unknown; current: 
 // ---- Panel ----------------------------------------------------------------------------------
 
 interface RunResult {
+  /** The arguments it ran with. */
+  args: Record<string, unknown>;
   outcome?: TestOutcome;
   problem: TestProblem | null;
   /** The spec that ran, for Try select. */
@@ -275,6 +280,8 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
   const [elapsed, setElapsed] = useState(0);
   const [result, setResult] = useState<RunResult | null>(null);
   const abort = useRef<AbortController | null>(null);
+  // The tool's app, opened with a run's arguments and result (a new `run` is a new page).
+  const [inApp, setInApp] = useState<{ app: string; args: Record<string, unknown>; result: CallToolResult; run: number } | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -309,7 +316,22 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
     return () => window.clearInterval(id);
   }, [running]);
 
+  const appOnly = opensAppOnly(spec);
+  const appName = typeof spec.app === "string" ? spec.app : "";
+  const showInApp = useCallback((args: Record<string, unknown>, result: CallToolResult) => {
+    setInApp((prev) => ({ app: appName, args, result, run: (prev?.run ?? 0) + 1 }));
+    requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  }, [appName]);
+
   const run = useCallback(async () => {
+    if (appOnly) {
+      // Nothing to call: the MCP server answers with the arguments, and the app shows them.
+      if (!appName) return;
+      rememberArgs(toolName, values);
+      setResult(null);
+      showInApp(args, appOnlyResult(appName, args));
+      return;
+    }
     if (running || !config.mcpServerUrl) return;
     if (request.missing.length > 0) {
       // The MCP server would refuse the call: go to the empty argument instead.
@@ -323,6 +345,7 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
     setElapsed(0);
     const started = performance.now();
     const ran = spec;
+    setInApp(null);
     try {
       // The MCP server runs a tool as our API serves it (the description finished, without the
       // fields only an author writes), so our API turns this spec into that first.
@@ -330,18 +353,18 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
       const outcome = await runCatalogTest(served, args, getMcpToken, controller.signal);
       const problem = explainOutcome(outcome, { mcpScopesConfigured: config.msal.mcpScopes.length > 0 });
       onFieldProblems(problem?.problems.filter((p) => p.field) ?? []);
-      setResult({ outcome, problem, spec: ran, source, ms: Math.round(performance.now() - started), at: new Date() });
+      setResult({ args, outcome, problem, spec: ran, source, ms: Math.round(performance.now() - started), at: new Date() });
     } catch (error) {
       if (controller.signal.aborted) return;
       const problem = explainFailure(error, { mcpServerUrl: config.mcpServerUrl, origin: window.location.origin });
       onFieldProblems(problem.problems.filter((p) => p.field));
-      setResult({ problem, spec: ran, source, ms: Math.round(performance.now() - started), at: new Date() });
+      setResult({ args, problem, spec: ran, source, ms: Math.round(performance.now() - started), at: new Date() });
     } finally {
       setRunning(false);
       abort.current = null;
       requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
     }
-  }, [running, request.missing, toolName, values, spec, args, getApiToken, getMcpToken, onFieldProblems, source]);
+  }, [appOnly, appName, showInApp, running, request.missing, toolName, values, spec, args, getApiToken, getMcpToken, onFieldProblems, source]);
 
   useHotkeys([["mod+Enter", () => void run()]], []);
 
@@ -354,7 +377,9 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
     <Panel title="Test" id={TEST_PANEL_ID}>
       <Stack gap="sm" ref={rootRef}>
         <Text size="xs" c="dimmed">
-          Runs the tool for real: the MCP server calls {backendName ? <b>{backendName}</b> : "the backend"} as you ({user.name}), with your permissions.
+          {appOnly
+            ? <>Makes no request: a tool without a backend answers with its arguments, and its app {appName ? <b>{appName}</b> : ""} shows them below, as in a chat. The page's own tool calls run as you ({user.name}).</>
+            : <>Runs the tool for real: the MCP server calls {backendName ? <b>{backendName}</b> : "the backend"} as you ({user.name}), with your permissions.</>}
         </Text>
         <SegmentedControl size="xs" fullWidth value={source} onChange={(v) => setSource(v as "draft" | "published")}
           data={[
@@ -396,12 +421,14 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
           </Stack>
         )}
 
-        <Box>
-          <Text size="sm" fw={700} mb={4}>Request preview</Text>
-          <RequestPreviewView request={request} backendKnown={!!backendSpec} />
-        </Box>
+        {!appOnly && (
+          <Box>
+            <Text size="sm" fw={700} mb={4}>Request preview</Text>
+            <RequestPreviewView request={request} backendKnown={!!backendSpec} />
+          </Box>
+        )}
 
-        {!config.mcpServerUrl ? (
+        {!config.mcpServerUrl && !appOnly ? (
           <Alert color="gray" variant="light" p="xs">Testing is off: set mcpServerUrl in src/config/api.config.ts.</Alert>
         ) : (
           <Group gap="xs">
@@ -410,8 +437,8 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
                 Stop
               </Button>
             ) : (
-              <Button leftSection={<IconPlayerPlay size={16} />} onClick={() => void run()} disabled={request.missing.length > 0}>
-                Run test
+              <Button leftSection={<IconPlayerPlay size={16} />} onClick={() => void run()} disabled={appOnly ? !appName : request.missing.length > 0}>
+                {appOnly ? "Open the app" : "Run test"}
               </Button>
             )}
             {running ? (
@@ -473,6 +500,11 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
                   <CopyIcon value={pretty(body?.result ?? null)} label="Copy result" />
                 </Group>
                 <CodePreview text={pretty(body?.result ?? null)} maxLines={20} />
+                {typeof result.spec.app === "string" && result.spec.app && (
+                  <Button size="xs" variant="light" mt={6} onClick={() => showInApp(result.args, toolCallResult(body?.result ?? null))}>
+                    Show in the app {result.spec.app}
+                  </Button>
+                )}
               </Box>
             )}
 
@@ -491,6 +523,15 @@ export const TestPanel = memo(function TestPanel({ draft, published, backends, c
               </Box>
             )}
 
+          </Stack>
+        )}
+
+        {inApp && (
+          <Stack gap="xs" ref={result ? undefined : resultRef}>
+            <Text size="sm" fw={700}>In the app {inApp.app}</Text>
+            {appOnly && <Text size="xs" c="dimmed">The agent gets one line saying the app is shown; the app gets the arguments.</Text>}
+            {/* The published app, as the MCP server serves it: a draft app cannot be opened. */}
+            <AppPreview key={inApp.run} uri={appUri(inApp.app)} title={inApp.app} toolName={toolName} args={inApp.args} result={inApp.result} />
           </Stack>
         )}
       </Stack>

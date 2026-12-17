@@ -2,7 +2,7 @@
  * Complete, valid examples a new backend, tool or app starts from: the developer edits a working
  * spec instead of filling in a blank form.
  */
-import type { AppSpec, BackendSpec, CatalogKind, ToolSpec } from "./catalogSchema";
+import { type AppSpec, type BackendSpec, type CatalogKind, NO_CALL, type ToolSpec } from "./catalogSchema";
 
 export interface Starter<T> {
   id: string;
@@ -209,6 +209,36 @@ export const APP_STARTERS: Starter<AppSpec>[] = [
     build: () => appBase("http://localhost:5174/hello/index.html"),
   },
 ];
+
+/** Where a new tool that opens an app starts ("Open an app", "Add a tool that opens this app"). */
+export const OPEN_APP_STARTER = "open-app";
+
+/**
+ * A tool that opens an app and calls nothing (no backend): `show_<app>`. The agent calls it when
+ * the user should see the app; the app gets its arguments and fetches what it shows itself. The
+ * author adds the arguments the page needs and says when to use it.
+ */
+export function toolOpeningApp(app: { name: string; spec: Record<string, unknown> }): ToolSpec {
+  const title = typeof app.spec.title === "string" && app.spec.title.trim() ? app.spec.title.trim() : app.name;
+  const about = typeof app.spec.description === "string" ? app.spec.description.trim() : "";
+  return {
+    name: app.name,
+    group: "show",
+    description: `Show the user the app "${title}" in the chat.${about ? ` ${about}` : ""}`,
+    use_when: `The user wants to see ${title}.`,
+    not_for: "",
+    prerequisites: "",
+    output: "Only that the app is shown; what it shows is not returned to you.",
+    sensitivity: "",
+    action_type: "READ",
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    enabled: true,
+    input_schema: { type: "object", properties: {} },
+    ...NO_CALL,
+    errors: [],
+    app: app.name,
+  };
+}
 
 /** The starters of a kind. */
 export function startersFor(kind: CatalogKind): Starter<Record<string, unknown>>[] {

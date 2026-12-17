@@ -1,8 +1,8 @@
 import { Alert, Box, Button, Code, Group, Select, SimpleGrid, Stack, Text, Title, UnstyledButton } from "@mantine/core";
-import { IconArrowLeft, IconCopy, IconFileImport } from "@tabler/icons-react";
+import { IconAppWindow, IconArrowLeft, IconCopy, IconFileImport } from "@tabler/icons-react";
 import { useState } from "react";
 import type { CatalogKind } from "@/features/catalog/spec/catalogSchema";
-import { startersFor } from "@/features/catalog/spec/starters";
+import { OPEN_APP_STARTER, startersFor } from "@/features/catalog/spec/starters";
 import { type CatalogRoute, emptyCatalogRoute } from "./catalogRoute";
 import { useCatalogList, useReadOnlyReason } from "./useCatalog";
 import classes from "./catalog.module.css";
@@ -19,6 +19,8 @@ export function StarterChooser({ kind, go, canEdit }: { kind: CatalogKind; go: G
   const [backend, setBackend] = useState<string | null>(null);
   const chosenBackend = backend ?? published[0]?.name ?? backends.data?.[0]?.name ?? null;
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
+  const apps = useCatalogList("apps");
+  const [app, setApp] = useState<string | null>(null);
   const starters = startersFor(kind);
   const label = LABEL[kind];
   const readOnly = useReadOnlyReason();
@@ -42,7 +44,7 @@ export function StarterChooser({ kind, go, canEdit }: { kind: CatalogKind; go: G
         (backends.data ?? []).length === 0 ? (
           <Alert color="yellow" variant="light" title="Add a backend first">
             <Stack gap="xs" align="flex-start">
-              <Text size="sm">A tool calls a backend; there is none in the catalog yet.</Text>
+              <Text size="sm">A tool calls a backend; there is none in the catalog yet. A tool that only opens an app needs none: see "Open an app" below.</Text>
               <Button size="xs" onClick={() => go({ ...emptyCatalogRoute("backends"), newFrom: "1" })} disabled={!canEdit}>Add a backend</Button>
             </Stack>
           </Alert>
@@ -71,6 +73,20 @@ export function StarterChooser({ kind, go, canEdit }: { kind: CatalogKind; go: G
               <Code fz="xs" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>openapi.yaml → GET /orders/{"{id}"}</Code>
             </Stack>
           </UnstyledButton>
+        )}
+        {kind === "tools" && (
+          <Box className={classes.starter}>
+            <Stack gap={6}>
+              <Group gap={6}><IconAppWindow size={16} /><Text fw={700}>Open an app</Text></Group>
+              <Text size="sm" c="dimmed">A tool without a backend: the agent calls it to show the user an app of the App catalog, which gets its arguments and fetches its own data.</Text>
+              <Group gap="xs" wrap="nowrap">
+                <Select placeholder={apps.data?.length ? "Choose an app" : "No apps yet"} value={app} onChange={setApp} searchable style={{ flex: 1 }} size="xs"
+                  data={(apps.data ?? []).map((a) => ({ value: a.name, label: `${a.name}${a.published ? "" : " (not published)"}` }))}
+                  disabled={!apps.data?.length} aria-label="App to open" />
+                <Button size="xs" disabled={!app || !canEdit} onClick={() => app && go({ ...emptyCatalogRoute("tools"), newFrom: OPEN_APP_STARTER, from: app })}>Create</Button>
+              </Group>
+            </Stack>
+          </Box>
         )}
         <Box className={classes.starter}>
           <Stack gap={6}>

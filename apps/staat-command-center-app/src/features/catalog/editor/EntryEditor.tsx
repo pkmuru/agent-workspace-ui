@@ -15,7 +15,8 @@ import { diffLines, summarize } from "@/lib/diff";
 import { type Section, SECTION_LABELS, focusField, sectionOf, sectionsOf } from "@/features/catalog/spec/fields";
 import { sameJson } from "@/features/catalog/spec/schemaProperties";
 import { notServedReason } from "@/features/catalog/spec/served";
-import { copyName, startersFor } from "@/features/catalog/spec/starters";
+import { copyName, OPEN_APP_STARTER, startersFor, toolOpeningApp } from "@/features/catalog/spec/starters";
+import { AppTestPanel } from "@/features/catalog/test-panel/AppTestPanel";
 import { MOD_KEY, TestPanel } from "@/features/catalog/test-panel/TestPanel";
 import { useCatalogActions, useCatalogEntry, useCatalogList, useCatalogOptions, usePublishedCatalog, useReadOnlyReason, useSkillLinks, useToolCheck } from "@/features/catalog/useCatalog";
 import { SplitColumns } from "@/ui/SplitColumns";
@@ -55,6 +56,8 @@ export function EntryEditor({ route, go, canEdit, openSkill }: { route: CatalogR
   const { kind } = route;
   const entry = useCatalogEntry(kind, route.name);
   const copySource = useCatalogEntry(kind, route.newFrom === "copy" ? route.from : null);
+  // "Open an app": a new tool that opens this app (?catalog=tools&new=open-app&from=<app>).
+  const openedApp = useCatalogEntry("apps", kind === "tools" && route.newFrom === OPEN_APP_STARTER ? route.from : null);
   const list = useCatalogList(kind);
   const backends = useCatalogList("backends");
 
@@ -107,6 +110,19 @@ export function EntryEditor({ route, go, canEdit, openSkill }: { route: CatalogR
     initial = kind === "tools"
       ? { ...source, name: copyName(String(source.name ?? ""), (n) => taken.has(`${String(source.group ?? "")}_${n}`)) }
       : { ...source, name: copyName(String(source.name ?? ""), (n) => taken.has(n)) };
+  } else if (kind === "tools" && route.newFrom === OPEN_APP_STARTER) {
+    if (!route.from || openedApp.error) {
+      return <Box p="lg"><Alert color="orange" variant="light" title={route.from ? `Couldn't load the app ${route.from}` : "No app chosen"}>
+        <Stack gap="xs" align="flex-start">
+          {openedApp.error && <Text size="sm">{openedApp.error.message}</Text>}
+          <Button size="xs" variant="light" onClick={() => go({ ...emptyCatalogRoute(kind), newFrom: "1" })}>Choose a starter</Button>
+        </Stack>
+      </Alert></Box>;
+    }
+    if (!openedApp.data || list.isPending) return <EditorSkeleton />;
+    const taken = new Set((list.data ?? []).map((e) => e.name));
+    const tool = toolOpeningApp({ name: openedApp.data.name, spec: openedApp.data.published ?? openedApp.data.draft });
+    initial = taken.has(`${tool.group}_${tool.name}`) ? { ...tool, name: copyName(tool.name, (n) => taken.has(`${tool.group}_${n}`)) } : tool;
   } else {
     if (kind === "tools" && backends.isPending) return <EditorSkeleton />;
     const starter = startersFor(kind).find((s) => s.id === route.newFrom);
@@ -226,7 +242,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
   const checks = useMemo(() => {
     let list = kind === "tools"
       ? toolChecks(spec, { backends: backends.data, apps: apps.data, tools: tools.data, published: publishedCatalog.data, jsonErrors: editor.jsonErrors, contextVariables: options.data?.contextVariables })
-      : kind === "apps" ? appChecks(spec, { jsonErrors: editor.jsonErrors })
+      : kind === "apps" ? appChecks(spec, { jsonErrors: editor.jsonErrors, tools: tools.data })
       : backendChecks(spec, { jsonErrors: editor.jsonErrors });
     if (kind === "tools") {
       // What only the API can say, while typing: a draft it cannot read (422), else what publishing would refuse.
@@ -402,7 +418,7 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
       : section === "response" ? <ResponseSection {...formProps} onTrySelect={() => go({ ...route, tab: "edit", test: true })} apps={apps.data} onOpenApp={openApp} />
       : <BasicsSection {...formProps} backends={backends.data} tools={tools.data} options={options.data} onOpenBackend={openBackend} />;
   } else if (kind === "apps") {
-    form = <AppBasics {...formProps} />;
+    form = <AppBasics {...formProps} tools={tools.data} />;
   } else {
     form = section === "auth" ? <BackendAuth {...formProps} /> : section === "advanced" ? <BackendAdvanced {...formProps} /> : <BackendBasics {...formProps} />;
   }
@@ -513,8 +529,18 @@ function EditorBody({ route, go, canEdit, openSkill, entry, initial, takenNames,
                 </>
               ) : (
                 <>
-                  <UsedByPanel tools={usedBy} what={usedByField} onOpen={(tool) => go({ ...emptyCatalogRoute("tools"), name: tool })} />
-                  {kind === "apps" ? <AppHostPanel spec={spec} /> : <BackendRequestPanel spec={spec} />}
+                  <UsedByPanel tools={usedBy} what={usedByField} onOpen={(tool) => go({ ...emptyCatalogRoute("tools"), name: tool })}
+                    onAddTool={kind === "apps" ? () => go({ ...emptyCatalogRoute("tools"), newFrom: OPEN_APP_STARTER, from: savedName }) : undefined}
+                    addToolDisabled={!canEdit ? readOnly : !savedName ? "Save the app first." : undefined} />
+                  {kind === "apps" ? (
+                    <>
+                      {savedName && (
+                        <AppTestPanel name={savedName} published={published} changed={dirty || state === "changed"} openers={usedBy} focusOnMount={route.test}
+                          onTestTool={(tool) => go({ ...emptyCatalogRoute("tools"), name: tool, test: true })} />
+                      )}
+                      <AppHostPanel spec={spec} />
+                    </>
+                  ) : <BackendRequestPanel spec={spec} />}
                 </>
               )}
             </Stack>

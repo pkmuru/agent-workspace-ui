@@ -12,9 +12,10 @@ import { type Section, sectionsOf } from "@/features/catalog/spec/fields";
  *   ?catalog=tools&new=rest-get                      a new tool from that starter (not saved yet)
  *   ?catalog=tools&new=copy&from=orders_get          a new tool, copied
  *   ?catalog=tools&new=openapi[&from=orders]         import one endpoint of an OpenAPI spec (from: the backend)
+ *   ?catalog=tools&new=open-app&from=contacts        a new tool without a backend that opens that app
  *   ?catalog=tools&name=orders_get                   the editor (tab edit, section basics)
  *   …&section=call                                   a section of the form
- *   …&panel=test                                     with the test panel in focus
+ *   …&panel=test                                     with the test panel in focus (a tool's, or an app's)
  *   …&tab=changes | &tab=history[&rev=3]             draft vs published; revisions
  */
 export type EditorTab = "edit" | "changes" | "history";

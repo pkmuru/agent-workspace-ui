@@ -3,7 +3,7 @@ import { AppBridge, type McpUiDisplayMode, type McpUiHostContext, PostMessageTra
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ToolCallView } from "@/lib/agent-server/agentTypes";
 import { log } from "@/lib/log";
-import { type AppPage, mayCall, toolResultOf, withCsp } from "./appHosting";
+import { type AppPage, errorMessage, mayCall, type PageToolCall, toolResultOf, withCsp } from "./appHosting";
 import { callTool } from "./mcpAppsClient";
 import { useAppTools } from "./useMcpApps";
 
@@ -21,6 +21,8 @@ export interface McpAppFrameProps {
   /** The page asks for another place; the answer is where it is now. Absent: inline only. */
   onDisplayMode?: (mode: McpUiDisplayMode) => McpUiDisplayMode;
   getToken: () => Promise<string | undefined>;
+  /** Told of each tool call the page makes (a test of the app lists them). */
+  onToolCall?: (call: PageToolCall) => void;
 }
 
 /**
@@ -28,11 +30,11 @@ export interface McpAppFrameProps {
  *
  * The page runs with an origin of its own (`allow-scripts` without `allow-same-origin`), so it
  * cannot reach the chat, its storage or the sign-in, and under the CSP its resource asks for. It
- * gets the call's arguments and result when it is ready; it may call the tools linked to its app
- * (`mayCall`), which go to the MCP server as the user. Loaded on first use (see ToolApp,
+ * gets the call's arguments and result when it is ready; it may call the tools its app lists and
+ * the tools that open it (`mayCall`), which go to the MCP server as the user. Loaded on first use (see ToolApp,
  * AppPanelView).
  */
-export default function McpAppFrame({ call, page, title, mode, onDisplayMode, getToken }: McpAppFrameProps) {
+export default function McpAppFrame({ call, page, title, mode, onDisplayMode, getToken, onToolCall }: McpAppFrameProps) {
   const iframe = useRef<HTMLIFrameElement>(null);
   const bridgeRef = useRef<AppBridge | null>(null);
   const [height, setHeight] = useState(INLINE_MIN_HEIGHT);
@@ -41,9 +43,9 @@ export default function McpAppFrame({ call, page, title, mode, onDisplayMode, ge
   const appTools = useAppTools().data;
 
   // The bridge is made once per page; what it reads later comes from here.
-  const latest = useRef({ call, mode, onDisplayMode, theme, appTools });
+  const latest = useRef({ call, page, mode, onDisplayMode, onToolCall, theme, appTools });
   useLayoutEffect(() => {
-    latest.current = { call, mode, onDisplayMode, theme, appTools };
+    latest.current = { call, page, mode, onDisplayMode, onToolCall, theme, appTools };
   });
   const hostContext = (): McpUiHostContext => ({
     theme: latest.current.theme,
@@ -64,8 +66,22 @@ export default function McpAppFrame({ call, page, title, mode, onDisplayMode, ge
       void bridge.sendToolResult(toolResultOf(shown));
     };
     bridge.oncalltool = async (params) => {
-      if (!mayCall(params.name, page.uri, latest.current.appTools)) throw new Error(`${params.name} is not a tool of this app.`);
-      return callTool(getToken, params);
+      const { page: shown, appTools: tools, onToolCall: report } = latest.current;
+      if (!mayCall(params.name, shown, tools)) {
+        const message = `${params.name} is not a tool this app may call.`;
+        report?.({ tool: params.name, outcome: "refused", ms: 0, message });
+        throw new Error(message);
+      }
+      const started = performance.now();
+      const ms = () => Math.round(performance.now() - started);
+      try {
+        const result = await callTool(getToken, params);
+        report?.({ tool: params.name, outcome: result.isError ? "error" : "ok", ms: ms(), ...(result.isError ? { message: errorMessage(result) } : {}) });
+        return result;
+      } catch (error) {
+        report?.({ tool: params.name, outcome: "error", ms: ms(), message: error instanceof Error ? error.message : String(error) });
+        throw error;
+      }
     };
     bridge.onopenlink = async ({ url }) => {
       if (/^https?:\/\//i.test(url)) window.open(url, "_blank", "noopener,noreferrer");

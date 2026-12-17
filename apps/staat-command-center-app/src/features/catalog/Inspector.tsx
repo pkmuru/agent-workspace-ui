@@ -239,19 +239,38 @@ export function toolsUsing(tools: readonly CatalogEntry[], name: string, field: 
 }
 
 /** A backend's or app's tools, each a link. */
-export function UsedByPanel({ tools, what = "backend", onOpen }: { tools: readonly CatalogEntry[]; what?: "backend" | "app"; onOpen: (name: string) => void }) {
+export function UsedByPanel({ tools, what = "backend", onOpen, onAddTool, addToolDisabled }: {
+  tools: readonly CatalogEntry[];
+  what?: "backend" | "app";
+  onOpen: (name: string) => void;
+  /** An app: "Add a tool that opens this app", a new tool without a backend. */
+  onAddTool?: () => void;
+  /** Why the user may not add one; absent when they may. */
+  addToolDisabled?: string;
+}) {
   return (
     <Panel title={`Used by ${tools.length === 1 ? "1 tool" : `${tools.length} tools`}`}>
-      {tools.length === 0 ? <Text size="sm" c="dimmed">No tool uses this {what} yet.</Text> : (
-        <Stack gap={4}>
-          {tools.map((t) => (
-            <Group key={t.name} gap="xs" wrap="nowrap">
-              <Anchor component="button" type="button" ff="monospace" size="sm" onClick={() => onOpen(t.name)}>{t.name}</Anchor>
-              <StateBadge hints={CATALOG_STATE_HINTS} state={t.state} size="xs" />
-            </Group>
-          ))}
-        </Stack>
-      )}
+      <Stack gap={6}>
+        {tools.length === 0 ? (
+          <Text size="sm" c="dimmed">
+            No tool uses this {what} yet.{what === "app" ? " Agents open an app only by calling a tool that names it." : ""}
+          </Text>
+        ) : (
+          <Stack gap={4}>
+            {tools.map((t) => (
+              <Group key={t.name} gap="xs" wrap="nowrap">
+                <Anchor component="button" type="button" ff="monospace" size="sm" onClick={() => onOpen(t.name)}>{t.name}</Anchor>
+                <StateBadge hints={CATALOG_STATE_HINTS} state={t.state} size="xs" />
+              </Group>
+            ))}
+          </Stack>
+        )}
+        {onAddTool && (
+          <Tooltip label={addToolDisabled} disabled={!addToolDisabled}>
+            <Button size="xs" variant="light" w="fit-content" onClick={onAddTool} disabled={!!addToolDisabled}>Add a tool that opens this app</Button>
+          </Tooltip>
+        )}
+      </Stack>
     </Panel>
   );
 }

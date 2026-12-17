@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ToolCallView } from "@/lib/agent-server/agentTypes";
-import { appUriFor, displayOf, mayCall, toolResultOf, withCsp } from "./appHosting";
+import { appUriFor, displayOf, errorMessage, mayCall, pageToolsOf, toolResultOf, withCsp } from "./appHosting";
 
 const call = (fields: Partial<ToolCallView>): ToolCallView => ({
   id: "c1", name: "hello_greet", argsText: "{}", args: { name: "Ada" }, status: "complete", declined: false, ...fields,
@@ -27,13 +27,35 @@ describe("appUriFor", () => {
 });
 
 describe("mayCall", () => {
-  const tools = new Map([["contacts_search", "ui://staat/contacts"], ["hello_greet", "ui://staat/hello"]]);
+  // The tools that open an app: show_contacts opens contacts, hello_greet opens hello.
+  const tools = new Map([["show_contacts", "ui://staat/contacts"], ["hello_greet", "ui://staat/hello"]]);
+  const contacts = { uri: "ui://staat/contacts", tools: ["contacts_search"] };
 
-  it("lets a page call only the tools linked to its app", () => {
-    expect(mayCall("contacts_search", "ui://staat/contacts", tools)).toBe(true);
-    expect(mayCall("hello_greet", "ui://staat/contacts", tools)).toBe(false);
-    expect(mayCall("payments_send", "ui://staat/contacts", tools)).toBe(false);
-    expect(mayCall("contacts_search", "ui://staat/contacts", undefined)).toBe(false);
+  it("lets a page call the tools its app lists and the tools that open it", () => {
+    expect(mayCall("contacts_search", contacts, tools)).toBe(true);
+    expect(mayCall("show_contacts", contacts, tools)).toBe(true);
+    expect(mayCall("contacts_search", contacts, undefined)).toBe(true);
+  });
+
+  it("refuses every other tool", () => {
+    expect(mayCall("hello_greet", contacts, tools)).toBe(false);
+    expect(mayCall("payments_send", contacts, tools)).toBe(false);
+    expect(mayCall("show_contacts", { uri: "ui://staat/contacts", tools: [] }, undefined)).toBe(false);
+  });
+});
+
+describe("pageToolsOf", () => {
+  it("takes the names the MCP server lists for the page, and nothing else", () => {
+    expect(pageToolsOf({ "staat/tools": ["contacts_search", 3, "", null, "insights_get"] })).toEqual(["contacts_search", "insights_get"]);
+    expect(pageToolsOf({ "staat/tools": "contacts_search" })).toEqual([]);
+    expect(pageToolsOf(undefined)).toEqual([]);
+  });
+});
+
+describe("errorMessage", () => {
+  it("is the result's text, or a sentence when it has none", () => {
+    expect(errorMessage({ content: [{ type: "text", text: "No such client." }], isError: true })).toBe("No such client.");
+    expect(errorMessage({ content: [], isError: true })).toBe("The tool answered with an error.");
   });
 });
 

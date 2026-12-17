@@ -1,6 +1,6 @@
 import { Alert, Badge, Button, Card, Grid, Group, Stack, Table, Text, TextInput, Title, UnstyledButton } from "@mantine/core";
 import type { CallToolResult } from "@modelcontextprotocol/client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { resultText, useAppHost } from "@/AppHostContext";
 
@@ -18,7 +18,10 @@ const clientSchema = z.object({
 const resultSchema = z.object({ clients: z.array(clientSchema), total: z.number().nullish() });
 type Client = z.infer<typeof clientSchema>;
 
+/** The tool the page fetches clients with. The app lists it as a tool its page may call. */
 const TOOL = "contacts_search";
+/** What the page passes on from the arguments it is opened with (show_contacts': text). */
+const SEARCH_ARGS = ["text", "limit", "offset"] as const;
 /** The Lookup Service's status codes, as far as they are known; others show as they come. */
 const STATUS: Record<string, string> = { A: "Active" };
 /** In the conversation the list stays short; the full view shows every client found. */
@@ -80,14 +83,15 @@ function ClientDetails({ client }: { client: Client }) {
 }
 
 /**
- * The sample of an app that opens in the chat's side panel (its catalog record says `display:
- * drawer`): the clients contacts_search found. In the panel (the MCP Apps "fullscreen" mode) it
- * shows the list beside one client's details, and searches again or loads more by calling the tool
- * through the host; in the conversation, a short list and a way to the full view.
+ * The sample of an app that fetches its own data and opens in the chat's side panel (its catalog
+ * record says `display: drawer`). Its tool, show_contacts, has no backend: the agent calls it with
+ * what to search for, and the page searches with contacts_search, through the host, as the user.
+ * In the panel (the MCP Apps "fullscreen" mode) it shows the list beside one client's details, and
+ * searches again or loads more; in the conversation, a short list and a way to the full view.
  */
 export function ContactsApp() {
   const { toolInput, toolResult, cancelled, callTool, displayMode, availableDisplayModes, requestDisplayMode } = useAppHost();
-  const [latest, setLatest] = useState<{ args: Record<string, unknown>; clients: Client[]; total: number | null | undefined }>();
+  const [shown, setShown] = useState<{ args: Record<string, unknown>; clients: Client[]; total: number | null | undefined }>();
   const [selected, setSelected] = useState<string>();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -95,8 +99,6 @@ export function ContactsApp() {
 
   const full = displayMode === "fullscreen";
   const canMove = availableDisplayModes.includes(full ? "inline" : "fullscreen");
-  const first = resultSchema.safeParse(toolResult?.structuredContent);
-  const shown = latest ?? (first.success ? { args: toolInput ?? {}, ...first.data } : undefined);
 
   async function search(args: Record<string, unknown>, append: boolean) {
     setBusy(true);
@@ -106,7 +108,7 @@ export function ContactsApp() {
       const parsed = resultSchema.safeParse(result.structuredContent);
       if (result.isError || !parsed.success) setError(resultText(result) || `${TOOL} returned no clients.`);
       else {
-        setLatest({ args, clients: append && shown ? [...shown.clients, ...parsed.data.clients] : parsed.data.clients, total: parsed.data.total });
+        setShown((prev) => ({ args, clients: append && prev ? [...prev.clients, ...parsed.data.clients] : parsed.data.clients, total: parsed.data.total }));
         if (!append) setSelected(undefined);
       }
     } catch (e) {
@@ -115,6 +117,15 @@ export function ContactsApp() {
       setBusy(false);
     }
   }
+
+  // The first search, once the host has sent the arguments the page was opened with.
+  const searched = useRef(false);
+  useEffect(() => {
+    if (searched.current || !toolInput || cancelled) return;
+    searched.current = true;
+    const args = Object.fromEntries(SEARCH_ARGS.filter((key) => toolInput[key] !== undefined && toolInput[key] !== "").map((key) => [key, toolInput[key]]));
+    void search(args, false);
+  }, [toolInput, cancelled]);
 
   async function move() {
     try {
@@ -125,8 +136,11 @@ export function ContactsApp() {
   }
 
   if (cancelled) return <Text c="dimmed" p="md">The tool call was cancelled.</Text>;
-  if (toolResult?.isError) return <Alert color="red" variant="light" m="md">{resultText(toolResult) || `${TOOL} failed.`}</Alert>;
-  if (!shown) return <Text c="dimmed" p="md">Waiting for the clients…</Text>;
+  if (toolResult?.isError) return <Alert color="red" variant="light" m="md">{resultText(toolResult) || "The app could not be opened."}</Alert>;
+  if (!shown) {
+    if (error) return <Alert color="red" variant="light" m="md">{error}</Alert>;
+    return <Text c="dimmed" p="md">{toolInput ? "Searching for clients…" : "Waiting for the search…"}</Text>;
+  }
 
   const { clients, total } = shown;
   const more = typeof total === "number" && total > clients.length;

@@ -10,6 +10,8 @@ export const APP_URI_PREFIX = "ui://staat/";
 export const APP_MIME_TYPE = "text/html;profile=mcp-app";
 /** Where our chat shows the app at first, when not inline: staat-mcp's own key beside `ui`. */
 export const APP_DISPLAY_META_KEY = "staat/display";
+/** The tools the page may call, when it lists any: staat-mcp's own key beside `ui`. */
+export const APP_TOOLS_META_KEY = "staat/tools";
 
 export const appUri = (name: string) => `${APP_URI_PREFIX}${name}`;
 
@@ -40,6 +42,7 @@ export function appResource(spec: Record<string, unknown>): Record<string, unkno
     _meta: {
       ui: { csp: { resourceDomains: origin ? [origin] : [] } },
       ...(spec.display === "drawer" ? { [APP_DISPLAY_META_KEY]: "drawer" } : {}),
+      ...(Array.isArray(spec.tools) && spec.tools.length > 0 ? { [APP_TOOLS_META_KEY]: spec.tools } : {}),
     },
   };
 }

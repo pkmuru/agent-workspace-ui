@@ -30,6 +30,8 @@ export const APP_TITLE_MAX = 100;
 export const APP_DESCRIPTION_MAX = 1_024;
 /** Where the chat shows an app at first: in the conversation, or in the panel beside it. */
 export const APP_DISPLAYS = ["inline", "drawer"] as const;
+/** The most tools an app's page may call (the API's limit). */
+export const APP_TOOLS_MAX = 20;
 
 /** apps: the App catalog (MCP apps: pages a tool opens in hosts that show them); the others: the Tool catalog. */
 export type CatalogKind = "backends" | "tools" | "apps";
@@ -91,9 +93,11 @@ export const ToolSpecSchema = z.looseObject({
   annotations: z.record(z.string(), Json).default({}),
   enabled: z.boolean().default(true),
   input_schema: z.record(z.string(), Json).default({ type: "object", properties: {} }),
-  backend: Name,
-  method: z.enum(HTTP_METHODS),
-  path: z.string(),
+  /** Absent: the tool calls nothing and only opens its app (opensAppOnly). */
+  backend: Name.optional(),
+  /** Both only with a backend. */
+  method: z.enum(HTTP_METHODS).optional(),
+  path: z.string().optional(),
   mode: z.enum(["rest", "sse"]).default("rest"),
   sse: SseSpecSchema.nullable().default(null),
   query: z.record(z.string(), Json).nullable().default(null),
@@ -101,10 +105,35 @@ export const ToolSpecSchema = z.looseObject({
   headers: z.record(z.string(), z.string()).nullable().default(null),
   select: z.string().nullable().default(null),
   errors: z.array(ErrorRuleSchema).default([]),
-  /** The app (App catalog) that shows the tool's result; absent for none. */
+  /** The app (App catalog) that shows the tool's result; absent for none. Required without a backend. */
   app: Name.optional(),
 });
 export type ToolSpec = z.infer<typeof ToolSpecSchema>;
+
+/**
+ * A tool without a backend: it calls nothing. The MCP server answers its call with the arguments,
+ * and the host shows them in the tool's app, which fetches what it shows itself. Its spec has no
+ * `backend` key at all; an empty `backend` is a tool whose backend is not chosen yet.
+ */
+export function opensAppOnly(spec: Record<string, unknown>): boolean {
+  return spec.backend === undefined || spec.backend === null;
+}
+
+/** The fields of a tool's call to its backend: a tool without a backend leaves them all empty. */
+export const CALL_FIELDS = ["method", "path", "query", "body", "headers", "select", "errors", "sse", "mode"] as const;
+
+/** Whether a call field holds anything (mode "rest" is the default, so it counts as empty). */
+export function callFieldFilled(spec: Record<string, unknown>, field: (typeof CALL_FIELDS)[number]): boolean {
+  const value = spec[field];
+  if (field === "mode") return value !== undefined && value !== "rest";
+  if (value === undefined || value === null) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "object") return Object.keys(value).length > 0;
+  return true;
+}
+
+/** A tool without a backend: no backend, and every call field empty (undefined: left out of the JSON). */
+export const NO_CALL = { backend: undefined, method: undefined, path: undefined, mode: "rest", sse: null, query: null, body: null, headers: null, select: null, errors: [] } as const;
 
 /**
  * An MCP app: a page that staat-mcp-apps builds, at `html_url`. The MCP server serves it as the
@@ -118,6 +147,8 @@ export const AppSpecSchema = z.looseObject({
   enabled: z.boolean().default(true),
   /** Where the chat shows it at first; absent: inline (the API leaves the default out). */
   display: z.enum(APP_DISPLAYS).optional(),
+  /** The tools its page may call through the chat, as the user; absent: none (the API leaves it out when empty). */
+  tools: z.array(Name).max(APP_TOOLS_MAX).optional(),
 });
 export type AppSpec = z.infer<typeof AppSpecSchema>;
 

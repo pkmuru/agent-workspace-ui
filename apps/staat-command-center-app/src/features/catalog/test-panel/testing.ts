@@ -1,3 +1,4 @@
+import type { CallToolResult } from "@modelcontextprotocol/client";
 import { ApiError } from "@staat-app/api-client/http";
 /*
  * The Test panel's logic: an argument form from input_schema, remembered values, and what a
@@ -114,6 +115,27 @@ export function syncSuggested(
 /** The arguments to send: unset values (undefined, "") left out, as an agent would leave them out. */
 export function argsToSend(values: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined && v !== ""));
+}
+
+// ---- What an app gets ------------------------------------------------------------------------
+
+/**
+ * What the MCP server answers a tool without a backend (staat-mcp catalog/tool.py): a line for the
+ * agent, and the arguments as the JSON its app gets.
+ */
+export function appOnlyResult(title: string, args: Record<string, unknown>): CallToolResult {
+  return {
+    content: [{ type: "text", text: `Shown to the user in the app "${title}". What the app shows is not returned here.` }],
+    structuredContent: args,
+  };
+}
+
+/** A test run's result as a tool call's result: the JSON as text, and as the JSON an app gets when it is an object. */
+export function toolCallResult(result: unknown): CallToolResult {
+  return {
+    content: [{ type: "text", text: typeof result === "string" ? result : JSON.stringify(result) }],
+    ...(isObject(result) ? { structuredContent: result } : {}),
+  };
 }
 
 // ---- What a run means ----------------------------------------------------------------------

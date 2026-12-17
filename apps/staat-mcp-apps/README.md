@@ -4,7 +4,7 @@ Every MCP app is a page of this one Vite app. An MCP app is a UI an MCP server h
 (our own chat app, Microsoft 365 Copilot, Claude, VS Code): a tool names it
 (`_meta.ui.resourceUri = "ui://staat/<page>"`), and the chat shows it in a sandboxed iframe with
 the tool's input and result. The page can call the server's tools through the chat (our chat: only
-the tools linked to its app). It never signs in and holds no token.
+the tools its app lists and the tools that open it). It never signs in and holds no token.
 
 ```
 pages/<page>/        one folder = one MCP app = one endpoint, /<page>/
@@ -21,16 +21,29 @@ apps.config.ts       where the pages are served (publicOrigin), the dev port, th
 mcpAppsManifest.ts   writes dist/mcp-apps.json, the list of pages (dev/mcp-server.ts reads it)
 ```
 
-Two samples: `pages/hello` (the greeting of `hello_greet`, shown inline) and `pages/contacts` (the
-clients `contacts_search` found, shown in the drawer: a short list in the conversation, the list
-beside one client's details in the side panel, with a search that calls the tool again).
+Two samples, both opened by a tool without a backend (it calls nothing and hands the page its
+arguments):
+
+- `pages/hello`: greets the name `hello_greet` was given, inline. A page that only shows what it
+  is opened with, and calls nothing.
+- `pages/contacts`: opened by `show_contacts` with what to search for, it fetches the clients
+  itself with `contacts_search` (a data tool its app lists), and shows them in the drawer: a short
+  list in the conversation, the list beside one client's details in the side panel, with a search
+  and "Load more".
+
+Its own data is the page's to fetch: the agent opens the app with a few arguments (an id, an email,
+a search), and the page calls the data tools it needs. Those tools stay as they are for the
+agent's own lookups, so an app never changes them.
 
 ## Add an MCP app
 
 1. Copy `pages/hello` to `pages/<page>` and rename the files. The folder name is the endpoint and
    the URI: `ui://staat/<page>`.
-2. Write the page with `useAppHost()`. Parse `toolResult.structuredContent` with a zod schema;
-   show `resultText(result)` for a result with `isError`.
+2. Write the page with `useAppHost()`. Opened by a tool without a backend, it reads its
+   arguments from `toolInput` and fetches its data with `callTool` (`pages/contacts`); opened by a
+   data tool, it parses `toolResult.structuredContent` with a zod schema. Show
+   `resultText(result)` for a result with `isError`, and the message of a call that throws (the
+   chat refuses a tool the app does not list).
    - `displayMode` is where the host shows the page: `inline` in the conversation, or
      `fullscreen` (our chat: its side panel). Lay the page out for it, and offer a switch with
      `requestDisplayMode` only to a mode in `availableDisplayModes` (`pages/contacts`).
@@ -39,7 +52,8 @@ beside one client's details in the side panel, with a search that calls the tool
 3. Put realistic data in the mock, and look at it: `pnpm nx dev staat-mcp-apps`, then
    `http://localhost:5174/<page>/`.
 4. The pages build together: `pnpm nx build staat-mcp-apps`. Once deployed, publish the page in
-   the App catalog and choose it as the App of its tools (see "Publish a page").
+   the App catalog with the tools it calls, give it a tool that opens it, and test it there (see
+   "Publish a page").
 
 ## How the pages load fast
 
@@ -99,14 +113,22 @@ next to the tool catalog:
 1. Deploy this app (see "How they are served").
 2. In the chat app's App catalog, add an app: its name (usually the page's folder: the URI is
    `ui://staat/<name>`), a title, the page URL `https://<apps-host>/<page>/index.html` (its host
-   must be in the API's `catalog.allowed_hosts`) and **Shown**: inline, or drawer for a page that
-   needs room. Publish it.
-3. In the Tool catalog, choose it as the **App** of the tools whose result it shows (the tool's
-   Response section), and publish them.
+   must be in the API's `catalog.allowed_hosts`), **Shown**: inline, or drawer for a page that
+   needs room, and **Tools the page may call**: the data tools it calls itself. Publish it.
+3. Give agents a tool that opens it. Either
+   - **Add a tool that opens this app** (beside the app, or "Open an app" on the New tool page): a
+     tool without a backend that hands the page its arguments. Add the arguments the page needs
+     and say when the agent should use it. Or
+   - choose it as the **App** of a data tool whose result it shows (the tool's Response section).
+
+   Publish the tool.
+4. **Test** it beside the app: it opens the published page with the arguments you type, in the
+   chat's sandbox, and lists the tool calls the page makes. A refused call means the tool is
+   missing from step 2's list.
 
 `staat-mcp` then offers the app as a resource, fetching its HTML from the page URL (the CSP allows
-that URL's origin), and names it on those tools as above. A redeploy of the pages needs no new
-publish.
+that URL's origin), with the tools it may call, and names it on those tools as above. A redeploy of
+the pages needs no new publish.
 
 ## Test locally
 
@@ -130,10 +152,10 @@ publish.
    npm run start                    # http://localhost:8080, connects to http://localhost:3001/mcp
    ```
 
-   Call `hello_greet` or `contacts_search` there (this server answers `contacts_search` from the
-   contacts page's sample clients): the page opens in the host's sandbox, and its buttons call
-   the tool again through the host. After changing a page, build again (the MCP server reads the new
-   HTML at the next request).
+   Call `hello_greet` or `show_contacts` there (this server answers them as staat-mcp answers a
+   tool without a backend, and `contacts_search` from the contacts page's sample clients): the
+   page opens in the host's sandbox, and the contacts page searches through the host. After
+   changing a page, build again (the MCP server reads the new HTML at the next request).
 4. **In our chat**, the whole path: publish the samples with agent-workspace-api's
    `sql/seed_catalog_hello_app.sql` and `sql/seed_catalog_contacts_app.sql` (after
    `seed_catalog_staat.sql`), run staat-mcp with its catalog on and its mock backend

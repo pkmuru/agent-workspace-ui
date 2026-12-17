@@ -2,7 +2,7 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import type { CallToolRequest, CallToolResult } from "@modelcontextprotocol/client";
 import { getToolUiResourceUri, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { config } from "@/config";
-import { type AppPage, displayOf } from "./appHosting";
+import { type AppPage, displayOf, pageToolsOf } from "./appHosting";
 
 /*
  * The chat's own MCP connection to staat-mcp, as the signed-in user: which tools have an app, the
@@ -60,13 +60,13 @@ export async function listAppTools(getToken: GetToken): Promise<Map<string, stri
   return tools;
 }
 
-/** An app's page: its HTML, the CSP it asks for, and where the chat shows it at first. */
+/** An app's page: its HTML, the CSP it asks for, where the chat shows it at first, and the tools it may call. */
 export async function readAppPage(getToken: GetToken, uri: string): Promise<AppPage> {
   const { contents } = await (await mcpClient(getToken)).readResource({ uri });
   const page = contents.find((content) => content.mimeType === RESOURCE_MIME_TYPE);
   if (!page || !("text" in page)) throw new Error(`${uri} is not an MCP app's page.`);
   const meta = page._meta as { ui?: { csp?: AppPage["csp"] } } | undefined;
-  return { uri, html: page.text, csp: meta?.ui?.csp, display: displayOf(page._meta) };
+  return { uri, html: page.text, csp: meta?.ui?.csp, display: displayOf(page._meta), tools: pageToolsOf(page._meta) };
 }
 
 /** A tool call a page makes through the chat: to the MCP server, as the user, not through the agent. */
